@@ -1,4 +1,5 @@
-fastapi>=0.142.3
+fastapi>=0.115.0,<0.120.0
+starlette>=0.40.0,<0.46.0
 uvicorn
 python-multipart
 google-genai
@@ -8,4 +9,3 @@ pydub
 yt-dlp
 httpx
 numpy
-starlette>=0.46.0
