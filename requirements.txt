@@ -8,3 +8,4 @@ pydub
 yt-dlp
 httpx
 numpy
+starlette>=0.46.0
