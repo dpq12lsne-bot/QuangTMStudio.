@@ -5,7 +5,6 @@ google-genai
 edge-tts
 gTTS
 pydub
-audioop-lts
 yt-dlp
 httpx
 numpy
