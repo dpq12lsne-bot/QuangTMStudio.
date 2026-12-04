@@ -1,4 +1,4 @@
-fastapi
+fastapi>=0.142.3
 uvicorn
 python-multipart
 google-genai
