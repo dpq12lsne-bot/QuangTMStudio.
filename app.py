@@ -7110,6 +7110,17 @@ async def api_explore_videos(payload: Dict[str, Any] = Body(...)):
                 search_target = f"{prefix}{fetch_n}:{search_kw}"
                 src_tag = "Đa Nền Tảng Live"
 
+            # Ensure the YouTube search/feed path uses the same admin-provided
+            # Netscape cookies and outbound proxy as the direct-download path.
+            cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(
+                "https://www.youtube.com"
+            )
+            ydl_opts["http_headers"] = headers
+            if cookie_file and os.path.isfile(cookie_file):
+                ydl_opts["cookiefile"] = cookie_file
+            if proxy_url:
+                ydl_opts["proxy"] = proxy_url
+
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(search_target, download=False)
                 ents = info.get("entries") or []
