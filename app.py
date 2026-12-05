@@ -469,7 +469,9 @@ def prepare_clean_speech_wav(raw_audio: str, clean_wav: str):
 
 
 def extract_original_and_speech_wav(video_path: str, raw_audio: str, clean_wav: str):
-    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) siêu tốc cho cả video dài."""
+    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) siêu tốc, an toàn nếu video thiếu track âm thanh."""
+    if not _merge_has_audio_stream(video_path):
+        raise RuntimeError("Video này không có âm thanh gốc (chỉ có hình ảnh) nên không thể bóc lời thoại thuyết minh.")
     subprocess.run(
         [
             "ffmpeg", "-y", "-threads", FFMPEG_THREADS, "-i", video_path,
@@ -523,7 +525,7 @@ def transcribe_with_groq_whisper(
             with httpx.Client(timeout=180.0) as client:
                 resp = client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {groq_api_key.strip()}"},
+                    headers={"Authorization": f"Bearer {(_split_api_keys(groq_api_key)[idx % max(1, len(_split_api_keys(groq_api_key)))] if _split_api_keys(groq_api_key) else groq_api_key.strip())}"},
                     data=data,
                     files={"file": (f"chunk_{idx}.mp3", fp, "audio/mpeg")},
                 )
@@ -696,7 +698,9 @@ def transcribe_with_gemini_vad_precision(
     add_log(job_id, f"VAD phát hiện {len(windows)} vùng thoại. Bắt đầu chép nguyên văn lời gốc...")
 
     lang_hint = SOURCE_LANG_NAMES.get(source_lang, "Tự động nhận diện")
-    client = genai.Client(api_key=api_key)
+    _g_keys = _split_api_keys(api_key)
+    if not _g_keys:
+        raise RuntimeError("Chưa có Gemini API Key hợp lệ để nhận diện giọng nói.")
     all_segments: List[dict] = []
     detected_lang = lang_hint
 
@@ -734,9 +738,10 @@ def transcribe_with_gemini_vad_precision(
                 "message": f"AI đang chép lời gốc chính xác (đoạn {idx + 1}/{len(win_list)})..."
             })
 
+            client = genai.Client(api_key=_g_keys[idx % len(_g_keys)])
             uploaded = client.files.upload(file=clip_mp3)
             while uploaded.state.name == "PROCESSING":
-                time.sleep(1.5)
+                time.sleep(0.6)
                 uploaded = client.files.get(name=uploaded.name)
 
             asr_prompt = f"""
@@ -1143,10 +1148,11 @@ def translate_segments_grounded(
         numbered_input = []
         for k, seg in enumerate(batch):
             d_s = round(max(0.4, float(seg["end"]) - float(seg["start"])), 1)
+            # Căn chỉnh số từ tiếng Việt vừa khít thời lượng câu thoại gốc (3.2–3.5 từ/giây để đọc rõ, không bao giờ trễ nhịp)
             numbered_input.append({
                 "id": start_i + k,
                 "dur_sec": d_s,
-                "max_words": max(2, min(22, int(round(d_s * 3.6)))),
+                "max_words": max(2, min(20, int(round(d_s * 3.3)))),
                 "orig": seg["text_orig"]
             })
 
@@ -1274,7 +1280,13 @@ Chỉ trả về JSON hợp lệ:
             tr = trans_map.get(gid)
             tr_txt = str(tr.get("text_trans", "")).strip() if isinstance(tr, dict) else ""
             is_untranslated_cjk = (target_lang == "vi" and bool(cjk_re.search(tr_txt)))
-            if not tr_txt or is_untranslated_cjk:
+            is_untranslated_same = (
+                target_lang == "vi"
+                and len(tr_txt) > 8
+                and tr_txt.lower() == str(seg["text_orig"]).strip().lower()
+                and not re.search(r"[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]", tr_txt.lower())
+            )
+            if not tr_txt or is_untranslated_cjk or is_untranslated_same:
                 d_s = round(max(0.4, float(seg["end"]) - float(seg["start"])), 1)
                 missing_items.append({
                     "id": gid,
@@ -1575,9 +1587,10 @@ def master_voice_clip_fast_np(
     desired_speed = clamp(base_mult, 0.96, 1.40)
 
     effective_base = 1.0 if engine_used == "edge" else desired_speed
-    max_allowed_speed = 1.85 if strict_lip_sync else 1.38
-    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.96):
-        target_fit_dur = max(0.25, max_duration_sec * 0.95)
+    # Tự động khớp nhịp độ đọc tiếng Việt sát 100% thời lượng lời thoại gốc (Zero-Lag Lip-Sync)
+    max_allowed_speed = 1.98 if strict_lip_sync else 1.42
+    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.94):
+        target_fit_dur = max(0.25, max_duration_sec * 0.93)
         needed_ratio = current_sec / target_fit_dur
         final_speed = clamp(needed_ratio, effective_base, max_allowed_speed)
     else:
@@ -1904,8 +1917,8 @@ def render_from_script(
         raw_results: Dict[int, Tuple[np.ndarray, float, float]] = {}
 
         async def synth_parallel():
-            tts_sem = asyncio.Semaphore(6 if IS_CLOUD_LOW_RAM else 16)
-            cpu_sem = asyncio.Semaphore(2 if IS_CLOUD_LOW_RAM else min(8, max(4, os.cpu_count() or 4)))
+            tts_sem = asyncio.Semaphore(10 if IS_CLOUD_LOW_RAM else 24)
+            cpu_sem = asyncio.Semaphore(3 if IS_CLOUD_LOW_RAM else min(12, max(6, (os.cpu_count() or 4) * 2)))
             completed = 0
 
             async def worker(idx: int, line: dict):
@@ -1976,7 +1989,7 @@ def render_from_script(
             max_samples_allowed = int(max(0.30, avail_dur) * sr)
             if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.35 * sr):
                 # Co giãn tốc độ bằng FFmpeg atempo để giữ NGUYÊN VẸN 100% từng chữ, tuyệt đối không cắt xén đuôi câu!
-                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.42)
+                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.58)
                 if ratio_fit > 1.02:
                     try:
                         fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
@@ -2002,7 +2015,7 @@ def render_from_script(
                 min_gap = int(0.03 * sr)
                 if start_samp < prev_end + min_gap:
                     # Nếu câu trước hơi dài một chút, chỉ lùi nhẹ tối đa 0.35s để câu sau vẫn bám nhịp gốc
-                    max_shift = int(0.18 * sr)
+                    max_shift = int(0.08 * sr)
                     allowed_start = min(prev_end + min_gap, start_samp + max_shift)
                     start_samp = allowed_start
             placed_clips.append((start_samp, clip_np))
@@ -3372,28 +3385,355 @@ async def serve_home():
 
 
 AI_MOVIE_BLOCK_WORDS = (
-    "ai movie", "ai film", "phim ai", "ai generated", "ai short film",
-    "sora ai", "kling ai", "veo 3", "veo 2", "runway gen", "midjourney movie",
-    "ai animation", "made with ai", "ai cinema", "hoat hinh ai", "phim do ai"
+    "ai movie", "ai film", "phim ai", "ai generated", "ai short film", "ai short",
+    "sora ai", "kling ai", "veo 3", "veo 2", "veo3", "veo2", "runway gen", "midjourney",
+    "ai animation", "made with ai", "ai cinema", "hoat hinh ai", "hoạt hình ai", "phim do ai",
+    "ai clip", "clip ai", "ai video", "video ai", "ai donghua", "ai drama", "hailuo",
+    "luma ai", "pika ai", "seedance", "vidu ai", "pixverse", "ai tạo", "tạo bằng ai",
+    "ai 电影", "ai短剧", "ai动画", "ai生成", "ai制作", "ai漫剧"
 )
 
-def _is_ai_generated_title(title: str) -> bool:
-    low = (title or "").lower()
-    return any(w in low for w in AI_MOVIE_BLOCK_WORDS)
+_FEED_TTL_CACHE: Dict[str, Tuple[float, dict]] = {}
+
+def _is_ai_generated_item(title: str, channel: str = "") -> bool:
+    comb = f"{title or ''} {channel or ''}".lower()
+    if any(w in comb for w in AI_MOVIE_BLOCK_WORDS):
+        return True
+    # Chặn các nhãn [AI], (AI), #AI ở tiêu đề
+    if re.search(r"(\[ai\]|\(ai\)|#ai|ai\s*tạo|by\s*ai)", comb):
+        return True
+    return False
 
 
-def _fetch_dailymotion_public_api(search_kw: str, page: int, per_page: int, sort_mode: str, platform_label: str) -> List[dict]:
+SIXTEEN_PAGE_QUERIES: Dict[str, List[str]] = {
+    "cn_all": [
+        "中国电视剧 最新 热播 完整版",
+        "古装 武侠 江湖 剧集 完整版",
+        "都市 爱情 情感 国产剧 完整版",
+        "悬疑 刑侦 推理 破案 国产剧",
+        "年代 奋斗 家庭 温情 国产剧",
+        "华语 动作 功夫 电影 完整版",
+        "古装 权谋 宫廷 电视剧 完整版",
+        "喜剧 爆笑 华语 电影 精选",
+        "历史 传奇 英雄 古装电视剧",
+        "职场 商战 励志 都市剧 完整版",
+        "青春 校园 甜宠 电视剧 完整版",
+        "谍战 特工 悬疑 电视剧 完整版",
+        "经典 香港 警匪 动作 电影",
+        "经典 江湖 剑侠 武打 电影",
+        "暖心 治愈 亲情 生活剧 完整版",
+        "华语 电影 经典 精彩片段 高清",
+    ],
+    "tencent": [
+        "WeTV 腾讯视频 古装剧 完整版",
+        "WeTV chinese drama full episode eng sub",
+        "腾讯视频 仙侠 奇幻 电视剧",
+        "腾讯视频 都市 浪漫 爱情剧",
+        "WeTV thriller mystery suspense chinese drama",
+        "腾讯视频 刑侦 破案 剧集",
+        "WeTV historical palace costume drama",
+        "腾讯视频 动作 冒险 电影",
+        "WeTV modern youth campus drama",
+        "腾讯视频 家庭 情感 生活剧",
+        "WeTV wuxia martial arts sword drama",
+        "腾讯视频 悬疑 烧脑 剧集",
+        "WeTV romantic comedy chinese drama",
+        "腾讯视频 谍战 传奇 剧集",
+        "WeTV action crime movie full",
+        "腾讯视频 热播 电视剧 精选",
+    ],
+    "iqiyi": [
+        "iQIYI 爱奇艺 古装剧 完整版",
+        "iQIYI chinese drama full episode eng sub",
+        "爱奇艺 迷雾剧场 悬疑 推理剧",
+        "iQIYI modern romance drama full episode",
+        "爱奇艺 都市 职场 情感剧",
+        "iQIYI costume wuxia fantasy drama",
+        "爱奇艺 刑侦 扫黑 警匪剧",
+        "iQIYI comedy drama full episode",
+        "爱奇艺 历史 传奇 古装剧",
+        "iQIYI adventure mystery drama",
+        "爱奇艺 青春 校园 甜宠剧",
+        "iQIYI crime detective series",
+        "爱奇艺 家庭 伦理 温情剧",
+        "爱奇艺 动作 喜剧 华语电影",
+        "iQIYI palace romance drama",
+        "爱奇艺 热播 剧集 精彩片段",
+    ],
+    "youku": [
+        "YOUKU 优酷 古装剧 完整版",
+        "YOUKU chinese drama eng sub full",
+        "优酷 武侠 江湖 热血剧",
+        "YOUKU romance love drama full",
+        "优酷 都市 爱情 甜宠剧",
+        "YOUKU suspense mystery thriller drama",
+        "优酷 刑侦 推理 破案剧",
+        "YOUKU historical dynasty costume drama",
+        "优酷 喜剧 爆笑 剧集",
+        "优酷 家庭 温情 生活剧",
+        "优酷 动作 功夫 华语电影",
+        "YOUKU fantasy xianxia drama",
+        "优酷 职场 逆袭 都市剧",
+        "优酷 经典 港剧 警匪片",
+        "YOUKU modern drama highlights",
+        "优酷 热门 电视剧 精选",
+    ],
+    "mangotv": [
+        "MangoTV 芒果TV 电视剧 完整版",
+        "MangoTV chinese romance drama eng sub",
+        "芒果TV 都市 甜宠 爱情剧",
+        "MangoTV 古装 宫廷 剧集",
+        "芒果TV 家庭 亲情 生活剧",
+        "MangoTV modern city drama full",
+        "芒果TV 悬疑 推理 剧集",
+        "MangoTV youth school drama",
+        "芒果TV 喜剧 轻松 剧集",
+        "MangoTV office romance drama",
+        "芒果TV 民国 传奇 爱情剧",
+        "MangoTV historical romance drama",
+        "芒果TV 情感 治愈 剧集",
+        "MangoTV drama best episodes",
+        "芒果TV 精选 电影 剧情",
+        "MangoTV popular chinese series",
+    ],
+    "bilibili": [
+        "国漫 3D 玄幻 修仙 官方剧集",
+        "bilibili 哔哩哔哩 影视 剧集",
+        "bilibili donghua 3d chinese animation official",
+        "哔哩哔哩 武侠 江湖 国产动画",
+        "国漫 热血 战斗 名场面",
+        "bilibili chinese drama official clip",
+        "国漫 奇幻 冒险 剧集",
+        "哔哩哔哩 历史 人文 纪录片",
+        "国漫 悬疑 推理 动画剧集",
+        "bilibili wuxia sword fight scene",
+        "国漫 剧情 精选 完整版",
+        "哔哩哔哩 经典 影视 片段",
+        "国漫 修真 宗门 动画",
+        "bilibili asian cinema clip",
+        "国漫 经典 剧集 集锦",
+        "哔哩哔哩 热门 剧集 推荐",
+    ],
+    "short_drama": [
+        "热门短剧 逆袭 完整版 2026",
+        "红果短剧 古装 穿越 完整版",
+        "chinese short drama full version eng sub",
+        "短剧 都市 情感 完整版",
+        "微短剧 悬疑 反转 完整版",
+        "短剧 豪门 商战 完整版",
+        "chinese mini drama full episode sub",
+        "短剧 古代 宫廷 权谋 完整版",
+        "热门短剧 甜宠 爱情 完整版",
+        "短剧 复仇 爽剧 完整版",
+        "chinese vertical drama full movie",
+        "短剧 职场 逆袭 完整版",
+        "热门短剧 医妃 穿越 完整版",
+        "短剧 搞笑 轻松 喜剧 完整版",
+        "短剧 战神 归来 完整版",
+        "热门短剧 精选 合集 完整版",
+    ],
+    "douyin": [
+        "抖音 热门短剧 反转 剧情",
+        "抖音 爆款微短剧 完整版",
+        "douyin chinese drama trending clips",
+        "抖音 古装 江湖 剧情片段",
+        "抖音 都市 爱情 情感短剧",
+        "抖音 悬疑 烧脑 反转短剧",
+        "抖音 家庭 暖心 感人短剧",
+        "抖音 喜剧 爆笑 剧情短剧",
+        "抖音 动作 格斗 精彩片段",
+        "抖音 逆袭 爽剧 完整片段",
+        "抖音 民国 传奇 剧情短剧",
+        "抖音 警匪 刑侦 破案片段",
+        "抖音 职场 奋斗 剧情短剧",
+        "抖音 青春 校园 故事片段",
+        "抖音 影视 精选 高燃片段",
+        "抖音 微短剧 热门合集",
+    ],
+    "kuaishou": [
+        "快手 星芒短剧 完整版",
+        "快手 热门古装短剧 完整版",
+        "kuaishou chinese short drama full",
+        "快手 都市 情感 短剧",
+        "快手 悬疑 反转 短剧",
+        "快手 家庭 伦理 温情短剧",
+        "快手 逆袭 爽剧 完整版",
+        "快手 喜剧 搞笑 农村短剧",
+        "快手 武侠 江湖 动作短剧",
+        "快手 古代 宫廷 传奇短剧",
+        "快手 商战 职场 励志短剧",
+        "快手 警匪 推理 短剧",
+        "快手 青春 爱情 短剧",
+        "快手 经典 剧情 短剧合集",
+        "快手 影视 精彩片段",
+        "快手 热门 微短剧 推荐",
+    ],
+    "donghua": [
+        "国漫 3D 修仙 斗破苍穹 官方",
+        "chinese 3d donghua eng sub full episode",
+        "凡人修仙传 吞噬星空 国漫3D",
+        "优酷 动漫 沧元图 师兄啊师兄",
+        "3d donghua cultivation martial arts fight",
+        "遮天 完美世界 国漫 3D",
+        "仙逆 牧神记 国漫 3D 剧集",
+        "神印王座 斗罗大陆 国漫 3D",
+        "国漫 3D 武侠 剑来 动画",
+        "国漫 3D 悬疑 奇幻 剧集",
+        "国漫 3D 古风 仙侠 巅峰对决",
+        "3d donghua battle scene 4k",
+        "国漫 3D 宗门 历练 动画",
+        "国漫 3D 热门 新番 完整版",
+        "国漫 3D 经典 战斗 名场面",
+        "chinese donghua full episode sub",
+    ],
+    "cctv_cn": [
+        "CCTV电视剧 古装 历史剧 完整版",
+        "华策影视 Huace Croton chinese drama",
+        "YoYo Television Series Exclusive chinese drama",
+        "中国经典武侠电影 完整版",
+        "香港动作电影 功夫 警匪 精彩片段",
+        "国产悬疑刑侦剧 完整版",
+        "CCTV 纪录片 探索 发现",
+        "中国 经典 剧情电影 完整版",
+        "华语 警匪 动作大片 精选",
+        "中国 年代 剧集 完整版",
+        "东方卫视 热播 电视剧",
+        "浙江卫视 热门 电视剧",
+        "江苏卫视 精选 电视剧",
+        "北京卫视 经典 电视剧",
+        "中国 战争 历史 影视片段",
+        "华语 影视 经典 名场面",
+    ],
+    "kr_drama": [
+        "korean drama full episode eng sub",
+        "SBS KBS MBC korean drama highlights",
+        "korean action thriller movie fight scene",
+        "kdrama romance best scenes eng sub",
+        "korean crime detective drama clip",
+        "korean historical sageuk drama scene",
+        "korean comedy drama funny scenes",
+        "korean family drama full episode",
+        "korean fantasy mystery drama clip",
+        "korean revenge thriller drama scene",
+        "korean gangster action movie clip",
+        "korean medical hospital drama scene",
+        "korean courtroom law drama clip",
+        "korean school youth drama scene",
+        "kdrama emotional moments eng sub",
+        "korean cinema top action scenes",
+    ],
+    "jp_drama": [
+        "japanese drama full episode eng sub",
+        "japanese samurai action movie fight scene",
+        "anime official episode Muse Asia Ani-One",
+        "japanese mystery detective drama",
+        "jdrama romance highlights eng sub",
+        "japanese cinema classic movie scene",
+        "japanese comedy drama funny clip",
+        "japanese police crime series",
+        "japanese historical jidaigeki scene",
+        "japanese school life drama clip",
+        "japanese thriller suspense movie",
+        "japanese yakuza action film scene",
+        "japanese slice of life drama",
+        "japanese movie best moments",
+        "japanese series episode sub",
+        "japan cinema highlights hd",
+    ],
+    "us_uk": [
+        "hollywood action movie fight scene 4k",
+        "full action thriller movie english hd",
+        "sci fi adventure movie best scenes",
+        "hollywood crime heist movie clip",
+        "classic martial arts action movie scene",
+        "horror mystery suspense movie scene",
+        "medieval war battle movie scene",
+        "detective investigation thriller clip",
+        "spy agent chase action scene",
+        "western cowboy showdown movie clip",
+        "survival wilderness thriller scene",
+        "superhero action fight movie clip",
+        "comedy movie hilarious scenes",
+        "courtroom legal drama movie scene",
+        "car chase action movie 4k",
+        "hollywood blockbuster best scenes",
+    ],
+    "thai_asia": [
+        "thai drama lakorn full episode eng sub",
+        "GMMTV thai series full episode",
+        "thai muay thai martial arts action scene",
+        "taiwanese romance drama full episode",
+        "hong kong kung fu movie fight scene",
+        "asian crime action cinema clip",
+        "thai romance drama highlights",
+        "thai horror ghost movie scene",
+        "taiwan youth drama best scenes",
+        "hong kong police triad movie clip",
+        "indonesian silat action movie scene",
+        "thai comedy drama funny clip",
+        "singapore chinese drama full episode",
+        "philippine drama action scene",
+        "hong kong classic drama clip",
+        "asian cinema best fight scenes",
+    ],
+    "dailymotion": [
+        "chinese drama eng sub",
+        "korean drama full episode",
+        "chinese wuxia movie",
+        "chinese short drama",
+        "donghua chinese 3d",
+        "hollywood action movie",
+        "chinese costume drama",
+        "chinese romance drama",
+        "chinese crime thriller",
+        "chinese martial arts film",
+        "korean romance drama",
+        "korean thriller drama",
+        "japanese drama eng sub",
+        "thai drama eng sub",
+        "chinese comedy drama",
+        "asian drama full episode",
+    ],
+    "vimeo": [
+        "award winning foreign short film drama",
+        "international action short film",
+        "asian cinema short film festival",
+        "sci fi foreign short movie",
+        "chinese indie short film",
+        "european thriller short film",
+        "korean independent short film",
+        "japanese indie short movie",
+        "crime noir short film",
+        "mystery suspense short film",
+        "comedy foreign short film",
+        "historical short drama film",
+        "adventure cinema short film",
+        "documentary world travel film",
+        "martial arts choreography short film",
+        "cinema festival winning film",
+    ],
+}
+
+
+def _fetch_dailymotion_public_api(
+    search_kw: str,
+    page: int,
+    per_page: int,
+    sort_mode: str,
+    platform_label: str,
+    exclude_urls: set,
+) -> List[dict]:
     """Truy vấn API công khai chính thức của Dailymotion (siêu ổn định trên Render, không bị chặn IP đám mây)."""
     sort_val = "recent" if sort_mode == "newest" else "visited"
     params = {
         "search": search_kw,
         "fields": "id,title,duration,thumbnail_480_url,thumbnail_360_url,owner.screenname,url",
-        "limit": min(24, per_page + 4),
+        "limit": min(32, per_page + 12),
         "page": max(1, page),
         "sort": sort_val,
     }
     items = []
-    with httpx.Client(timeout=14.0, follow_redirects=True) as client:
+    with httpx.Client(timeout=12.0, follow_redirects=True) as client:
         resp = client.get("https://api.dailymotion.com/videos", params=params)
         if resp.status_code != 200:
             return []
@@ -3402,8 +3742,11 @@ def _fetch_dailymotion_public_api(search_kw: str, page: int, per_page: int, sort
         for it in (data.get("list") or []):
             vid_id = str(it.get("id") or "").strip()
             title = str(it.get("title") or "").strip()
-            if not vid_id or not title or _is_ai_generated_title(title):
+            ch = str(it.get("owner.screenname") or platform_label)
+            vid_url = it.get("url") or f"https://www.dailymotion.com/video/{vid_id}"
+            if not vid_id or not title or _is_ai_generated_item(title, ch) or vid_url in exclude_urls:
                 continue
+            exclude_urls.add(vid_url)
             dur = int(it.get("duration") or 0)
             if dur > 0:
                 mm, ss = divmod(dur, 60)
@@ -3414,13 +3757,13 @@ def _fetch_dailymotion_public_api(search_kw: str, page: int, per_page: int, sort
             items.append({
                 "id": f"dm_{vid_id}",
                 "title": title,
-                "url": it.get("url") or f"https://www.dailymotion.com/video/{vid_id}",
+                "url": vid_url,
                 "embed_url": f"https://geo.dailymotion.com/player.html?video={vid_id}",
                 "thumbnail": it.get("thumbnail_480_url") or it.get("thumbnail_360_url") or "",
                 "duration_label": dur_label,
-                "channel": it.get("owner.screenname") or platform_label,
+                "channel": ch,
                 "platform_badge": platform_label,
-                "badge": "MỚI" if sort_mode == "newest" else "HOT",
+                "badge": f"TR{page}",
                 "fetched_at": now_clock,
             })
             if len(items) >= per_page:
@@ -3431,316 +3774,128 @@ def _fetch_dailymotion_public_api(search_kw: str, page: int, per_page: int, sort
 @app.post("/api/live-feed")
 async def api_live_feed(payload: Dict[str, Any] = Body(...)):
     """
-    Kho Phim Nước Ngoài & Trung Quốc Trực Tiếp Trên Web (v17.7):
-    - Hiển thị trực tiếp danh sách phim từ 16 nền tảng quốc tế & Trung Quốc (Tencent/WeTV, iQIYI, Youku,
-      MangoTV, Bilibili, Đoản Kịch Hồng Quả, Douyin, Kuaishou, CCTV Hoa Ngữ, Donghua 3D, Hàn Quốc,
-      Nhật Bản, Âu Mỹ Hollywood, Thái Lan, Dailymotion, Vimeo) ngay trên web mà không cần rời trang.
-    - Loại bỏ 100% phim AI, tự động cập nhật liên tục theo `tick` & `page`.
-    - Dự phòng tự động sang Dailymotion Public API nếu YouTube tạm giới hạn IP máy chủ đám mây.
+    Kho Phim Nước Ngoài & Trung Quốc 16 Trang Riêng Biệt (v18.0):
+    - 16 trang phim hoàn toàn khác nhau (loại trùng tuyệt đối qua `exclude_urls` + từ khóa riêng từng trang).
+    - Chặn chặt clip AI (lọc cả tiêu đề lẫn tên kênh + từ khóa loại trừ).
+    - Bộ đệm nhanh 5 phút để chuyển qua lại giữa 16 trang tức thì không giật lag.
     """
     query = str(payload.get("query", "")).strip()
     platform = str(payload.get("platform") or payload.get("category") or "cn_all").strip().lower()
     sort_mode = str(payload.get("sort_mode", "newest")).strip().lower()
     tick = max(0, int(payload.get("tick", 0) or 0))
-    page = max(1, min(10, int(payload.get("page", 1) or 1)))
+    page = max(1, min(16, int(payload.get("page", 1) or 1)))
     per_page = 16
+    raw_excl = payload.get("exclude_urls") or []
+    exclude_urls = set(str(u) for u in raw_excl if isinstance(u, str)) if isinstance(raw_excl, list) else set()
 
-    # 16 nền tảng tập trung 100% phim nước ngoài, đặc biệt Trung Quốc
-    platform_configs = {
-        "cn_all": (
-            "Tổng Hợp Trung Quốc",
-            "youtube_multi",
-            [
-                "中国电视剧 最新 古装 武侠 2026",
-                "热门国产剧 完整版 2026",
-                "中国电影 动作 武侠 高清",
-                "古装仙侠剧 最新更新",
-                "都市情感 国产剧 热门",
-                "悬疑刑侦 国产剧 精彩片段",
-            ],
-            "chinese drama full episode",
-        ),
-        "tencent": (
-            "Tencent / WeTV",
-            "youtube_multi",
-            [
-                "Tencent Video chinese drama full episode",
-                "WeTV 腾讯视频 古装剧 仙侠",
-                "腾讯视频 热播剧 最新 2026",
-                "WeTV chinese martial arts wuxia drama",
-                "Tencent Video romance drama eng sub",
-                "腾讯视频 精选电影 预告 片段",
-            ],
-            "tencent wetv chinese drama",
-        ),
-        "iqiyi": (
-            "iQIYI",
-            "youtube_multi",
-            [
-                "iQIYI 爱奇艺 古装剧 完整版",
-                "iQIYI chinese drama full episode eng sub",
-                "爱奇艺 迷雾剧场 悬疑剧",
-                "iQIYI wuxia fantasy drama 2026",
-                "爱奇艺 热门网剧 精彩片段",
-                "iQIYI modern romance chinese drama",
-            ],
-            "iqiyi chinese drama",
-        ),
-        "youku": (
-            "Youku",
-            "youtube_multi",
-            [
-                "YOUKU 优酷 古装剧 完整版",
-                "YOUKU chinese drama eng sub full",
-                "优酷 武侠剧 仙侠 2026",
-                "YOUKU suspense crime chinese drama",
-                "优酷 热门电视剧 最新",
-                "YOUKU romance chinese drama",
-            ],
-            "youku chinese drama",
-        ),
-        "mangotv": (
-            "MangoTV",
-            "youtube_multi",
-            [
-                "MangoTV 芒果TV 电视剧 完整版",
-                "MangoTV chinese romance drama eng sub",
-                "芒果TV 古装剧 热门 2026",
-                "MangoTV modern chinese drama",
-                "芒果TV 精彩剧情 片段",
-                "MangoTV Drama full episode",
-            ],
-            "mangotv chinese drama",
-        ),
-        "bilibili": (
-            "Bilibili CN",
-            "bilibili_first",
-            [
-                "国漫 3D 玄幻 修仙 最新",
-                "bilibili 哔哩哔哩 影视 剧集",
-                "bilibili donghua 3d chinese animation",
-                "哔哩哔哩 武侠 仙侠 高燃",
-                "bilibili chinese drama clip",
-                "国漫 热门 战斗 名场面",
-            ],
-            "bilibili donghua chinese",
-        ),
-        "short_drama": (
-            "Đoản Kịch TQ (短剧)",
-            "youtube_multi",
-            [
-                "热门短剧 逆袭 霸总 完整版 2026",
-                "红果短剧 古装 穿越 完整版",
-                "中国短剧 复仇 爽剧 全集",
-                "chinese short drama full version eng sub",
-                "短剧 战神 归来 完整版",
-                "热门微短剧 最新更新",
-            ],
-            "chinese short drama",
-        ),
-        "douyin": (
-            "Douyin (抖音)",
-            "youtube_multi",
-            [
-                "抖音 热门短剧 反转 剧情 2026",
-                "抖音 爆款微短剧 完整版",
-                "douyin chinese drama trending clips",
-                "抖音 古装 仙侠 剧情片段",
-                "抖音 影视解说 热门片段",
-                "douyin viral chinese short movie",
-            ],
-            "douyin chinese drama",
-        ),
-        "kuaishou": (
-            "Kuaishou (快手)",
-            "youtube_multi",
-            [
-                "快手 星芒短剧 完整版",
-                "快手 热门古装短剧 2026",
-                "kuaishou chinese short drama",
-                "快手 逆袭 都市短剧",
-                "快手 影视精彩片段",
-                "快手 悬疑反转短剧",
-            ],
-            "chinese drama short",
-        ),
-        "donghua": (
-            "Donghua 3D (国漫)",
-            "youtube_multi",
-            [
-                "国漫 3D 修仙 斗破苍穹 凡人修仙传",
-                "chinese 3d donghua eng sub full episode",
-                "腾讯视频 动漫 国漫 3D 最新",
-                "优酷 动漫 沧元图 师兄啊师兄",
-                "3d donghua cultivation martial arts fight",
-                "国漫 3D 玄幻 高燃打斗",
-            ],
-            "donghua 3d chinese",
-        ),
-        "cctv_cn": (
-            "CCTV / Hoa Ngữ",
-            "youtube_multi",
-            [
-                "CCTV电视剧 古装 历史剧 完整版",
-                "华策影视 Huace Croton chinese drama",
-                "YoYo Television Series Exclusive chinese drama",
-                "中国经典武侠电影 完整版",
-                "香港动作电影 功夫 精彩片段",
-                "国产悬疑刑侦剧 完整版",
-            ],
-            "chinese wuxia kung fu movie",
-        ),
-        "kr_drama": (
-            "Hàn Quốc (K-Drama)",
-            "youtube_multi",
-            [
-                "korean drama full episode eng sub 2026",
-                "SBS KBS MBC korean drama highlights",
-                "korean action thriller movie scene",
-                "kdrama romance best scenes",
-                "korean crime detective drama clip",
-                "korean historical sageuk drama",
-            ],
-            "korean drama kdrama",
-        ),
-        "jp_drama": (
-            "Nhật Bản (J-Drama)",
-            "youtube_multi",
-            [
-                "japanese drama full episode eng sub",
-                "japanese action samurai movie clip",
-                "anime official episode Muse Asia Ani-One",
-                "japanese mystery thriller drama",
-                "jdrama romance highlights 2026",
-                "japanese cinema movie scene",
-            ],
-            "japanese drama anime",
-        ),
-        "us_uk": (
-            "Âu Mỹ (Hollywood)",
-            "youtube_multi",
-            [
-                "hollywood action movie fight scene 4k",
-                "full action thriller movie english",
-                "sci fi adventure movie best scenes",
-                "hollywood suspense crime movie clip",
-                "classic martial arts action movie",
-                "horror mystery movie scene english",
-            ],
-            "hollywood action movie",
-        ),
-        "thai_asia": (
-            "Thái Lan & Châu Á",
-            "youtube_multi",
-            [
-                "thai drama lakorn full episode eng sub",
-                "GMMTV thai series full episode",
-                "thai action martial arts movie scene",
-                "taiwanese drama full episode eng sub",
-                "hong kong action crime movie clip",
-                "asian action cinema highlights",
-            ],
-            "thai drama lakorn",
-        ),
-        "dailymotion": (
-            "Dailymotion Quốc Tế",
-            "dailymotion_direct",
-            [
-                "chinese drama eng sub",
-                "korean drama full episode",
-                "chinese wuxia movie",
-                "chinese short drama",
-                "donghua chinese 3d",
-                "hollywood action movie",
-            ],
-            "chinese drama",
-        ),
-        "vimeo": (
-            "Vimeo / Quốc Tế",
-            "youtube_multi",
-            [
-                "award winning foreign short film drama",
-                "international action short film",
-                "asian cinema short film festival",
-                "sci fi foreign short movie",
-                "chinese indie short film",
-                "european thriller short film",
-            ],
-            "short film drama",
-        ),
+    plat_names = {
+        "cn_all": ("Tổng Hợp Trung Quốc", "youtube_multi", "chinese drama full episode"),
+        "tencent": ("Tencent / WeTV", "youtube_multi", "wetv chinese drama"),
+        "iqiyi": ("iQIYI", "youtube_multi", "iqiyi chinese drama"),
+        "youku": ("Youku", "youtube_multi", "youku chinese drama"),
+        "mangotv": ("MangoTV", "youtube_multi", "mangotv chinese drama"),
+        "bilibili": ("Bilibili CN", "bilibili_first", "donghua chinese 3d"),
+        "short_drama": ("Đoản Kịch TQ (短剧)", "youtube_multi", "chinese short drama"),
+        "douyin": ("Douyin (抖音)", "youtube_multi", "douyin chinese drama"),
+        "kuaishou": ("Kuaishou (快手)", "youtube_multi", "chinese drama short"),
+        "donghua": ("Donghua 3D (国漫)", "youtube_multi", "3d donghua chinese"),
+        "cctv_cn": ("CCTV / Hoa Ngữ", "youtube_multi", "chinese wuxia movie"),
+        "kr_drama": ("Hàn Quốc (K-Drama)", "youtube_multi", "korean drama kdrama"),
+        "jp_drama": ("Nhật Bản (J-Drama)", "youtube_multi", "japanese drama"),
+        "us_uk": ("Âu Mỹ (Hollywood)", "youtube_multi", "hollywood action movie"),
+        "thai_asia": ("Thái Lan & Châu Á", "youtube_multi", "asian drama movie"),
+        "dailymotion": ("Dailymotion Quốc Tế", "dailymotion_direct", "chinese drama"),
+        "vimeo": ("Vimeo Quốc Tế", "youtube_multi", "foreign drama film"),
     }
 
-    plat_label, mode_engine, stream_list, dm_fallback_kw = platform_configs.get(
-        platform, platform_configs["cn_all"]
-    )
-    suffix_pool = ["", " 2026", " full", " HD", " new", " eng sub"]
-    idx_stream = (tick + page - 1) % len(stream_list)
-    idx_suffix = (tick + page) % len(suffix_pool)
+    plat_label, mode_engine, dm_fallback_kw = plat_names.get(platform, plat_names["cn_all"])
+    page_pool = SIXTEEN_PAGE_QUERIES.get(platform, SIXTEEN_PAGE_QUERIES["cn_all"])
+    base_page_q = page_pool[(page - 1) % len(page_pool)]
 
+    cache_k = f"{platform}|{query.lower()}|{sort_mode}|{page}|{tick}"
+    cached_entry = _FEED_TTL_CACHE.get(cache_k)
+    if cached_entry and (time.time() - cached_entry[0] < 300.0):
+        resp_cached = dict(cached_entry[1])
+        if exclude_urls:
+            deduped = [it for it in resp_cached.get("items", []) if it.get("url") not in exclude_urls]
+            if len(deduped) >= 8:
+                resp_cached["items"] = deduped[:per_page]
+                return JSONResponse(resp_cached)
+        else:
+            return JSONResponse(resp_cached)
+
+    tick_tags = ["", " 2026", " part 2", " ep", " scene", " clip", " official", " sub"]
     if query:
-        search_kw = f"{query}{suffix_pool[idx_suffix]}".strip() if tick > 0 else query
-        dm_kw = query
+        page_q_modifiers = [
+            "", " full", " scene", " clip", " trailer", " episode", " highlight", " official",
+            " part", " 2026", " sub", " drama", " movie", " action", " story", " best"
+        ]
+        mod_q = page_q_modifiers[(page - 1) % len(page_q_modifiers)]
+        search_kw = f"{query}{mod_q}{tick_tags[tick % len(tick_tags)]}".strip()
+        dm_kw = f"{query}{mod_q}".strip()
     else:
-        base_q = stream_list[idx_stream]
-        search_kw = f"{base_q}{suffix_pool[idx_suffix]}".strip() if tick % 2 == 1 else base_q
-        dm_kw = dm_fallback_kw
+        search_kw = f"{base_page_q}{tick_tags[tick % len(tick_tags)]}".strip()
+        dm_kw = f"{dm_fallback_kw} {base_page_q[:14]}".strip()
 
     cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(
         "https://www.bilibili.com" if mode_engine == "bilibili_first" else "https://www.youtube.com"
     )
 
     try:
-        # 1. Nếu người dùng chọn thẳng Dailymotion Quốc Tế -> gọi thẳng API Dailymotion siêu tốc
         if mode_engine == "dailymotion_direct":
             dm_items = await asyncio.to_thread(
-                _fetch_dailymotion_public_api, search_kw, page + (tick % 3), per_page, sort_mode, plat_label
+                _fetch_dailymotion_public_api, dm_kw, page, per_page, sort_mode, plat_label, set(exclude_urls)
             )
-            return JSONResponse({
+            res_obj = {
                 "items": dm_items,
                 "query": search_kw,
+                "page_topic": base_page_q,
                 "platform": platform,
                 "platform_label": plat_label,
                 "page": page,
+                "total_pages": 16,
                 "tick": tick,
                 "updated_at": time.strftime("%H:%M:%S"),
-            })
+            }
+            _FEED_TTL_CACHE[cache_k] = (time.time(), res_obj)
+            return JSONResponse(res_obj)
 
         import yt_dlp
 
         def run_fetch():
-            # Nếu là Bilibili, thử bilisearch trước rồi tự chuyển sang YouTube Bilibili Official
-            if mode_engine == "bilibili_first":
+            if mode_engine == "bilibili_first" and page <= 4:
                 try:
                     b_opts = {
                         "quiet": True,
                         "no_warnings": True,
                         "extract_flat": True,
                         "skip_download": True,
-                        "socket_timeout": 12,
+                        "socket_timeout": 10,
                         "nocheckcertificate": True,
                         "http_headers": headers,
                     }
                     if proxy_url:
                         b_opts["proxy"] = proxy_url
                     with yt_dlp.YoutubeDL(b_opts) as ydl:
-                        info = ydl.extract_info(f"bilisearch{per_page}:{search_kw}", download=False)
+                        info = ydl.extract_info(f"bilisearch{per_page + 8}:{search_kw}", download=False)
                         ents = info.get("entries") or []
                         if ents:
-                            return ents[:per_page], "bilibili"
+                            return ents, "bilibili"
                 except Exception:
                     pass
 
             prefixes = ["ytsearchdate", "ytsearch"] if sort_mode == "newest" else ["ytsearch"]
-            fetch_n = min(48, per_page + 6) if not query else min(64, per_page * page)
-            last_ex = None
+            fetch_n = per_page + 12
+            # Thêm bộ lọc -ai để YouTube search hạn chế clip AI ngay từ nguồn
+            yt_q = f"{search_kw} -ai -sora -kling"
             for search_prefix in prefixes:
                 ydl_opts = {
                     "quiet": True,
                     "no_warnings": True,
                     "extract_flat": True,
                     "skip_download": True,
-                    "socket_timeout": 16,
-                    "retries": 2,
+                    "socket_timeout": 14,
+                    "retries": 1,
                     "geo_bypass": True,
                     "nocheckcertificate": True,
                     "http_headers": headers,
@@ -3751,30 +3906,25 @@ async def api_live_feed(payload: Dict[str, Any] = Body(...)):
                     ydl_opts["proxy"] = proxy_url
                 try:
                     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        info = ydl.extract_info(f"{search_prefix}{fetch_n}:{search_kw}", download=False)
+                        info = ydl.extract_info(f"{search_prefix}{fetch_n}:{yt_q}", download=False)
                         ents = info.get("entries") or []
-                        if query and len(ents) > per_page:
-                            s_i = (page - 1) * per_page
-                            sliced = ents[s_i:s_i + per_page]
-                            if sliced:
-                                ents = sliced
                         if ents:
-                            return ents[:per_page + 6], "youtube"
-                except Exception as ex:
-                    last_ex = ex
+                            return ents, "youtube"
+                except Exception:
                     continue
-            return [], str(last_ex or "")
+            return [], "none"
 
         entries, src_engine = await asyncio.to_thread(run_fetch)
         items = []
-        seen = set()
+        seen = set(exclude_urls)
         now_clock = time.strftime("%H:%M:%S")
 
         for i, it in enumerate(entries):
             if not it:
                 continue
             title = str(it.get("title") or "").strip()
-            if not title or _is_ai_generated_title(title):
+            ch = str(it.get("uploader") or it.get("channel") or plat_label)
+            if not title or _is_ai_generated_item(title, ch):
                 continue
             vid_url = str(it.get("url") or it.get("webpage_url") or "")
             vid_id = str(it.get("id") or "")
@@ -3814,46 +3964,49 @@ async def api_live_feed(payload: Dict[str, Any] = Body(...)):
                 "embed_url": embed_url,
                 "thumbnail": thumb,
                 "duration_label": dur_label,
-                "channel": it.get("uploader") or it.get("channel") or plat_label,
+                "channel": ch,
                 "platform_badge": plat_label,
-                "badge": "MỚI" if tick > 0 else plat_label.split()[0].upper()[:8],
+                "badge": f"T{page}",
                 "fetched_at": now_clock,
             })
             if len(items) >= per_page:
                 break
 
-        # Dự phòng tự động sang Dailymotion Public API nếu nguồn chính bị giới hạn trên Cloud IP
-        if len(items) < 4:
+        if len(items) < 6:
             dm_backup = await asyncio.to_thread(
-                _fetch_dailymotion_public_api, dm_kw, page + (tick % 3), per_page - len(items), sort_mode, plat_label
+                _fetch_dailymotion_public_api, dm_kw, page, per_page - len(items), sort_mode, plat_label, seen
             )
-            for dm_it in dm_backup:
-                if dm_it["url"] not in seen:
-                    seen.add(dm_it["url"])
-                    items.append(dm_it)
+            items.extend(dm_backup)
 
-        return JSONResponse({
+        res_obj = {
             "items": items[:per_page],
             "query": search_kw,
+            "page_topic": base_page_q,
             "platform": platform,
             "platform_label": plat_label,
             "page": page,
+            "total_pages": 16,
             "tick": tick,
             "updated_at": now_clock,
-        })
+        }
+        if len(_FEED_TTL_CACHE) > 250:
+            _FEED_TTL_CACHE.clear()
+        _FEED_TTL_CACHE[cache_k] = (time.time(), res_obj)
+        return JSONResponse(res_obj)
     except Exception as e:
-        # Dự phòng cuối cùng qua Dailymotion API để không bao giờ trắng trang
         try:
             dm_backup = await asyncio.to_thread(
-                _fetch_dailymotion_public_api, dm_kw, page, per_page, sort_mode, plat_label
+                _fetch_dailymotion_public_api, dm_kw, page, per_page, sort_mode, plat_label, set(exclude_urls)
             )
             if dm_backup:
                 return JSONResponse({
                     "items": dm_backup,
                     "query": dm_kw,
+                    "page_topic": base_page_q,
                     "platform": platform,
                     "platform_label": plat_label,
                     "page": page,
+                    "total_pages": 16,
                     "tick": tick,
                     "updated_at": time.strftime("%H:%M:%S"),
                 })
@@ -3880,7 +4033,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio v17.7 Global Movies",
+        "version": "QuangTMStudio v18.0 Pro Studio",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -4116,7 +4269,7 @@ async def start_auto_dub(
     style: str = Form("auto"),
     source_lang: str = Form("auto"),
     target_lang: str = Form("vi"),
-    voiceover_gender: str = Form("auto"),
+    voiceover_gender: str = Form("vi_hh3d_nam"),
     asr_engine: str = Form("auto"),
     whisper_size: str = Form("small"),
     gemini_model: str = Form("gemini-3.5-flash-lite"),

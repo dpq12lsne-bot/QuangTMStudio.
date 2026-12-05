@@ -1,11 +1,14 @@
-# QuangTMStudio v17.7 — Kho Phim Nước Ngoài & Trung Quốc Trực Tiếp Trên Web + Chống Văng Tài Khoản
+# QuangTMStudio v18.0 PRO — Thuyết Minh Tiếng Việt Khớp Nhịp & Kho Phim 16 Trang
 
-## Các nâng cấp hoàn chỉnh trong phiên bản v17.7
-1. **17 nền tảng phim nước ngoài (tập trung mạnh Trung Quốc) hiển thị, xem & tải ngay trên web:**
-   - Gồm: Tổng Hợp Trung Quốc, Tencent / WeTV, iQIYI, Youku, MangoTV, Bilibili CN, Đoản Kịch TQ (短剧 / Hồng Quả), Douyin (抖音), Kuaishou (快手), Donghua 3D (国漫), CCTV / Hoa Ngữ, Hàn Quốc (K-Drama), Nhật Bản (J-Drama), Âu Mỹ (Hollywood), Thái Lan & Châu Á, Dailymotion Quốc Tế, Vimeo Quốc Tế.
-   - Bấm nền tảng nào hiện danh sách phim ngay trên web, có đủ 3 nút trực tiếp trên từng thẻ: **▶ Xem**, **⬇ Tải** (MP4 về máy), **🎙️ Thu** (đưa thẳng vào phòng thu thuyết minh).
-   - Loại bỏ hoàn toàn phim AI, tự động làm mới liên tục và tự dự phòng sang Dailymotion Public API nếu nguồn chính bị giới hạn trên Cloud IP.
-2. **Sửa triệt để lỗi sắp hoàn thành bị văng khỏi tài khoản (trên Render 512MB RAM):**
-   - Tối ưu hóa bộ nhớ RAM ở bước xuất video (64%–95%): giới hạn luồng FFmpeg an toàn cho Cloud (`-threads 2`), ghi file WAV theo khối nhỏ, hòa âm in-place, giải phóng RAM (`gc.collect()`) trước khi xuất MP4/MP3 tuần tự — chống tràn RAM 512MB.
-   - Sửa lỗi đổi salt ngẫu nhiên của Admin mặc định sau khi restart và nâng cấp token tự phục hồi ký HMAC (`qtm3.*`) + tự khôi phục phiên ngầm ở giao diện, không còn văng nick giữa chừng.
-3. **Nâng cấp tải đa nền tảng & nút Upload file `cookies.txt` 1 chạm trong Cài Đặt Admin.**
+## Nâng cấp chính trong bản v18.0 PRO
+1. **Kho 16 trang phim riêng biệt trên 17 nền tảng nước ngoài & Trung Quốc:**
+   - Mỗi trang (Trang 1 → Trang 16) dùng chủ đề tìm kiếm riêng kết hợp loại trừ URL trùng lặp (`exclude_urls`) và bộ đệm nhanh 5 phút, hiển thị các clip khác nhau giữa các trang ngay trong web (xem trực tiếp, tải MP4, hoặc đẩy thẳng vào phòng thu).
+   - Bộ lọc chặn clip/phim AI kép trên cả tiêu đề, tên kênh và từ khóa tìm kiếm.
+2. **Thuyết minh 100% Tiếng Việt & bắt kịp nhịp độ lời thoại video:**
+   - Khống chế số từ tiếng Việt vừa khít theo từng giây thoại gốc, tự động phát hiện & dịch bù cả câu tiếng Anh/Trung/Hàn/Nhật bị sót.
+   - Bộ đồng bộ nhịp độ (`Zero-Drift Lip-Sync`) tự co giãn mượt `atempo` (lên tới `1.98x` không méo tiếng) và giới hạn độ lệch mốc tối đa `0.08s`, kèm 3 nút chọn nhanh tốc độ (`1.02x`, `1.15x`, `1.26x`).
+3. **Sửa triệt để các lỗi & tăng tốc xử lý trên Render 512MB RAM:**
+   - Sửa lỗi hỏng API Key khi nhập nhiều Gemini/Groq Key phân tách dấu phẩy ở bước nhận diện giọng nói (ASR).
+   - Sửa lỗi crash khi video tải lên không có track âm thanh gốc.
+   - Tối ưu RAM khi hòa âm & xuất video (chống tràn 512MB RAM), token HMAC tự phục hồi (`qtm3.*`) không bị văng nick khi sắp hoàn thành.
+4. **Giao diện Studio hiện đại:** Glassmorphism tối giản, hệ thống thông báo Toast mượt mà, kéo thả tệp, quản lý dự án & Upload `cookies.txt` 1 chạm.

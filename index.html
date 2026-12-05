@@ -3,413 +3,856 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuangTMStudio — Thuyết Minh &amp; Lồng Tiếng</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='50%25' stop-color='%23818cf8'/%3E%3Cstop offset='100%25' stop-color='%23e879f9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23050a1e'/%3E%3Ccircle cx='32' cy='30' r='18' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpolygon points='27,22 41,30 27,38' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <title>QuangTMStudio v18.0 PRO — Thuyết Minh Tiếng Việt &amp; Kho Phim 16 Trang</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; background-color: #040714; }
-    .cyber-panel, .neon-card { background: rgba(11, 20, 48, 0.92); border: 1px solid rgba(96, 165, 250, 0.28); }
-    .nav-active { background: linear-gradient(90deg, #4f46e5, #06b6d4); color: #ffffff; }
-    .active-row { background: rgba(56, 189, 248, 0.20); border-left: 3px solid #38bdf8; }
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #030612;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -5%, rgba(56, 189, 248, 0.18), transparent 60%),
+        radial-gradient(ellipse 55% 40% at 92% 12%, rgba(168, 85, 247, 0.16), transparent 60%),
+        radial-gradient(ellipse 45% 35% at 8% 85%, rgba(16, 185, 129, 0.10), transparent 60%);
+      background-attachment: fixed;
+    }
+    .font-tech { font-family: 'Space Grotesk', system-ui, sans-serif; }
+    .studio-card {
+      background: linear-gradient(180deg, rgba(13, 22, 52, 0.88), rgba(7, 12, 30, 0.94));
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(96, 165, 250, 0.22);
+      box-shadow: 0 18px 42px -18px rgba(2, 6, 23, 0.92), inset 0 1px 0 rgba(186, 230, 253, 0.10);
+    }
+    .studio-subcard {
+      background: rgba(5, 11, 28, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+    }
+    .nav-active {
+      background: linear-gradient(90deg, rgba(79, 70, 229, 0.92) 0%, rgba(124, 58, 237, 0.88) 55%, rgba(6, 182, 212, 0.88) 100%) !important;
+      color: #ffffff !important;
+      border-color: rgba(125, 211, 252, 0.55) !important;
+      box-shadow: 0 8px 22px -8px rgba(56, 189, 248, 0.55);
+    }
+    .active-row {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.20), transparent) !important;
+      border-left: 3px solid #38bdf8;
+    }
     .pw-masked { -webkit-text-security: disc; text-security: disc; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(7, 12, 30, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }
   </style>
 </head>
-<body class="text-slate-100 min-h-screen flex flex-col lg:flex-row">
-  <aside class="lg:fixed lg:top-0 lg:left-0 lg:h-screen lg:overflow-y-auto lg:w-[232px] bg-[#060b20] border-b lg:border-b-0 lg:border-r border-cyan-400/20 flex flex-col justify-between shrink-0 z-30">
+<body class="text-slate-100 min-h-screen flex flex-col lg:flex-row antialiased selection:bg-cyan-500/30 selection:text-white">
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-[200] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- SIDEBAR -->
+  <aside class="lg:fixed lg:top-0 lg:left-0 lg:h-screen lg:overflow-y-auto lg:w-[244px] bg-[#050a1c]/95 backdrop-blur-2xl border-b lg:border-b-0 lg:border-r border-cyan-400/15 flex flex-col justify-between shrink-0 z-30">
     <div>
-      <div class="h-14 px-4 flex items-center justify-between border-b border-cyan-400/15">
-        <span class="font-extrabold text-sm text-white">QuangTMStudio</span>
-        <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 text-cyan-200 font-mono">v17.7</span>
+      <div class="h-16 px-4 flex items-center gap-3 border-b border-cyan-400/15">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-[2px] shadow-lg shadow-cyan-500/20 shrink-0">
+          <div class="w-full h-full rounded-[14px] bg-[#050a1e] flex items-center justify-center font-tech font-extrabold text-cyan-300 text-base">Q</div>
+        </div>
+        <div class="min-w-0">
+          <div class="font-tech font-bold text-[15px] text-white tracking-tight flex items-center gap-1.5">
+            <span><span class="bg-gradient-to-r from-cyan-300 via-sky-200 to-fuchsia-300 bg-clip-text text-transparent">Quang</span>TMStudio</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="px-1.5 py-0.5 text-[9px] rounded-md bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 font-mono font-bold">v18.0 PRO</span>
+            <span class="text-[9px] text-emerald-300 font-semibold">VN Lip-Sync</span>
+          </div>
+        </div>
       </div>
-      <nav class="p-2.5 flex lg:flex-col gap-1 overflow-x-auto">
-        <button data-nav="review" class="nav-btn nav-active flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap text-left">🎙️ Thuyết Minh &amp; Lồng Tiếng</button>
-        <button data-nav="movies" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left"><span>🇨🇳 Kho Phim Nước Ngoài</span><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">LIVE</span></button>
-        <button data-nav="projects" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">🕘 Kết Quả Đã Tạo</button>
-        <button data-nav="glossary" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">📖 Từ Điển</button>
-        <button id="settingsNavBtn" data-nav="settings" class="nav-btn hidden text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">⚙️ Cài Đặt API Key</button>
-        <button id="adminNavBtn" data-nav="admin" class="nav-btn hidden text-amber-300 hover:bg-amber-500/15 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-extrabold border border-amber-400/30 whitespace-nowrap text-left"><span>👑 Quản Trị Admin</span><span id="adminPendingBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px]">0</span></button>
+
+      <div class="px-4 pt-4 pb-1.5 text-[10px] font-extrabold tracking-widest uppercase text-slate-400 hidden lg:block">Không Gian Làm Việc</div>
+      <nav class="px-2.5 pb-2 flex lg:flex-col gap-1 overflow-x-auto">
+        <button data-nav="review" class="nav-btn nav-active flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border border-transparent transition whitespace-nowrap text-left">
+          <span class="flex items-center gap-2.5"><span>🎙️</span> <span>Thuyết Minh Tiếng Việt</span></span>
+        </button>
+        <button data-nav="movies" class="nav-btn text-slate-300 hover:text-white hover:bg-cyan-500/10 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
+          <span class="flex items-center gap-2.5"><span>🇨🇳</span> <span>Kho Phim 16 Trang</span></span>
+          <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-extrabold">LIVE</span>
+        </button>
+        <button data-nav="projects" class="nav-btn text-slate-300 hover:text-white hover:bg-cyan-500/10 flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
+          <span>🕘</span> <span>Kết Quả Đã Tạo</span>
+        </button>
+        <button data-nav="glossary" class="nav-btn text-slate-300 hover:text-white hover:bg-cyan-500/10 flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
+          <span>📖</span> <span>Từ Điển Tên Nhân Vật</span>
+        </button>
+      </nav>
+
+      <div id="adminSectionLabel" class="hidden px-4 pt-3 pb-1.5 text-[10px] font-extrabold tracking-widest uppercase text-amber-300/70 lg:block">Quản Trị Hệ Thống</div>
+      <nav class="px-2.5 pb-2 flex lg:flex-col gap-1 overflow-x-auto">
+        <button id="settingsNavBtn" data-nav="settings" class="nav-btn hidden text-slate-300 hover:text-white hover:bg-cyan-500/10 flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
+          <span>⚙️</span> <span>Cài Đặt API &amp; Cookies</span>
+        </button>
+        <button id="adminNavBtn" data-nav="admin" class="nav-btn hidden text-amber-300 hover:text-white hover:bg-amber-500/15 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold border border-amber-400/25 bg-amber-500/10 transition whitespace-nowrap text-left">
+          <span class="flex items-center gap-2.5"><span>👑</span> <span>Quản Trị Admin</span></span>
+          <span id="adminPendingBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px]">0</span>
+        </button>
       </nav>
     </div>
-    <div class="p-3 hidden lg:block space-y-2 text-[11px]">
-      <div class="rounded-xl bg-[#091230] border border-cyan-500/20 px-2.5 py-1.5 flex justify-between"><span class="text-slate-400">API:</span><span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa nhập</span></div>
-      <button id="sidePromoApiBtn" type="button" onclick="switchNav('settings')" class="hidden w-full py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-[11px]">Cài đặt API Key</button>
+
+    <div class="p-3 hidden lg:block space-y-2.5 text-[11px]">
+      <div class="rounded-2xl bg-[#08122e] border border-cyan-500/20 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Trạng thái AI</span>
+          <span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa đăng nhập</span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-400">
+          <span>Nhịp thoại:</span>
+          <span class="text-emerald-300 font-bold">Auto Sync VN</span>
+        </div>
+        <button id="sidePromoApiBtn" type="button" onclick="switchNav('settings')" class="hidden w-full py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-extrabold text-[11px] hover:brightness-110 transition">
+          Cấu Hình API Key
+        </button>
+      </div>
     </div>
   </aside>
-  <div class="flex-1 flex flex-col min-w-0 lg:ml-[232px]">
-    <header class="h-14 px-4 sm:px-6 border-b border-cyan-400/20 bg-[#060c24]/95 flex items-center justify-between gap-3 sticky top-0 z-40">
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex flex-col min-w-0 lg:ml-[244px]">
+
+    <!-- TOP HEADER -->
+    <header class="h-16 px-4 sm:px-6 border-b border-cyan-400/15 bg-[#050a1e]/90 backdrop-blur-xl flex items-center justify-between gap-3 sticky top-0 z-40">
       <div class="flex items-center gap-3 min-w-0">
-        <span id="headerActiveTitle" class="text-xs sm:text-sm font-extrabold text-cyan-300 truncate">🎙️ Thuyết Minh &amp; Lồng Tiếng</span>
+        <span id="headerActiveTitle" class="font-tech text-sm sm:text-base font-bold text-white truncate">🎙️ Thuyết Minh Tiếng Việt</span>
+        <span class="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
+          ● Khớp nhịp lời thoại 100%
+        </span>
       </div>
+
       <div class="flex items-center gap-2 shrink-0">
-        <span id="liveStatsClock" class="hidden sm:inline font-mono text-[11px] text-cyan-300">● LIVE --:--:--</span>
-        <button id="quickSettingsBtn" class="hidden px-3 py-1.5 rounded-full bg-[#091336] border border-cyan-400/35 text-cyan-200 text-xs font-bold">🔑 API Key</button>
+        <span id="liveStatsClock" class="hidden sm:inline font-mono text-[11px] text-cyan-300/90 px-2.5 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/20">● LIVE --:--:--</span>
+        <button id="quickSettingsBtn" class="hidden px-3 py-1.5 rounded-full bg-[#091336] hover:bg-cyan-500/20 border border-cyan-400/35 text-cyan-200 text-xs font-bold transition">🔑 API</button>
+
         <div id="authGuestGroup" class="flex items-center gap-1.5">
-          <button type="button" id="openLoginModalBtn" class="px-3 py-1.5 rounded-full bg-[#091336] border border-indigo-400/45 text-white text-xs font-bold">Đăng nhập</button>
-          <button type="button" id="openRegisterModalBtn" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500 text-white text-xs font-extrabold">Đăng ký</button>
+          <button type="button" id="openLoginModalBtn" class="px-3.5 py-1.5 rounded-full bg-[#0b1536] hover:bg-slate-800 border border-indigo-400/40 text-white text-xs font-bold transition">Đăng nhập</button>
+          <button type="button" id="openRegisterModalBtn" class="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500 hover:brightness-110 text-white text-xs font-extrabold transition shadow-lg shadow-indigo-500/20">Đăng ký</button>
         </div>
+
         <div id="authUserGroup" class="hidden relative">
-          <button type="button" id="userProfileMenuBtn" class="flex items-center gap-2 px-3 py-1 rounded-full bg-[#0b173d] border border-cyan-400/45 text-xs">
-            <span id="userAvatarInitial" class="w-6 h-6 rounded-full bg-cyan-400 text-slate-950 font-extrabold text-[11px] flex items-center justify-center">Q</span>
-            <span id="userDisplayNameTop" class="font-extrabold text-white text-[11px] max-w-[110px] truncate">Người dùng</span>
+          <button type="button" id="userProfileMenuBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0a163a] hover:bg-indigo-950/90 border border-cyan-400/40 text-xs transition">
+            <span id="userAvatarInitial" class="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-400 to-fuchsia-500 text-slate-950 font-extrabold text-[11px] flex items-center justify-center">Q</span>
+            <span id="userDisplayNameTop" class="font-bold text-white text-[11px] max-w-[110px] truncate">Người dùng</span>
+            <span class="text-slate-400 text-[9px]">▼</span>
           </button>
-          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-[#070f2b] border border-cyan-400/50 shadow-2xl p-2 space-y-1 z-[100] text-xs">
-            <div class="px-3 py-1.5 border-b border-slate-800"><div id="dropFullName" class="font-extrabold text-white truncate">Thành viên</div><div id="dropUserSub" class="text-[10px] text-cyan-300 truncate">@user</div></div>
-            <button type="button" id="openAccountProfileBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200">👤 Hồ sơ &amp; Đổi mật khẩu</button>
+          <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-60 rounded-2xl bg-[#070f2b] border border-cyan-400/40 shadow-2xl p-2 space-y-1 z-[100] text-xs">
+            <div class="px-3 py-2 border-b border-slate-800">
+              <div id="dropFullName" class="font-extrabold text-white truncate">Thành viên</div>
+              <div id="dropUserSub" class="text-[10px] text-cyan-300 truncate">@user</div>
+            </div>
+            <button type="button" id="openAccountProfileBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200 font-semibold">👤 Hồ sơ &amp; Đổi mật khẩu</button>
             <button type="button" id="openAdminFromDropBtn" onclick="document.getElementById('userDropdownMenu').classList.add('hidden'); switchNav('admin');" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-amber-500/20 text-amber-300 font-bold">👑 Quản Trị Admin</button>
-            <button type="button" onclick="document.getElementById('userDropdownMenu').classList.add('hidden'); switchNav('projects');" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200">🕘 Kết quả đã tạo</button>
-            <button id="dropSettingsApiBtn" type="button" onclick="document.getElementById('userDropdownMenu').classList.add('hidden'); switchNav('settings');" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200">🔑 Cài đặt API Key</button>
+            <button type="button" onclick="document.getElementById('userDropdownMenu').classList.add('hidden'); switchNav('projects');" class="w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200 font-semibold">🕘 Kết quả đã tạo</button>
+            <button id="dropSettingsApiBtn" type="button" onclick="document.getElementById('userDropdownMenu').classList.add('hidden'); switchNav('settings');" class="hidden w-full text-left px-3 py-2 rounded-xl hover:bg-cyan-500/15 text-slate-200 font-semibold">🔑 Cài đặt API &amp; Cookies</button>
             <button type="button" id="logoutUserBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/20 text-rose-300 font-bold border-t border-slate-800 mt-1 pt-2">🚪 Đăng xuất</button>
           </div>
         </div>
       </div>
     </header>
-    <main id="view-review" class="module-view p-3 sm:p-5 max-w-[1480px] w-full mx-auto space-y-4">
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        <div class="xl:col-span-7 neon-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div class="flex items-center justify-between border-b border-cyan-400/20 pb-2.5">
-            <span class="text-sm font-extrabold text-white">🎙️ Tạo Thuyết Minh &amp; Lồng Tiếng</span>
-            <button type="button" id="toggleLiveSubBtn" class="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/45 text-[10px] font-extrabold text-cyan-200">💬 Phụ đề: Hiện</button>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 1: VIETNAMESE DUBBING & VOICEOVER STUDIO                     -->
+    <!-- ================================================================ -->
+    <main id="view-review" class="module-view p-4 sm:p-6 max-w-[1520px] w-full mx-auto space-y-5">
+
+      <!-- WORKFLOW BANNER -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="studio-card rounded-2xl p-3.5 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center text-cyan-300 font-tech font-bold">01</div>
+          <div>
+            <div class="text-xs font-extrabold text-white">Chọn Video / Phim Nước Ngoài</div>
+            <div class="text-[11px] text-slate-400">Tải MP4 từ máy, dán link hoặc chọn từ 16 trang phim</div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
-            <div class="md:col-span-6 flex flex-col justify-between gap-2">
-              <label id="dropZone" class="flex-1 flex flex-col items-center justify-center text-center p-4 border-2 border-dashed border-cyan-400/40 rounded-2xl bg-[#060f2b] cursor-pointer space-y-2">
-                <div class="text-2xl">☁️</div>
-                <div id="fileName" class="text-xs font-bold text-white line-clamp-2">Chọn hoặc kéo thả video</div>
-                <span class="px-4 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Chọn tệp</span>
-                <div class="text-[10px] text-slate-400">MP4, MOV, MKV, AVI</div>
+        </div>
+        <div class="studio-card rounded-2xl p-3.5 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center text-purple-300 font-tech font-bold">02</div>
+          <div>
+            <div class="text-xs font-extrabold text-white">Thuyết Minh Tiếng Việt Khớp Nhịp</div>
+            <div class="text-[11px] text-slate-400">Dịch sát nghĩa 100%, tự co giãn tốc độ theo lời thoại gốc</div>
+          </div>
+        </div>
+        <div class="studio-card rounded-2xl p-3.5 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300 font-tech font-bold">03</div>
+          <div>
+            <div class="text-xs font-extrabold text-white">Xuất Video Siêu Tốc &amp; So Sánh</div>
+            <div class="text-[11px] text-slate-400">Xem song song Gốc / Tiếng Việt, tải MP4, MP3 &amp; SRT</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+        <!-- STUDIO CONTROL & PLAYER (7 cols) -->
+        <div class="xl:col-span-7 studio-card rounded-3xl p-4 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-400/15 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow shadow-emerald-400/80"></span>
+              <span class="font-tech text-sm sm:text-base font-bold text-white">Phòng Thu Thuyết Minh Tiếng Việt</span>
+            </div>
+            <button type="button" id="toggleLiveSubBtn" class="px-3 py-1 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-[11px] font-bold text-cyan-200 transition">💬 Phụ đề: Hiện</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            <!-- Upload / Link Column -->
+            <div class="md:col-span-6 flex flex-col justify-between gap-2.5">
+              <label id="dropZone" class="flex-1 flex flex-col items-center justify-center text-center p-5 border-2 border-dashed border-cyan-400/35 hover:border-cyan-300 hover:bg-cyan-500/5 rounded-2xl bg-[#050c24] cursor-pointer transition space-y-2.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-indigo-500/20 border border-cyan-400/35 flex items-center justify-center text-2xl">🎬</div>
+                <div id="fileName" class="text-xs font-bold text-white line-clamp-2">Kéo thả video hoặc bấm chọn từ máy</div>
+                <span class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-cyan-500/20">Chọn Tệp Video</span>
+                <div class="text-[10px] text-slate-400">Hỗ trợ MP4, MOV, MKV, AVI, WebM</div>
                 <input id="videoInput" type="file" accept="video/*" class="hidden" />
               </label>
+
               <div class="flex gap-1.5">
-                <input id="videoUrlInput" type="url" placeholder="Hoặc dán link YouTube, TikTok, Bilibili, Douyin, FB..." class="flex-1 min-w-0 bg-[#060f2b] border border-cyan-400/30 rounded-xl px-2.5 py-1.5 text-[11px] text-white focus:outline-none" />
-                <button type="button" id="fetchUrlBtn" class="px-3 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-extrabold text-[11px]">⬇ Tải</button>
+                <input id="videoUrlInput" type="url" placeholder="Hoặc dán link YouTube, Bilibili, Douyin, Dailymotion..." class="flex-1 min-w-0 bg-[#050c24] border border-cyan-400/25 focus:border-cyan-400 rounded-xl px-3 py-2 text-[11px] text-white focus:outline-none transition" />
+                <button type="button" id="fetchUrlBtn" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-extrabold text-[11px] transition shrink-0">⬇ Tải</button>
               </div>
+
               <div class="flex flex-wrap items-center gap-1 text-[10px]">
-                <span class="text-slate-400">Xem phim ngay trên web:</span>
-                <button type="button" onclick="openPlatformInWeb('cn_all')" class="px-2 py-0.5 rounded-md bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-bold">🇨🇳 Trung Quốc</button>
-                <button type="button" onclick="openPlatformInWeb('tencent')" class="px-2 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 font-bold">Tencent</button>
-                <button type="button" onclick="openPlatformInWeb('iqiyi')" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-bold">iQIYI</button>
-                <button type="button" onclick="openPlatformInWeb('bilibili')" class="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-bold">Bilibili</button>
-                <button type="button" onclick="openPlatformInWeb('short_drama')" class="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-bold">Đoản Kịch</button>
-                <button type="button" onclick="openPlatformInWeb('kr_drama')" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 font-bold">Hàn Quốc</button>
+                <span class="text-slate-400 mr-0.5">Mở nhanh kho phim:</span>
+                <button type="button" onclick="openPlatformInWeb('cn_all')" class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 font-bold transition">🇨🇳 Trung Quốc</button>
+                <button type="button" onclick="openPlatformInWeb('tencent')" class="px-2 py-0.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 font-bold transition">Tencent</button>
+                <button type="button" onclick="openPlatformInWeb('iqiyi')" class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-bold transition">iQIYI</button>
+                <button type="button" onclick="openPlatformInWeb('short_drama')" class="px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-bold transition">Đoản Kịch</button>
+                <button type="button" onclick="openPlatformInWeb('kr_drama')" class="px-2 py-0.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 font-bold transition">Hàn Quốc</button>
               </div>
             </div>
-            <div class="md:col-span-6 flex flex-col justify-between gap-2 text-xs">
+
+            <!-- Dubbing Settings Column -->
+            <div class="md:col-span-6 flex flex-col justify-between gap-2.5 text-xs">
               <div>
-                <label class="block text-[10px] text-cyan-200/80 font-bold mb-1">1. Ngôn ngữ gốc</label>
-                <select id="sourceLang" class="w-full bg-[#060f2b] border border-cyan-400/30 rounded-xl px-2.5 py-1.5 text-xs text-white">
-                  <option value="auto">Tự động nhận diện</option>
-                  <option value="zh" selected>Tiếng Trung</option>
-                  <option value="en">Tiếng Anh</option>
-                  <option value="ko">Tiếng Hàn</option>
-                  <option value="ja">Tiếng Nhật</option>
+                <label class="block text-[10px] text-cyan-200/80 font-bold uppercase tracking-wider mb-1">1. Ngôn ngữ gốc → Tiếng Việt</label>
+                <select id="sourceLang" class="w-full bg-[#050c24] border border-cyan-400/25 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                  <option value="auto">Tự động nhận diện → Tiếng Việt</option>
+                  <option value="zh" selected>🇨🇳 Tiếng Trung → 🇻🇳 Tiếng Việt</option>
+                  <option value="en">🇺🇸 Tiếng Anh → 🇻🇳 Tiếng Việt</option>
+                  <option value="ko">🇰🇷 Tiếng Hàn → 🇻🇳 Tiếng Việt</option>
+                  <option value="ja">🇯🇵 Tiếng Nhật → 🇻🇳 Tiếng Việt</option>
                 </select>
               </div>
+
               <div>
-                <label class="block text-[10px] text-cyan-200/80 font-bold mb-1">2. Giọng đọc</label>
-                <div class="flex gap-1">
-                  <select id="voGender" class="flex-1 min-w-0 bg-[#060f2b] border border-cyan-400/30 rounded-xl px-2 py-1.5 text-[11px] text-cyan-200"></select>
-                  <button type="button" id="auditionVoBtn" class="px-2.5 rounded-xl bg-purple-500/25 border border-purple-400/40 text-purple-200 text-xs font-bold">🔊</button>
+                <label class="block text-[10px] text-cyan-200/80 font-bold uppercase tracking-wider mb-1">2. Giọng thuyết minh Tiếng Việt</label>
+                <div class="flex gap-1.5">
+                  <select id="voGender" class="flex-1 min-w-0 bg-[#050c24] border border-cyan-400/25 focus:border-cyan-400 rounded-xl px-2.5 py-2 text-[11px] text-cyan-200 font-semibold focus:outline-none"></select>
+                  <button type="button" id="auditionVoBtn" title="Nghe thử giọng" class="px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/40 text-purple-200 text-xs font-bold transition">🔊</button>
                 </div>
               </div>
+
               <div>
-                <label class="block text-[10px] text-cyan-200/80 font-bold mb-1">3. Phong cách</label>
-                <select id="styleSelect" class="w-full bg-[#060f2b] border border-cyan-400/30 rounded-xl px-2.5 py-1.5 text-xs text-white">
-                  <option value="review" selected>Review &amp; Tóm tắt</option>
-                  <option value="cotrang">Cổ trang / Kiếm hiệp</option>
-                  <option value="hiendai">Hiện đại / Đô thị</option>
-                  <option value="hanhdong">Hành động / Hình sự</option>
-                  <option value="anime_jp">Hoạt hình Nhật</option>
-                  <option value="kdrama">Phim Hàn</option>
-                  <option value="kinhdi">Kinh dị / Bí ẩn</option>
-                  <option value="haihuoc">Hài hước</option>
-                  <option value="truyen_cam">Kể chuyện truyền cảm</option>
-                  <option value="tai_lieu">Tài liệu / Khám phá</option>
-                  <option value="tin_tuc">Bản tin / Phóng sự</option>
-                  <option value="sat_nghia">Dịch sát nghĩa</option>
-                  <option value="auto">Tự động</option>
+                <label class="block text-[10px] text-cyan-200/80 font-bold uppercase tracking-wider mb-1">3. Phong cách lời thoại</label>
+                <select id="styleSelect" class="w-full bg-[#050c24] border border-cyan-400/25 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                  <option value="hh3d">⚔️ Hoạt Hình 3D / Tu Tiên (Cuốn hút)</option>
+                  <option value="review" selected>🎬 Review &amp; Thuyết Minh Phim Chuẩn</option>
+                  <option value="cotrang">🏯 Cổ Trang / Kiếm Hiệp / Cung Đấu</option>
+                  <option value="hiendai">💞 Hiện Đại / Ngôn Tình / Đô Thị</option>
+                  <option value="hanhdong">💥 Hành Động / Hình Sự / Kịch Tính</option>
+                  <option value="kdrama">🇰🇷 Phim Hàn Quốc (K-Drama)</option>
+                  <option value="anime_jp">🎌 Hoạt Hình / Phim Nhật</option>
+                  <option value="kinhdi">👻 Kinh Dị / Trinh Thám / Bí Ẩn</option>
+                  <option value="haihuoc">😂 Hài Hước / Giải Trí</option>
+                  <option value="truyen_cam">🎭 Kể Chuyện Truyền Cảm</option>
+                  <option value="tai_lieu">🌍 Tài Liệu / Khám Phá</option>
+                  <option value="sat_nghia">📖 Dịch Sát Nghĩa 100%</option>
                 </select>
               </div>
-              <div class="grid grid-cols-2 gap-1 bg-[#060f2b] p-0.5 rounded-xl border border-cyan-400/25">
-                <label class="cursor-pointer rounded-lg py-1 text-center text-[11px] font-bold text-slate-300 has-[:checked]:bg-cyan-500/30 has-[:checked]:text-cyan-200"><input type="radio" name="mode" value="voiceover" checked class="hidden" /> 🎙️ Thuyết Minh</label>
-                <label class="cursor-pointer rounded-lg py-1 text-center text-[11px] font-bold text-slate-300 has-[:checked]:bg-purple-500/35 has-[:checked]:text-purple-200"><input type="radio" name="mode" value="dubbing" class="hidden" /> 🎭 Lồng Tiếng</label>
+
+              <div class="grid grid-cols-2 gap-1.5 bg-[#050c24] p-1 rounded-xl border border-cyan-400/20">
+                <label class="cursor-pointer rounded-lg py-1.5 text-center text-[11px] font-bold text-slate-300 has-[:checked]:bg-cyan-500/30 has-[:checked]:text-cyan-200 transition">
+                  <input type="radio" name="mode" value="voiceover" checked class="hidden" /> 🎙️ Thuyết Minh VN
+                </label>
+                <label class="cursor-pointer rounded-lg py-1.5 text-center text-[11px] font-bold text-slate-300 has-[:checked]:bg-purple-500/35 has-[:checked]:text-purple-200 transition">
+                  <input type="radio" name="mode" value="dubbing" class="hidden" /> 🎭 Lồng Tiếng Đa Vai
+                </label>
               </div>
-              <button id="startBtn" class="w-full py-2.5 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500">✨ Bắt Đầu</button>
+
+              <button id="startBtn" class="w-full py-3 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-500 hover:brightness-110 active:scale-[0.99] transition shadow-xl shadow-indigo-500/25">
+                ⚡ Bắt Đầu Thuyết Minh Tiếng Việt
+              </button>
             </div>
           </div>
-          <details class="bg-[#060f2b]/85 border border-cyan-400/25 rounded-2xl p-3 text-xs" open>
-            <summary class="cursor-pointer font-bold text-cyan-300">⭐ Tùy chỉnh nâng cao</summary>
-            <div class="pt-2.5 mt-2 border-t border-cyan-400/15 space-y-2.5">
-              <div class="flex items-center justify-between text-[11px]"><span>⚡ Tốc độ đọc:</span><span id="globalSpeedVal" class="font-mono font-bold text-emerald-300">1.12x</span></div>
-              <input id="globalSpeedSlider" type="range" min="0.95" max="1.38" step="0.02" value="1.12" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
-              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                <label class="flex items-center gap-1.5 cursor-pointer text-emerald-300"><input id="turboSpeedCheck" type="checkbox" checked class="accent-emerald-400" /> Tăng tốc đa luồng</label>
-                <label class="flex items-center gap-1.5 cursor-pointer text-cyan-300"><input id="strictLipSyncCheck" type="checkbox" checked class="accent-cyan-400" /> Đủ 100% lời thoại</label>
-                <label class="flex items-center gap-1.5 cursor-pointer"><input id="blurOrigSub" type="checkbox" /> Làm mờ sub gốc</label>
-                <label class="flex items-center gap-1.5 cursor-pointer"><input id="burnSubtitles" type="checkbox" /> Gắn cứng sub MP4</label>
-                <label class="flex items-center gap-1.5 cursor-pointer text-pink-300"><input id="verticalShorts" type="checkbox" /> Khung dọc 9:16</label>
-                <label class="flex items-center gap-1.5 cursor-pointer text-amber-300"><input id="reviewBeforeRender" type="checkbox" /> Duyệt kịch bản trước</label>
+
+          <!-- ADVANCED PACING & RENDER SETTINGS -->
+          <details class="studio-subcard rounded-2xl p-3.5 text-xs" open>
+            <summary class="cursor-pointer font-bold text-cyan-300 flex items-center justify-between select-none">
+              <span>⚡ Tối ưu tốc độ đọc &amp; Bắt kịp nhịp độ lời thoại</span>
+              <span class="text-[10px] text-emerald-300 font-mono">Zero-Drift Sync</span>
+            </summary>
+            <div class="pt-3 mt-2.5 border-t border-cyan-400/15 space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span class="text-slate-200 font-semibold">Tốc độ nền giọng Tiếng Việt: <strong id="globalSpeedVal" class="font-mono text-emerald-300">1.15x</strong></span>
+                  <div class="flex gap-1 text-[10px]">
+                    <button type="button" onclick="setSpeedPreset(1.02)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">1.02x Chậm</button>
+                    <button type="button" onclick="setSpeedPreset(1.15)" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">1.15x Chuẩn Nhịp</button>
+                    <button type="button" onclick="setSpeedPreset(1.26)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">1.26x Review</button>
+                  </div>
+                </div>
+                <input id="globalSpeedSlider" type="range" min="0.95" max="1.38" step="0.01" value="1.15" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer accent-emerald-400" />
               </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                <label class="flex items-center gap-1.5 cursor-pointer text-emerald-300 font-semibold"><input id="turboSpeedCheck" type="checkbox" checked class="accent-emerald-400" /> ⚡ Xử lý siêu tốc</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-cyan-300 font-semibold"><input id="strictLipSyncCheck" type="checkbox" checked class="accent-cyan-400" /> 🎯 Tự khớp nhịp thoại</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-amber-300"><input id="reviewBeforeRender" type="checkbox" class="accent-amber-400" /> Duyệt kịch bản trước</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-slate-200"><input id="blurOrigSub" type="checkbox" class="accent-cyan-400" /> Làm mờ sub gốc</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-slate-200"><input id="burnSubtitles" type="checkbox" class="accent-cyan-400" /> Gắn cứng sub MP4</label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-pink-300"><input id="verticalShorts" type="checkbox" class="accent-pink-400" /> Khung dọc 9:16</label>
+              </div>
+
               <div class="grid grid-cols-2 gap-2 text-[11px]">
-                <input id="watermarkText" type="text" placeholder="Logo (@TenKenh)" class="bg-[#04091c] border border-cyan-400/25 rounded-xl px-2.5 py-1.5 text-white" />
-                <select id="bgmPreset" class="bg-[#04091c] border border-cyan-400/25 rounded-xl px-2 py-1.5 text-cyan-300"><option value="none">Nhạc nền: Giữ gốc</option><option value="epic">Nhạc: Hào hùng</option><option value="tense">Nhạc: Kịch tính</option><option value="chill">Nhạc: Nhẹ nhàng</option></select>
+                <input id="watermarkText" type="text" placeholder="🏷️ Chữ ký / Logo (@TenKenh)" class="bg-[#04091b] border border-cyan-400/20 rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-cyan-400" />
+                <select id="bgmPreset" class="bg-[#04091b] border border-cyan-400/20 rounded-xl px-2.5 py-1.5 text-cyan-200 focus:outline-none">
+                  <option value="none">🎼 Nhạc nền: Giữ nguyên gốc</option>
+                  <option value="epic">🎼 Lót nhạc: Hào hùng</option>
+                  <option value="tense">🎼 Lót nhạc: Kịch tính</option>
+                  <option value="chill">🎼 Lót nhạc: Nhẹ nhàng</option>
+                </select>
               </div>
             </div>
           </details>
-          <div id="progressBox" class="hidden space-y-1.5 bg-[#060f2b] border border-cyan-400/30 rounded-2xl p-3">
-            <div class="flex justify-between text-xs"><span id="statusText" class="text-cyan-300 font-bold">Đang chạy...</span><span id="percentText" class="font-mono">0%</span></div>
-            <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden"><div id="progressBar" class="bg-gradient-to-r from-cyan-400 to-fuchsia-500 h-2 rounded-full" style="width: 0%"></div></div>
-            <div id="liveConsole" class="bg-black/75 border border-cyan-500/20 rounded-xl p-2 max-h-24 overflow-y-auto font-mono text-[10px] text-slate-300"></div>
+
+          <!-- PROGRESS BOX -->
+          <div id="progressBox" class="hidden space-y-2 bg-[#050d28] border border-cyan-400/35 rounded-2xl p-4">
+            <div class="flex justify-between items-center text-xs">
+              <span id="statusText" class="text-cyan-300 font-bold">Đang khởi tạo...</span>
+              <span id="percentText" class="font-mono font-extrabold text-emerald-300">0%</span>
+            </div>
+            <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-800">
+              <div id="progressBar" class="bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="liveConsole" class="bg-black/70 border border-cyan-500/20 rounded-xl p-2.5 max-h-28 overflow-y-auto font-mono text-[10px] text-slate-300 space-y-0.5"></div>
           </div>
-          <div id="playerWrap" class="hidden space-y-2.5 pt-2 border-t border-cyan-400/20">
+
+          <!-- VIDEO PLAYER & EXPORT -->
+          <div id="playerWrap" class="hidden space-y-3 pt-2 border-t border-cyan-400/15">
             <div id="origSourcePlaceholder" class="hidden"></div><video id="origSourcePreview" class="hidden"></video>
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <span id="loadedTitle" class="text-xs font-bold text-white truncate max-w-[55%]">Video</span>
-              <div id="videoSwitchTabs" class="hidden flex bg-[#060f2b] p-0.5 rounded-lg border border-cyan-400/30 text-[10px] gap-0.5">
-                <button type="button" id="tabDubbed" class="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-extrabold">Đã Xử Lý</button>
-                <button type="button" id="tabOriginal" class="px-2 py-0.5 rounded text-slate-400">Gốc</button>
-                <button type="button" id="tabSideBySide" class="px-2 py-0.5 rounded text-slate-400">Song Song</button>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="loadedTitle" class="text-xs font-bold text-white truncate max-w-[55%]">Video đang chọn</span>
+              <div id="videoSwitchTabs" class="hidden flex bg-[#050c24] p-0.5 rounded-xl border border-cyan-400/30 text-[10px] gap-0.5">
+                <button type="button" id="tabDubbed" class="px-2.5 py-1 rounded-lg bg-emerald-500/25 text-emerald-300 font-extrabold">🇻🇳 Tiếng Việt</button>
+                <button type="button" id="tabOriginal" class="px-2.5 py-1 rounded-lg text-slate-400 font-bold">🎞️ Bản Gốc</button>
+                <button type="button" id="tabSideBySide" class="px-2.5 py-1 rounded-lg text-slate-400 font-bold">🆚 Song Song</button>
               </div>
               <span id="loadedDuration" class="hidden font-mono text-[10px] text-cyan-300"></span>
             </div>
-            <div id="singlePlayerWrap" class="relative rounded-2xl overflow-hidden bg-black border border-cyan-400/35 aspect-video">
-              <span id="singleModeBadge" class="pointer-events-none absolute top-2 left-2 z-10 px-2 py-0.5 rounded bg-black/75 text-[10px] font-extrabold text-cyan-300">BẢN GỐC</span>
+
+            <div id="singlePlayerWrap" class="relative rounded-2xl overflow-hidden bg-black border border-cyan-400/30 aspect-video shadow-2xl">
+              <span id="singleModeBadge" class="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-lg bg-black/80 border border-cyan-400/35 text-[10px] font-extrabold text-cyan-300">BẢN GỐC</span>
               <video id="mainVideo" controls class="w-full h-full object-contain"></video>
-              <div id="liveSubOverlay" class="hidden pointer-events-none absolute bottom-9 left-3 right-3 text-center"><span id="liveSubText" class="inline-block bg-black/80 text-white text-xs px-3 py-1 rounded-lg"></span></div>
+              <div id="liveSubOverlay" class="hidden pointer-events-none absolute bottom-10 left-3 right-3 text-center">
+                <span id="liveSubText" class="inline-block bg-black/85 text-white text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-xl shadow-lg"></span>
+              </div>
             </div>
+
             <div id="dualPlayerWrap" class="hidden space-y-2">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div class="relative rounded-xl overflow-hidden bg-black border border-slate-700"><video id="dualOrigVideo" controls class="w-full h-[150px] object-contain bg-black"></video></div>
-                <div class="relative rounded-xl overflow-hidden bg-black border border-emerald-500/45"><video id="dualDubVideo" controls class="w-full h-[150px] object-contain bg-black"></video><div id="dualLiveSubOverlay" class="hidden pointer-events-none absolute bottom-7 left-2 right-2 text-center"><span id="dualLiveSubText" class="inline-block bg-black/80 text-white text-[10px] px-2 py-0.5 rounded"></span></div></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="relative rounded-xl overflow-hidden bg-black border border-slate-700">
+                  <span class="pointer-events-none absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded bg-black/80 text-amber-300 text-[10px] font-bold">🎞️ BẢN GỐC</span>
+                  <video id="dualOrigVideo" controls class="w-full h-[170px] object-contain bg-black"></video>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-black border border-emerald-500/45">
+                  <span class="pointer-events-none absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded bg-black/80 text-emerald-300 text-[10px] font-bold">🇻🇳 THUYẾT MINH VN</span>
+                  <video id="dualDubVideo" controls class="w-full h-[170px] object-contain bg-black"></video>
+                  <div id="dualLiveSubOverlay" class="hidden pointer-events-none absolute bottom-7 left-2 right-2 text-center">
+                    <span id="dualLiveSubText" class="inline-block bg-black/85 text-white text-[10px] px-2 py-0.5 rounded"></span>
+                  </div>
+                </div>
               </div>
-              <div class="bg-[#060f2b] border border-cyan-400/25 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-[10px]">
-                <div class="flex gap-1"><button type="button" id="dualSyncPlayBtn" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-extrabold">▶ Phát</button><button type="button" id="dualSyncPauseBtn" class="px-2 py-1 rounded bg-slate-800 text-slate-200 font-bold">⏸ Dừng</button></div>
-                <div class="flex gap-1"><button type="button" id="dualAudioDubBtn" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Tiếng Xử Lý</button><button type="button" id="dualAudioOrigBtn" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">Tiếng Gốc</button></div>
+              <div class="studio-subcard rounded-xl px-3 py-2 flex items-center justify-between text-[11px]">
+                <div class="flex gap-1.5">
+                  <button type="button" id="dualSyncPlayBtn" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">▶ Phát Đồng Bộ</button>
+                  <button type="button" id="dualSyncPauseBtn" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-200 font-bold">⏸ Dừng</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <button type="button" id="dualAudioDubBtn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">🇻🇳 Tiếng Việt</button>
+                  <button type="button" id="dualAudioOrigBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">🎞️ Tiếng Gốc</button>
+                </div>
               </div>
             </div>
-            <div id="exportBar" class="hidden flex flex-wrap gap-1.5">
-              <a id="downloadVideoBtn" href="#" download class="flex-1 text-center py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold text-xs">⬇ Tải MP4</a>
-              <a id="downloadOrigBtn" href="#" download class="px-3 py-2 rounded-xl bg-slate-800 text-amber-300 font-bold text-xs">Gốc</a>
-              <a id="downloadAudioBtn" href="#" download class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs">MP3</a>
-              <a id="downloadSrtBtn" href="#" download class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs">SRT</a>
+
+            <div id="exportBar" class="hidden flex flex-wrap gap-2">
+              <a id="downloadVideoBtn" href="#" download class="flex-1 text-center py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20">⬇ Tải Video MP4 (Tiếng Việt)</a>
+              <a id="downloadOrigBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs">🎞️ Gốc</a>
+              <a id="downloadAudioBtn" href="#" download class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">🎵 MP3</a>
+              <a id="downloadSrtBtn" href="#" download class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">📄 SRT</a>
             </div>
           </div>
         </div>
-        <div class="xl:col-span-5 space-y-4">
-          <div class="neon-card rounded-3xl p-4 space-y-3">
-            <div class="flex items-center justify-between"><span class="text-sm font-extrabold text-white">📊 Thống Kê</span><button type="button" onclick="switchNav('projects')" class="text-[11px] font-bold text-cyan-300">Kho dự án ›</button></div>
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <div class="bg-[#060f2b] border border-cyan-400/25 rounded-xl p-2.5"><div class="text-[10px] text-slate-400">Đã xử lý</div><div id="liveStatProjects" class="font-extrabold text-cyan-300 text-base mt-0.5">0</div></div>
-              <div class="bg-[#060f2b] border border-purple-400/25 rounded-xl p-2.5"><div class="text-[10px] text-slate-400">Tiết kiệm</div><div id="liveStatSavedTime" class="font-extrabold text-fuchsia-300 text-base mt-0.5">0 phút</div></div>
-              <div class="bg-[#060f2b] border border-emerald-400/25 rounded-xl p-2.5"><div class="text-[10px] text-slate-400">Ngôn ngữ</div><div id="liveStatLanguages" class="font-extrabold text-emerald-300 text-base mt-0.5">6</div></div>
+
+        <!-- RIGHT DASHBOARD & LIVE FOREIGN MOVIE FEED (5 cols) -->
+        <div class="xl:col-span-5 space-y-5">
+          <div class="studio-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-tech text-sm font-bold text-white">📊 Hiệu Suất Phòng Thu</span>
+              <button type="button" onclick="switchNav('projects')" class="text-[11px] font-bold text-cyan-300 hover:underline">Kho đã xuất ›</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 text-xs">
+              <div class="studio-subcard rounded-2xl p-3">
+                <div class="text-[10px] text-slate-400">Video đã xong</div>
+                <div id="liveStatProjects" class="font-tech font-extrabold text-cyan-300 text-lg mt-0.5">0</div>
+              </div>
+              <div class="studio-subcard rounded-2xl p-3">
+                <div class="text-[10px] text-slate-400">Tiết kiệm</div>
+                <div id="liveStatSavedTime" class="font-tech font-extrabold text-fuchsia-300 text-lg mt-0.5">0 phút</div>
+              </div>
+              <div class="studio-subcard rounded-2xl p-3">
+                <div class="text-[10px] text-slate-400">Kho Phim</div>
+                <div id="liveStatLanguages" class="font-tech font-extrabold text-emerald-300 text-lg mt-0.5">16 trang</div>
+              </div>
             </div>
           </div>
-          <div class="neon-card rounded-3xl p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-cyan-400/20 pb-2"><span class="text-sm font-extrabold text-white">🇨🇳 Phim Nước Ngoài &amp; Trung Quốc Mới</span><button type="button" onclick="switchNav('movies')" class="text-[11px] font-bold text-emerald-300">Xem hết ›</button></div>
-            <div id="homeContinuousFeed" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
+
+          <div class="studio-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-cyan-400/15 pb-2.5">
+              <div>
+                <span class="font-tech text-sm font-bold text-white">🇨🇳 Phim Nước Ngoài &amp; Trung Quốc Mới</span>
+                <div class="text-[10px] text-slate-400">Bấm vào phim để xem hoặc bấm 🎙️ đưa thẳng vào phòng thu</div>
+              </div>
+              <button type="button" onclick="switchNav('movies')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25 transition shrink-0">16 Trang ›</button>
+            </div>
+            <div id="homeContinuousFeed" class="space-y-2 max-h-[400px] overflow-y-auto pr-1"></div>
           </div>
         </div>
       </div>
+
+      <!-- SCRIPT & CASTING WORKSPACE -->
       <div id="emptyStudio" class="hidden"></div>
       <div id="activeStudio" class="hidden space-y-4">
-        <div id="reviewBanner" class="hidden bg-amber-500/15 border border-amber-400/40 rounded-2xl p-3.5 flex items-center justify-between gap-3"><span class="text-xs font-bold text-amber-300">Kiểm duyệt kịch bản trước khi xuất:</span><button id="approveRenderBtn" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">✅ Xuất Video</button></div>
-        <div class="neon-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2"><div><span id="metaGenre" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300"></span><span id="metaAsr" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 ml-1"></span></div><button id="rerenderBtn" class="px-4 py-2 rounded-xl bg-indigo-500 text-white font-bold text-xs">🔄 Xuất Lại</button></div>
-        <div id="viralTrendBox" class="hidden neon-card rounded-2xl p-3.5 border border-pink-500/35 space-y-1.5"><div class="flex justify-between items-center"><span class="text-xs font-bold text-pink-300">Tiêu đề &amp; Hashtag</span><button id="copyViralBtn" class="px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-200 text-[11px] font-bold">Copy</button></div><div id="viralHookText" class="text-sm font-bold text-white"></div><div id="viralHashtagsText" class="text-xs font-mono text-cyan-300"></div></div>
-        <div class="neon-card rounded-2xl p-4 space-y-2.5"><h3 class="text-xs font-extrabold text-white uppercase">Phân Vai &amp; Giọng Đọc</h3><div id="castingGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2"></div></div>
-        <div class="neon-card rounded-2xl overflow-hidden"><div class="px-4 py-2.5 border-b border-cyan-400/20 flex items-center justify-between"><span class="text-xs font-extrabold text-white uppercase">Kịch Bản (<span id="lineCountBadge">0 câu</span>)</span><button id="addLineBtn" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 text-xs font-bold">+ Thêm câu</button></div><div id="dialogueList" class="divide-y divide-cyan-400/15 max-h-[500px] overflow-y-auto"></div></div>
+        <div id="reviewBanner" class="hidden bg-amber-500/15 border border-amber-400/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs font-bold text-amber-200">⏸️ Kịch bản Tiếng Việt đã sẵn sàng — Kiểm duyệt hoặc sửa câu rồi bấm Xuất Video:</span>
+          <button id="approveRenderBtn" class="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition">✅ Duyệt &amp; Xuất Video</button>
+        </div>
+        <div class="studio-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="metaGenre" class="text-[11px] font-bold px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300"></span>
+            <span id="metaAsr" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200"></span>
+          </div>
+          <button id="rerenderBtn" class="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:brightness-110 text-white font-extrabold text-xs transition">🔄 Xuất Lại Video Tiếng Việt</button>
+        </div>
+        <div id="viralTrendBox" class="hidden studio-card rounded-2xl p-4 border border-pink-500/30 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-pink-300">🔥 Gợi ý Tiêu đề &amp; Hashtag đăng kênh</span>
+            <button id="copyViralBtn" class="px-3 py-1 rounded-lg bg-pink-500/20 hover:bg-pink-500/35 text-pink-200 text-[11px] font-bold transition">📋 Sao chép</button>
+          </div>
+          <div id="viralHookText" class="text-sm font-bold text-white"></div>
+          <div id="viralHashtagsText" class="text-xs font-mono text-cyan-300"></div>
+        </div>
+        <div class="studio-card rounded-2xl p-4 space-y-3">
+          <h3 class="font-tech text-xs font-bold text-white uppercase tracking-wider">Phân Vai &amp; Giọng Đọc Tiếng Việt</h3>
+          <div id="castingGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+        <div class="studio-card rounded-2xl overflow-hidden">
+          <div class="px-4 py-3 border-b border-cyan-400/15 flex items-center justify-between">
+            <span class="font-tech text-xs font-bold text-white uppercase tracking-wider">Kịch Bản Song Ngữ Khớp Nhịp (<span id="lineCountBadge" class="text-cyan-300">0 câu</span>)</span>
+            <button id="addLineBtn" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 text-xs font-bold transition">+ Thêm câu thoại</button>
+          </div>
+          <div id="dialogueList" class="divide-y divide-cyan-400/10 max-h-[540px] overflow-y-auto"></div>
+        </div>
       </div>
     </main>
-    <section id="view-movies" class="module-view hidden p-3 sm:p-5 max-w-[1560px] w-full mx-auto space-y-4">
-      <div class="cyber-panel rounded-2xl p-4 sm:p-5 space-y-4">
-        <div class="bg-[#060f2b] border border-emerald-500/30 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <span id="dlLiveDotBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-extrabold text-[11px]">CẬP NHẬT LIÊN TỤC</span>
-            <label class="flex items-center gap-1.5 cursor-pointer"><input id="dlAutoRefreshToggle" type="checkbox" checked class="accent-emerald-400" /><span>Tự làm mới mỗi:</span></label>
-            <select id="dlAutoRefreshInterval" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-emerald-300"><option value="20">20s</option><option value="30" selected>30s</option><option value="60">60s</option></select>
-            <span id="dlCountdownText" class="font-mono text-[11px] text-cyan-300">Làm mới sau 30s</span>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 2: 16-PAGE FOREIGN & CHINESE MOVIE HUB (IN-WEB)              -->
+    <!-- ================================================================ -->
+    <section id="view-movies" class="module-view hidden p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-4">
+      <div class="studio-card rounded-3xl p-4 sm:p-6 space-y-4">
+
+        <!-- Auto-Refresh Bar -->
+        <div class="studio-subcard rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="dlLiveDotBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 font-extrabold text-[11px]">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              16 TRANG PHIM RIÊNG BIỆT
+            </span>
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-200 font-semibold">
+              <input id="dlAutoRefreshToggle" type="checkbox" checked class="accent-emerald-400" />
+              <span>Tự làm mới:</span>
+            </label>
+            <select id="dlAutoRefreshInterval" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono text-emerald-300">
+              <option value="30">30s</option>
+              <option value="60" selected>60s</option>
+              <option value="120">120s</option>
+            </select>
+            <span id="dlCountdownText" class="font-mono text-[11px] text-cyan-300">Làm mới sau 60s</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <select id="dlSortMode" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-[11px] text-amber-300 font-bold"><option value="newest" selected>Mới nhất</option><option value="trending">Phổ biến</option></select>
-            <button type="button" id="dlRefreshNowBtn" class="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">↻ Làm mới ngay</button>
+          <div class="flex items-center gap-2">
+            <select id="dlSortMode" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-[11px] text-amber-300 font-bold">
+              <option value="newest" selected>🆕 Mới nhất</option>
+              <option value="trending">🔥 Phổ biến nhất</option>
+            </select>
+            <button type="button" id="dlRefreshNowBtn" class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-500/40 font-bold text-[11px] transition">↻ Đổi loạt phim mới</button>
           </div>
         </div>
-        <div class="bg-[#060f2b] border border-cyan-400/25 rounded-2xl p-3 space-y-2.5">
+
+        <!-- 17 Foreign & Chinese Platforms (100% In-Web) -->
+        <div class="studio-subcard rounded-2xl p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span class="font-extrabold text-cyan-300">🇨🇳 Chọn Nền Tảng Phim Nước Ngoài &amp; Trung Quốc (Hiển thị, xem &amp; tải trực tiếp ngay trên web)</span>
-            <span class="text-emerald-300 font-semibold">17 nền tảng • Không phim AI • Tự cập nhật</span>
+            <span class="font-extrabold text-cyan-300">🇨🇳 17 Nền Tảng Phim Nước Ngoài &amp; Trung Quốc (Xem &amp; Tải trực tiếp ngay trên web)</span>
+            <span class="text-emerald-300 font-semibold">Mỗi trang 16 clip khác nhau • Đã chặn clip AI</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5" id="dlPlatformPills">
-            <button type="button" data-plat-cat="cn_all" class="dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold">🇨🇳 Tổng Hợp Trung Quốc</button>
-            <button type="button" data-plat-cat="tencent" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🐉 Tencent / WeTV</button>
-            <button type="button" data-plat-cat="iqiyi" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🍏 iQIYI</button>
-            <button type="button" data-plat-cat="youku" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎬 Youku</button>
-            <button type="button" data-plat-cat="mangotv" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🥭 MangoTV</button>
-            <button type="button" data-plat-cat="bilibili" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">📺 Bilibili CN</button>
-            <button type="button" data-plat-cat="short_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🔥 Đoản Kịch TQ (短剧)</button>
-            <button type="button" data-plat-cat="douyin" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎶 Douyin (抖音)</button>
-            <button type="button" data-plat-cat="kuaishou" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">⚡ Kuaishou (快手)</button>
-            <button type="button" data-plat-cat="donghua" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">⚔️ Donghua 3D (国漫)</button>
-            <button type="button" data-plat-cat="cctv_cn" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🏛️ CCTV / Hoa Ngữ</button>
-            <button type="button" data-plat-cat="kr_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇰🇷 Hàn Quốc (K-Drama)</button>
-            <button type="button" data-plat-cat="jp_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇯🇵 Nhật Bản (J-Drama)</button>
-            <button type="button" data-plat-cat="us_uk" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇺🇸 Âu Mỹ (Hollywood)</button>
-            <button type="button" data-plat-cat="thai_asia" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇹🇭 Thái Lan &amp; Châu Á</button>
-            <button type="button" data-plat-cat="dailymotion" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🌍 Dailymotion Quốc Tế</button>
-            <button type="button" data-plat-cat="vimeo" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎞️ Vimeo Quốc Tế</button>
+            <button type="button" data-plat-cat="cn_all" class="dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold transition">🇨🇳 Tổng Hợp Trung Quốc</button>
+            <button type="button" data-plat-cat="tencent" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🐉 Tencent / WeTV</button>
+            <button type="button" data-plat-cat="iqiyi" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🍏 iQIYI</button>
+            <button type="button" data-plat-cat="youku" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🎬 Youku</button>
+            <button type="button" data-plat-cat="mangotv" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🥭 MangoTV</button>
+            <button type="button" data-plat-cat="bilibili" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">📺 Bilibili CN</button>
+            <button type="button" data-plat-cat="short_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🔥 Đoản Kịch TQ (短剧)</button>
+            <button type="button" data-plat-cat="douyin" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🎶 Douyin (抖音)</button>
+            <button type="button" data-plat-cat="kuaishou" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">⚡ Kuaishou (快手)</button>
+            <button type="button" data-plat-cat="donghua" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">⚔️ Donghua 3D (国漫)</button>
+            <button type="button" data-plat-cat="cctv_cn" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🏛️ CCTV / Hoa Ngữ</button>
+            <button type="button" data-plat-cat="kr_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🇰🇷 Hàn Quốc (K-Drama)</button>
+            <button type="button" data-plat-cat="jp_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🇯🇵 Nhật Bản (J-Drama)</button>
+            <button type="button" data-plat-cat="us_uk" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🇺🇸 Âu Mỹ (Hollywood)</button>
+            <button type="button" data-plat-cat="thai_asia" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🇹🇭 Thái Lan &amp; Châu Á</button>
+            <button type="button" data-plat-cat="dailymotion" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🌍 Dailymotion Quốc Tế</button>
+            <button type="button" data-plat-cat="vimeo" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition">🎞️ Vimeo Quốc Tế</button>
           </div>
         </div>
-        <div class="flex flex-col lg:flex-row gap-2">
-          <div class="flex-1 flex items-center bg-[#060f2b] border border-slate-700 rounded-2xl px-4 py-2"><input id="dlStandaloneUrl" type="text" placeholder="Tìm tên phim hoặc dán link video..." class="w-full bg-transparent text-xs sm:text-sm text-white focus:outline-none" /></div>
+
+        <!-- Search & Direct Download Bar -->
+        <div class="flex flex-col lg:flex-row gap-2.5">
+          <div class="flex-1 flex items-center bg-[#050c24] border border-cyan-400/25 focus-within:border-emerald-400 rounded-2xl px-4 py-2.5 transition">
+            <span class="text-slate-400 mr-2.5 text-sm">🔎</span>
+            <input id="dlStandaloneUrl" type="text" placeholder="Nhập tên phim Trung Quốc / nước ngoài hoặc dán link video bất kỳ..." class="w-full bg-transparent text-xs sm:text-sm text-white focus:outline-none" />
+          </div>
           <div class="flex flex-wrap gap-2">
-            <select id="dlQualitySelect" class="bg-[#060f2b] border border-slate-700 rounded-2xl px-3 py-2 text-xs text-amber-300"><option value="720p" selected>720p</option><option value="1080p">1080p</option><option value="audio">MP3</option></select>
-            <button type="button" id="dlSearchCatalogBtn" class="px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-xs">🔍 Tìm</button>
-            <button type="button" id="runStandaloneDlBtn" class="px-4 py-2 rounded-2xl bg-indigo-500 text-white font-extrabold text-xs">⬇ Tải link</button>
+            <select id="dlQualitySelect" class="bg-[#050c24] border border-slate-700 rounded-2xl px-3.5 py-2.5 text-xs text-amber-300 font-bold">
+              <option value="720p" selected>HD 720p</option>
+              <option value="1080p">FullHD 1080p</option>
+              <option value="audio">Âm thanh MP3</option>
+            </select>
+            <button type="button" id="dlSearchCatalogBtn" class="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-lg shadow-emerald-500/20">🔍 Tìm Phim</button>
+            <button type="button" id="runStandaloneDlBtn" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:brightness-110 text-white font-extrabold text-xs transition">⬇ Tải Từ Link</button>
           </div>
         </div>
-        <div id="dlStandaloneResult" class="hidden bg-[#060f2b] border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+
+        <!-- In-Web Movie Player -->
+        <div id="dlStandaloneResult" class="hidden bg-[#040a1e] border border-emerald-400/45 rounded-2xl p-4 space-y-3 shadow-2xl">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0 flex-1"><div id="dlPlayerModeBadge" class="text-[10px] font-bold uppercase text-emerald-400">▶ Đang phát</div><h3 id="dlStandaloneTitle" class="text-sm font-extrabold text-white truncate"></h3></div>
+            <div class="min-w-0 flex-1">
+              <div id="dlPlayerModeBadge" class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">▶ Đang phát trực tiếp</div>
+              <h3 id="dlStandaloneTitle" class="text-sm sm:text-base font-extrabold text-white truncate mt-0.5"></h3>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" id="dlDownloadSelectedBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">⬇ Tải MP4</button>
-              <a id="dlStandaloneLink" href="#" download class="hidden px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">💾 Lưu MP4</a>
-              <button type="button" id="dlSendToStudioBtn" class="px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">🎙️ Đưa Vào Phòng Thu</button>
-              <button type="button" id="dlClosePlayerBtn" class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">✕</button>
+              <button type="button" id="dlDownloadSelectedBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">⬇ Tải MP4 Về Máy</button>
+              <a id="dlStandaloneLink" href="#" download class="hidden px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">💾 Lưu MP4</a>
+              <button type="button" id="dlSendToStudioBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-extrabold text-xs transition">🎙️ Thuyết Minh Tiếng Việt Ngay</button>
+              <button type="button" id="dlClosePlayerBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕ Đóng</button>
             </div>
           </div>
-          <iframe id="dlEmbedFrame" class="hidden w-full h-[380px] rounded-xl bg-black border border-slate-800" allowfullscreen allow="autoplay; encrypted-media"></iframe>
-          <video id="dlStandaloneVideo" controls class="hidden w-full max-h-[420px] rounded-xl bg-black border border-slate-800"></video>
+          <iframe id="dlEmbedFrame" class="hidden w-full h-[400px] sm:h-[460px] rounded-xl bg-black border border-slate-800" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+          <video id="dlStandaloneVideo" controls class="hidden w-full max-h-[460px] rounded-xl bg-black border border-slate-800"></video>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400"><span id="dlCatalogStatusText">Đang cập nhật...</span><span id="dlCatalogCountBadge" class="font-mono text-emerald-400 font-bold"></span></div>
-        <div id="dlPosterGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3"></div>
-        <div class="bg-[#060f2b] border border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div class="flex items-center gap-1.5" id="dlPaginationBar">
-            <button type="button" id="dlPrevPageBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]">« Trước</button>
-            <button type="button" data-page="1" class="dl-page-btn px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px]">Trang 1</button>
-            <button type="button" data-page="2" class="dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">Trang 2</button>
-            <button type="button" data-page="3" class="dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">Trang 3</button>
-            <button type="button" data-page="4" class="dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">Trang 4</button>
-            <button type="button" data-page="5" class="dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]">Trang 5</button>
-            <button type="button" id="dlNextPageBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px]">Sau »</button>
+
+        <!-- Status & Active Page Indicator -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="dlCatalogStatusText" class="text-slate-300 font-medium">Đang tải danh sách phim...</span>
+          <span id="dlCatalogCountBadge" class="font-mono text-emerald-400 font-bold text-[11px]"></span>
+        </div>
+
+        <!-- Movie Poster Grid -->
+        <div id="dlPosterGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3"></div>
+
+        <!-- 16-Page Pagination Bar -->
+        <div class="studio-subcard rounded-2xl px-4 py-3 flex flex-col lg:flex-row items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center justify-center gap-1.5" id="dlPaginationBar">
+            <button type="button" id="dlPrevPageBtn" class="h-7 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] transition">« Trước</button>
+              <button type="button" data-page="1" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-emerald-500 text-slate-950 font-extrabold shadow-lg shadow-emerald-500/25 text-[11px] transition">1</button>
+              <button type="button" data-page="2" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">2</button>
+              <button type="button" data-page="3" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">3</button>
+              <button type="button" data-page="4" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">4</button>
+              <button type="button" data-page="5" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">5</button>
+              <button type="button" data-page="6" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">6</button>
+              <button type="button" data-page="7" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">7</button>
+              <button type="button" data-page="8" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">8</button>
+              <button type="button" data-page="9" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">9</button>
+              <button type="button" data-page="10" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">10</button>
+              <button type="button" data-page="11" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">11</button>
+              <button type="button" data-page="12" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">12</button>
+              <button type="button" data-page="13" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">13</button>
+              <button type="button" data-page="14" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">14</button>
+              <button type="button" data-page="15" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">15</button>
+              <button type="button" data-page="16" class="dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition">16</button>
+            <button type="button" id="dlNextPageBtn" class="h-7 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] transition">Sau »</button>
           </div>
-          <div class="flex items-center gap-2"><div class="w-32 bg-slate-900 rounded-full h-2 overflow-hidden"><div id="dlBottomProgressBar" class="bg-emerald-400 h-2 rounded-full" style="width: 0%"></div></div><span id="dlBottomProgressPct" class="font-mono text-slate-400 text-[11px] w-8">0%</span></div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[10px] text-slate-400">Tiến độ tải:</span>
+            <div class="w-28 bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-800">
+              <div id="dlBottomProgressBar" class="bg-gradient-to-r from-cyan-400 to-emerald-400 h-2 rounded-full transition-all" style="width: 0%"></div>
+            </div>
+            <span id="dlBottomProgressPct" class="font-mono text-emerald-300 text-[11px] w-9 text-right">0%</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 3: PROJECTS HISTORY                                          -->
+    <!-- ================================================================ -->
+    <section id="view-projects" class="module-view hidden p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-tech text-xl font-bold text-white">🕘 Kết Quả Đã Tạo</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Toàn bộ video đã thuyết minh Tiếng Việt trong máy chủ hiện tại</p>
+        </div>
+        <button id="refreshProjectsBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-cyan-300 transition">↻ Làm mới</button>
+      </div>
+      <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 4: GLOSSARY                                                  -->
+    <!-- ================================================================ -->
+    <section id="view-glossary" class="module-view hidden p-4 sm:p-6 max-w-4xl w-full mx-auto space-y-5">
+      <div class="studio-card rounded-3xl p-6 space-y-4">
+        <div>
+          <h2 class="font-tech text-lg font-bold text-white">📖 Từ Điển Tên Nhân Vật &amp; Thuật Ngữ Tiếng Việt</h2>
+          <p class="text-xs text-slate-400 mt-1">Ghi rõ cách dịch tên riêng / cảnh giới / chiêu thức (mỗi dòng 1 mục, ví dụ: 萧炎 = Tiêu Viêm) để thuyết minh thống nhất 100%.</p>
+        </div>
+        <textarea id="glossaryInput" rows="10" placeholder="Ví dụ:&#10;萧炎 = Tiêu Viêm&#10;韩立 = Hàn Lập&#10;宗门 = Tông môn" class="w-full bg-[#050c24] border border-cyan-400/25 focus:border-cyan-400 rounded-2xl p-4 text-sm text-white focus:outline-none"></textarea>
+        <div class="flex justify-between items-center">
+          <span id="glossarySavedMsg" class="text-xs text-emerald-400 font-bold"></span>
+          <button id="saveGlossaryBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold text-xs">💾 Lưu Từ Điển</button>
         </div>
       </div>
     </section>
-    <section id="view-projects" class="module-view hidden p-6 max-w-6xl w-full mx-auto space-y-5"><div class="flex items-center justify-between"><h2 class="text-lg font-bold text-white">🕘 Kết Quả Đã Tạo</h2><button id="refreshProjectsBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-cyan-300">Làm mới</button></div><div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></section>
-    <section id="view-glossary" class="module-view hidden p-6 max-w-4xl w-full mx-auto space-y-5"><div class="cyber-panel rounded-2xl p-6 space-y-4"><h2 class="text-lg font-bold text-white">📖 Từ Điển</h2><textarea id="glossaryInput" rows="9" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-4 text-sm text-white"></textarea><div class="flex justify-between items-center"><span id="glossarySavedMsg" class="text-xs text-emerald-400 font-bold"></span><button id="saveGlossaryBtn" class="px-5 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Lưu Từ Điển</button></div></div></section>
-    <section id="view-settings" class="module-view hidden p-6 max-w-4xl w-full mx-auto space-y-5">
-      <div class="cyber-panel rounded-2xl p-6 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-bold text-white">🔑 Cài Đặt API Key &amp; Tải Video Đa Nền Tảng (Chỉ Admin)</h2>
-          <span id="cookiesStatusBadge" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold">Cookie: Chưa cài</span>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 5: ADMIN API & COOKIES SETTINGS                              -->
+    <!-- ================================================================ -->
+    <section id="view-settings" class="module-view hidden p-4 sm:p-6 max-w-4xl w-full mx-auto space-y-5">
+      <div class="studio-card rounded-3xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-400/15 pb-3">
+          <h2 class="font-tech text-lg font-bold text-white">🔑 Cài Đặt API Key &amp; Cookies Đa Nền Tảng (Admin)</h2>
+          <span id="cookiesStatusBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold">Cookie: Chưa cài</span>
         </div>
         <div class="space-y-1.5">
-          <label class="text-xs font-bold text-cyan-200">Gemini API Key (nhiều key cách nhau dấu phẩy):</label>
-          <input id="apiKey" type="password" placeholder="Dán mã AIza..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
+          <label class="text-xs font-bold text-cyan-200">Gemini API Key (hỗ trợ nhiều key cách nhau bằng dấu phẩy để xoay vòng siêu tốc):</label>
+          <input id="apiKey" type="password" placeholder="Dán mã AIza..." class="w-full bg-[#050c24] border border-cyan-400/25 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
             <label class="text-xs font-bold text-slate-300">Model Gemini:</label>
-            <input id="geminiModel" type="text" value="gemini-3.5-flash-lite" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300" />
+            <input id="geminiModel" type="text" value="gemini-3.5-flash-lite" class="w-full bg-[#050c24] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-xs font-mono text-cyan-300 focus:outline-none" />
           </div>
           <div class="space-y-1">
-            <label class="text-xs font-bold text-emerald-300">Groq API Key (tùy chọn):</label>
-            <input id="groqApiKey" type="password" placeholder="Dán mã gsk_..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+            <label class="text-xs font-bold text-emerald-300">Groq API Key (tăng tốc nhận diện &amp; dịch gấp 4x):</label>
+            <input id="groqApiKey" type="password" placeholder="Dán mã gsk_..." class="w-full bg-[#050c24] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 text-xs">
-          <select id="asrEngine" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"><option value="auto">ASR: Tự động</option><option value="groq">ASR: Groq Whisper</option><option value="local_whisper">ASR: Whisper Offline</option><option value="gemini_vad">ASR: Gemini VAD</option></select>
-          <select id="whisperSize" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"><option value="base" selected>Whisper: Base</option><option value="small">Whisper: Small</option><option value="medium">Whisper: Medium</option></select>
+          <select id="asrEngine" class="bg-[#050c24] border border-cyan-400/25 rounded-xl px-3 py-2 text-white">
+            <option value="auto">ASR: Tự động tối ưu</option>
+            <option value="groq">ASR: Groq Whisper (Siêu nhanh)</option>
+            <option value="local_whisper">ASR: Whisper Offline</option>
+            <option value="gemini_vad">ASR: Gemini VAD</option>
+          </select>
+          <select id="whisperSize" class="bg-[#050c24] border border-cyan-400/25 rounded-xl px-3 py-2 text-white">
+            <option value="base" selected>Whisper: Base (Nhanh)</option>
+            <option value="small">Whisper: Small</option>
+            <option value="medium">Whisper: Medium</option>
+          </select>
         </div>
-        <div class="pt-3 border-t border-cyan-400/20 space-y-2">
+        <div class="pt-3 border-t border-cyan-400/15 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="block text-xs font-bold text-amber-300">🍪 Cookies tải video đa nền tảng (YT_DLP_COOKIES — Netscape cookies.txt hoặc Base64):</label>
-            <label class="cursor-pointer px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
-              📂 Tải file cookies.txt lên
+            <label class="cursor-pointer px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition">
+              📂 Chọn file cookies.txt
               <input id="cookiesFileUploadInp" type="file" accept=".txt" class="hidden" />
             </label>
           </div>
-          <textarea id="ytDlpCookies" rows="4" placeholder="Dán nội dung cookies.txt xuất từ tiện ích Get cookies.txt LOCALLY để tải mượt YouTube, TikTok, Bilibili, Facebook trên server cloud..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200"></textarea>
+          <textarea id="ytDlpCookies" rows="4" placeholder="Dán nội dung cookies.txt hoặc tải file lên để tải mượt video yêu cầu xác thực trên server đám mây..." class="w-full bg-[#050c24] border border-cyan-400/25 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none"></textarea>
           <div class="space-y-1">
-            <label class="block text-xs font-bold text-slate-300">🌐 Outbound Proxy URL (Tùy chọn — ví dụ http://user:pass@ip:port hoặc socks5://...):</label>
-            <input id="outboundProxyUrl" type="text" placeholder="Để trống nếu không dùng proxy..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-white" />
+            <label class="block text-xs font-bold text-slate-300">🌐 Outbound Proxy URL (Tùy chọn):</label>
+            <input id="outboundProxyUrl" type="text" placeholder="Để trống nếu không dùng proxy..." class="w-full bg-[#050c24] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none" />
           </div>
         </div>
         <div class="flex justify-between items-center pt-1">
           <span id="settingsSavedMsg" class="text-xs text-emerald-400 font-bold"></span>
-          <button id="saveSettingsBtn" class="px-6 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Lưu Cài Đặt</button>
+          <button id="saveSettingsBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-extrabold text-xs">💾 Lưu Cài Đặt</button>
         </div>
       </div>
     </section>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 6: ADMIN USER MANAGEMENT                                     -->
+    <!-- ================================================================ -->
     <section id="view-admin" class="module-view hidden p-4 sm:p-6 max-w-[1520px] w-full mx-auto space-y-5">
-      <div class="cyber-panel rounded-3xl p-5 sm:p-6 space-y-5 border border-amber-400/35">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/20 pb-4"><h2 class="text-xl font-extrabold text-white">👑 Quản Trị Tài Khoản</h2><div class="flex gap-2"><button type="button" id="adminRefreshBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-cyan-300">↻ Làm mới</button><button type="button" id="adminOpenCreateBtn" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">+ Tạo Tài Khoản</button></div></div>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div class="bg-[#060f2b] border border-cyan-400/25 rounded-2xl p-3"><div class="text-[11px] text-slate-400">Tổng</div><div id="admStatTotal" class="text-xl font-extrabold text-white">0</div></div>
-          <div class="bg-[#060f2b] border border-emerald-400/25 rounded-2xl p-3"><div class="text-[11px] text-emerald-300">Hoạt động</div><div id="admStatActive" class="text-xl font-extrabold text-emerald-300">0</div></div>
-          <div class="bg-[#060f2b] border border-amber-400/35 rounded-2xl p-3"><div class="text-[11px] text-amber-300">Chờ duyệt</div><div id="admStatPending" class="text-xl font-extrabold text-amber-300">0</div></div>
-          <div class="bg-[#060f2b] border border-rose-400/30 rounded-2xl p-3"><div class="text-[11px] text-rose-300">Đã khóa</div><div id="admStatLocked" class="text-xl font-extrabold text-rose-300">0</div></div>
-          <div class="bg-[#060f2b] border border-purple-400/30 rounded-2xl p-3"><div class="text-[11px] text-purple-300">Online</div><div id="admStatOnline" class="text-xl font-extrabold text-purple-300">0</div></div>
+      <div class="studio-card rounded-3xl p-5 sm:p-6 space-y-5 border border-amber-400/30">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-400/15 pb-4">
+          <h2 class="font-tech text-xl font-extrabold text-white">👑 Quản Trị Tài Khoản</h2>
+          <div class="flex gap-2">
+            <button type="button" id="adminRefreshBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-cyan-300">↻ Làm mới</button>
+            <button type="button" id="adminOpenCreateBtn" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">+ Tạo Tài Khoản</button>
+          </div>
         </div>
-        <div class="bg-[#060f2b] border border-cyan-400/25 rounded-2xl p-4 flex items-center justify-between"><label class="flex items-center gap-3 cursor-pointer text-xs font-bold text-amber-200"><input id="admRequireApprovalToggle" type="checkbox" checked class="accent-amber-400" /><span>Kiểm duyệt tài khoản mới</span></label><span id="admSettingsMsg" class="text-xs text-emerald-400"></span></div>
-        <div class="flex flex-col md:flex-row gap-3 justify-between"><input id="admSearchInput" type="text" placeholder="Tìm tài khoản..." class="flex-1 bg-[#060f2b] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-xs text-white" /><div class="flex flex-wrap gap-1.5 text-[11px]"><button type="button" data-adm-filter="all" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400 text-cyan-200 font-extrabold">Tất cả</button><button type="button" data-adm-filter="pending" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#060f2b] border border-slate-700 text-slate-300">Chờ duyệt</button><button type="button" data-adm-filter="active" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#060f2b] border border-slate-700 text-slate-300">Hoạt động</button><button type="button" data-adm-filter="locked" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#060f2b] border border-slate-700 text-slate-300">Đã khóa</button><button type="button" data-adm-filter="admin" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#060f2b] border border-slate-700 text-slate-300">Admin</button></div></div>
-        <div class="overflow-x-auto rounded-2xl border border-cyan-400/25 bg-[#050b20]"><table class="w-full text-left text-xs"><thead><tr class="border-b border-cyan-400/20 bg-[#081232] text-[11px] text-cyan-300"><th class="py-3 px-4">Người dùng</th><th class="py-3 px-3">Quyền</th><th class="py-3 px-3">Trạng thái</th><th class="py-3 px-3">Đăng nhập</th><th class="py-3 px-4 text-right">Thao tác</th></tr></thead><tbody id="admUsersTableBody" class="divide-y divide-cyan-400/15"></tbody></table></div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="studio-subcard rounded-2xl p-3.5"><div class="text-[11px] text-slate-400">Tổng số</div><div id="admStatTotal" class="font-tech text-2xl font-extrabold text-white mt-0.5">0</div></div>
+          <div class="studio-subcard rounded-2xl p-3.5"><div class="text-[11px] text-emerald-300">Hoạt động</div><div id="admStatActive" class="font-tech text-2xl font-extrabold text-emerald-300 mt-0.5">0</div></div>
+          <div class="studio-subcard rounded-2xl p-3.5"><div class="text-[11px] text-amber-300">Chờ duyệt</div><div id="admStatPending" class="font-tech text-2xl font-extrabold text-amber-300 mt-0.5">0</div></div>
+          <div class="studio-subcard rounded-2xl p-3.5"><div class="text-[11px] text-rose-300">Đã khóa</div><div id="admStatLocked" class="font-tech text-2xl font-extrabold text-rose-300 mt-0.5">0</div></div>
+          <div class="studio-subcard rounded-2xl p-3.5"><div class="text-[11px] text-purple-300">Đang online</div><div id="admStatOnline" class="font-tech text-2xl font-extrabold text-purple-300 mt-0.5">0</div></div>
+        </div>
+        <div class="studio-subcard rounded-2xl p-4 flex items-center justify-between">
+          <label class="flex items-center gap-3 cursor-pointer text-xs font-bold text-amber-200"><input id="admRequireApprovalToggle" type="checkbox" checked class="accent-amber-400 w-4 h-4" /><span>Yêu cầu Admin duyệt tài khoản đăng ký mới</span></label>
+          <span id="admSettingsMsg" class="text-xs text-emerald-400 font-bold"></span>
+        </div>
+        <div class="flex flex-col md:flex-row gap-3 justify-between">
+          <input id="admSearchInput" type="text" placeholder="Tìm tài khoản, họ tên, email..." class="flex-1 bg-[#050c24] border border-cyan-400/25 rounded-xl px-4 py-2 text-xs text-white focus:outline-none" />
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <button type="button" data-adm-filter="all" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400 text-cyan-200 font-extrabold">Tất cả</button>
+            <button type="button" data-adm-filter="pending" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#050c24] border border-slate-700 text-slate-300 font-bold">Chờ duyệt</button>
+            <button type="button" data-adm-filter="active" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#050c24] border border-slate-700 text-slate-300 font-bold">Hoạt động</button>
+            <button type="button" data-adm-filter="locked" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#050c24] border border-slate-700 text-slate-300 font-bold">Đã khóa</button>
+            <button type="button" data-adm-filter="admin" class="adm-filter-btn px-3 py-1.5 rounded-xl bg-[#050c24] border border-slate-700 text-slate-300 font-bold">Admin</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-cyan-400/20 bg-[#050b20]">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-cyan-400/15 bg-[#081232] text-[11px] text-cyan-300 uppercase">
+                <th class="py-3 px-4">Người dùng</th>
+                <th class="py-3 px-3">Quyền</th>
+                <th class="py-3 px-3">Trạng thái</th>
+                <th class="py-3 px-3">Đăng nhập gần nhất</th>
+                <th class="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="admUsersTableBody" class="divide-y divide-cyan-400/10"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </div>
+
+  <!-- AUTH MODAL -->
   <div id="authModalBackdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-3xl bg-[#091230] border border-cyan-400/40 p-6 space-y-4 relative">
-      <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
-      <div id="authModalSubtitle" class="text-xs font-extrabold text-cyan-300">Đăng nhập</div>
-      <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#050a1e] p-1 rounded-2xl border border-cyan-400/25 text-xs font-extrabold"><button type="button" id="authTabLogin" class="py-2 rounded-xl bg-indigo-500 text-white">Đăng nhập</button><button type="button" id="authTabRegister" class="py-2 rounded-xl text-slate-400">Đăng ký</button></div>
-      <div id="authErrorBox" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs text-rose-200"></div>
-      <div id="authSuccessBox" class="hidden rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-3 py-2 text-xs text-emerald-200"></div>
+    <div class="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#0c183e] to-[#060c22] border border-cyan-400/35 shadow-2xl p-6 space-y-4 relative">
+      <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+      <div>
+        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v18.0</div>
+        <div id="authModalSubtitle" class="text-xs font-semibold text-cyan-300 mt-0.5">Đăng nhập tài khoản</div>
+      </div>
+      <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#050a1e] p-1 rounded-2xl border border-cyan-400/20 text-xs font-extrabold">
+        <button type="button" id="authTabLogin" class="py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white">Đăng nhập</button>
+        <button type="button" id="authTabRegister" class="py-2 rounded-xl text-slate-400 hover:text-white">Đăng ký mới</button>
+      </div>
+      <div id="authErrorBox" class="hidden rounded-xl bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs text-rose-200 font-semibold"></div>
+      <div id="authSuccessBox" class="hidden rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-3 py-2 text-xs text-emerald-200 font-semibold"></div>
+
       <form id="loginForm" autocomplete="off" class="space-y-3 text-xs">
-        <input id="loginUsernameInp" type="text" required placeholder="Tên đăng nhập hoặc Email" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2.5 text-white" />
-        <div class="relative"><input id="loginPasswordInp" type="text" data-pw-mask="1" required placeholder="Mật khẩu" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl pl-3.5 pr-10 py-2.5 text-white" /><button type="button" id="toggleLoginPwEyeBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">👁️</button></div>
-        <div class="flex items-center justify-between"><label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="rememberLoginCheck" type="checkbox" class="accent-cyan-400" /><span>Lưu đăng nhập</span></label><button type="button" id="clearSavedLoginBtn" class="hidden text-[10px] text-rose-300 underline">Xóa</button></div>
-        <button type="submit" id="submitLoginBtn" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Đăng Nhập</button>
+        <input id="loginUsernameInp" type="text" required placeholder="Tên đăng nhập hoặc Email" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
+        <div class="relative">
+          <input id="loginPasswordInp" type="text" data-pw-mask="1" required placeholder="Mật khẩu" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl pl-3.5 pr-10 py-2.5 text-white focus:outline-none focus:border-cyan-400" />
+          <button type="button" id="toggleLoginPwEyeBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-cyan-300 text-xs">👁️</button>
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="rememberLoginCheck" type="checkbox" checked class="accent-cyan-400" /><span>Lưu đăng nhập bền vững</span></label>
+          <button type="button" id="clearSavedLoginBtn" class="hidden text-[10px] text-rose-300 underline">Xóa đã lưu</button>
+        </div>
+        <button type="submit" id="submitLoginBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-extrabold text-xs">Đăng Nhập Vào Studio</button>
         <div class="text-right"><button type="button" id="openForgotPwBtn" class="text-[11px] text-cyan-300 underline">Quên mật khẩu?</button></div>
       </form>
+
       <div id="forgotPwPanel" class="hidden space-y-3 text-xs">
-        <form id="forgotVerifyForm" class="space-y-2.5"><input id="forgotUserInp" type="text" required placeholder="Tên đăng nhập hoặc Email *" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" /><input id="forgotEmailInp" type="email" placeholder="Email đã đăng ký" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" /><button type="submit" id="forgotVerifyBtn" class="w-full py-2 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Nhận Mã</button></form>
-        <form id="forgotResetForm" class="hidden space-y-2.5"><input id="forgotResolvedUser" type="hidden" /><div class="grid grid-cols-2 gap-2"><input id="forgotOtpInp" type="text" required maxlength="6" placeholder="Mã 6 số" class="bg-[#050a1e] border border-emerald-400/40 rounded-xl px-3 py-2 font-mono text-emerald-300" /><input id="forgotNewPwInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu mới" class="pw-masked bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /></div><button type="submit" id="forgotConfirmResetBtn" class="w-full py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold text-xs">Đặt Lại</button></form>
-        <button type="button" id="backToLoginFromForgotBtn" class="w-full py-2 rounded-xl bg-slate-800 text-slate-200 text-xs">← Quay lại</button>
+        <form id="forgotVerifyForm" class="space-y-2.5">
+          <input id="forgotUserInp" type="text" required placeholder="Tên đăng nhập hoặc Email *" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+          <input id="forgotEmailInp" type="email" placeholder="Email đã đăng ký" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+          <button type="submit" id="forgotVerifyBtn" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Nhận Mã Khôi Phục</button>
+        </form>
+        <form id="forgotResetForm" class="hidden space-y-2.5">
+          <input id="forgotResolvedUser" type="hidden" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="forgotOtpInp" type="text" required maxlength="6" placeholder="Mã 6 số" class="bg-[#050a1e] border border-emerald-400/40 rounded-xl px-3 py-2 font-mono text-emerald-300" />
+            <input id="forgotNewPwInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu mới" class="pw-masked bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <button type="submit" id="forgotConfirmResetBtn" class="w-full py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-extrabold text-xs">Đặt Lại Mật Khẩu</button>
+        </form>
+        <button type="button" id="backToLoginFromForgotBtn" class="w-full py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">← Quay lại đăng nhập</button>
       </div>
+
       <form id="registerForm" autocomplete="off" class="hidden space-y-2.5 text-xs">
-        <div id="regApprovalNoticeBox" class="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-[11px] text-amber-200">Tài khoản mới chờ Admin duyệt.</div>
-        <input id="regFullNameInp" type="text" required placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" />
-        <div class="grid grid-cols-2 gap-2"><input id="regUsernameInp" type="text" required placeholder="Tên đăng nhập *" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /><input id="regEmailInp" type="email" placeholder="Email" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /></div>
-        <div class="grid grid-cols-2 gap-2"><input id="regPasswordInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu *" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /><input id="regConfirmInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Nhập lại *" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /></div>
-        <button type="submit" id="submitRegisterBtn" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Đăng Ký</button>
+        <div id="regApprovalNoticeBox" class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-2 text-[11px] text-amber-200">Tài khoản đăng ký mới sẽ được Admin duyệt trước khi dùng.</div>
+        <input id="regFullNameInp" type="text" required placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="regUsernameInp" type="text" required placeholder="Tên đăng nhập *" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+          <input id="regEmailInp" type="email" placeholder="Email" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="regPasswordInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu *" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+          <input id="regConfirmInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Nhập lại *" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <button type="submit" id="submitRegisterBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-extrabold text-xs">Tạo Tài Khoản</button>
       </form>
+
       <form id="profileEditForm" class="hidden space-y-2.5 text-xs">
-        <input id="profFullNameInp" type="text" placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" />
-        <input id="profEmailInp" type="email" placeholder="Email" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" />
-        <input id="profNewPassInp" type="text" data-pw-mask="1" placeholder="Mật khẩu mới (≥6 ký tự)" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" />
+        <input id="profFullNameInp" type="text" placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+        <input id="profEmailInp" type="email" placeholder="Email" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+        <input id="profNewPassInp" type="text" data-pw-mask="1" placeholder="Mật khẩu mới (≥6 ký tự)" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
         <button type="submit" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Lưu Hồ Sơ</button>
       </form>
     </div>
   </div>
+
+  <!-- ADMIN MODALS -->
   <div id="adminResetPwBackdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-3xl bg-[#091230] border border-amber-400/40 p-6 space-y-4 relative">
       <button type="button" id="closeAdminResetBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
       <div id="adminResetTargetLabel" class="text-xs text-amber-300 font-bold">Đặt lại mật khẩu</div>
-      <form id="adminResetPwForm" class="space-y-3 text-xs"><input id="adminResetTargetUsername" type="hidden" /><input id="adminResetNewPwInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu mới" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2.5 text-white" /><label class="flex items-center gap-2 text-slate-300"><input id="adminResetRevokeCheck" type="checkbox" checked /><span>Buộc đăng nhập lại</span></label><button type="submit" id="submitAdminResetBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">Xác Nhận</button></form>
+      <form id="adminResetPwForm" class="space-y-3 text-xs">
+        <input id="adminResetTargetUsername" type="hidden" />
+        <input id="adminResetNewPwInp" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu mới" class="pw-masked w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2.5 text-white" />
+        <label class="flex items-center gap-2 text-slate-300"><input id="adminResetRevokeCheck" type="checkbox" checked class="accent-amber-400" /><span>Buộc đăng nhập lại</span></label>
+        <button type="submit" id="submitAdminResetBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs">Xác Nhận</button>
+      </form>
     </div>
   </div>
+
   <div id="adminCreateUserBackdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-3xl bg-[#091230] border border-cyan-400/40 p-6 space-y-4 relative">
       <button type="button" id="closeAdminCreateBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
-      <form id="adminCreateUserForm" class="space-y-2.5 text-xs"><input id="admNewFullName" type="text" required placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3.5 py-2 text-white" /><div class="grid grid-cols-2 gap-2"><input id="admNewUsername" type="text" required placeholder="Tên đăng nhập *" class="bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /><input id="admNewEmail" type="email" placeholder="Email" class="bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /></div><div class="grid grid-cols-2 gap-2"><input id="admNewPassword" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu *" class="pw-masked bg-[#050a1e] border border-cyan-400/30 rounded-xl px-3 py-2 text-white" /><select id="admNewStatus" class="bg-[#050a1e] border border-cyan-400/30 rounded-xl px-2.5 py-2 text-white"><option value="active" selected>Hoạt động</option><option value="pending">Chờ duyệt</option><option value="locked">Khóa</option></select></div><label class="flex items-center gap-2 text-amber-300 font-bold"><input id="admNewIsAdmin" type="checkbox" /><span>Quyền Admin</span></label><button type="submit" id="submitAdminCreateBtn" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Tạo Ngay</button></form>
+      <div class="font-tech text-base font-bold text-white">Tạo Tài Khoản Mới</div>
+      <form id="adminCreateUserForm" class="space-y-2.5 text-xs">
+        <input id="admNewFullName" type="text" required placeholder="Tên hiển thị" class="w-full bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3.5 py-2 text-white" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="admNewUsername" type="text" required placeholder="Tên đăng nhập *" class="bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+          <input id="admNewEmail" type="email" placeholder="Email" class="bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="admNewPassword" type="text" data-pw-mask="1" required minlength="6" placeholder="Mật khẩu *" class="pw-masked bg-[#050a1e] border border-cyan-400/25 rounded-xl px-3 py-2 text-white" />
+          <select id="admNewStatus" class="bg-[#050a1e] border border-cyan-400/25 rounded-xl px-2.5 py-2 text-white">
+            <option value="active" selected>Hoạt động</option>
+            <option value="pending">Chờ duyệt</option>
+            <option value="locked">Khóa</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-amber-300 font-bold"><input id="admNewIsAdmin" type="checkbox" class="accent-amber-400" /><span>Cấp quyền Admin</span></label>
+        <button type="submit" id="submitAdminCreateBtn" class="w-full py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">Tạo Ngay</button>
+      </form>
     </div>
   </div>
+
   <audio id="previewAudio" class="hidden"></audio>
+
 <script>
 const NAV_TITLES = {
-  review: '🎙️ Thuyết Minh & Lồng Tiếng',
-  movies: '🇨🇳 Kho Phim Nước Ngoài & Trung Quốc',
+  review: '🎙️ Thuyết Minh Tiếng Việt',
+  movies: '🇨🇳 Kho Phim Nước Ngoài — 16 Trang Riêng Biệt',
   projects: '🕘 Kết Quả Đã Tạo',
-  glossary: '📖 Từ Điển',
-  settings: '🔑 Cài Đặt API Key',
+  glossary: '📖 Từ Điển Tên Nhân Vật',
+  settings: '🔑 Cài Đặt API & Cookies',
   admin: '👑 Quản Trị Admin',
 };
 
@@ -417,12 +860,34 @@ let currentJobId = null, currentScript = null, currentFetchedId = '', dubbedUrl 
 let isJobRunning = false;
 const $ = id => document.getElementById(id);
 
+function showToast(msg, type = 'info') {
+  const box = $('toastStack');
+  if (!box) return;
+  const palette = type === 'success'
+    ? 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100'
+    : (type === 'error' ? 'bg-rose-950/95 border-rose-400/50 text-rose-100' : 'bg-[#081436]/95 border-cyan-400/45 text-cyan-100');
+  const el = document.createElement('div');
+  el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-2xl text-xs font-semibold transition-all duration-300 ${palette}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3400);
+}
+
+function setSpeedPreset(val) {
+  if ($('globalSpeedSlider')) {
+    $('globalSpeedSlider').value = String(val);
+    $('globalSpeedVal').textContent = Number(val).toFixed(2) + 'x';
+  }
+}
+
 async function refreshVoiceDropdowns() {
   try {
     const r = await fetch('/api/system-info');
     const info = await r.json();
     voiceCatalog = info.voices || {};
-    $('voGender').innerHTML = Object.entries(voiceCatalog)
+    // Ưu tiên danh sách giọng Tiếng Việt lên đầu
+    const viEntries = Object.entries(voiceCatalog).filter(([k, v]) => (v.lang || 'vi') === 'vi');
+    $('voGender').innerHTML = (viEntries.length ? viEntries : Object.entries(voiceCatalog))
       .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
       .join('');
   } catch (e) {}
@@ -431,8 +896,7 @@ refreshVoiceDropdowns();
 
 function switchNav(target) {
   document.querySelectorAll('.nav-btn').forEach(b => {
-    const act = b.dataset.nav === target;
-    b.classList.toggle('nav-active', act);
+    b.classList.toggle('nav-active', b.dataset.nav === target);
   });
   document.querySelectorAll('.module-view').forEach(v => v.classList.add('hidden'));
   const av = $(`view-${target}`);
@@ -456,7 +920,7 @@ function openPlatformInWeb(platKey) {
 let systemApiReady = false;
 async function loadSettings() {
   if ($('glossaryInput')) $('glossaryInput').value = localStorage.getItem('cinedub_glossary') || '';
-  if (isJobRunning) return; // Tránh gọi nền khi server đang xuất video nặng
+  if (isJobRunning) return;
   if (!getAuthToken()) {
     systemApiReady = false;
     $('sideGeminiBadge').textContent = 'Chưa đăng nhập';
@@ -476,8 +940,8 @@ async function loadSettings() {
     if ($('cookiesStatusBadge')) {
       $('cookiesStatusBadge').textContent = cfg.cookies_ready ? '🍪 Cookie: Đã kích hoạt' : 'Cookie: Chưa cài';
       $('cookiesStatusBadge').className = cfg.cookies_ready
-        ? 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold'
-        : 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold';
+        ? 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold'
+        : 'px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold';
     }
     if ($('geminiModel') && document.activeElement !== $('geminiModel') && cfg.gemini_model) $('geminiModel').value = cfg.gemini_model;
     if ($('asrEngine') && document.activeElement !== $('asrEngine') && cfg.asr_engine) $('asrEngine').value = cfg.asr_engine;
@@ -501,10 +965,9 @@ if ($('cookiesFileUploadInp')) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Lỗi tải file cookie');
       await loadSettings();
-      $('settingsSavedMsg').textContent = `✓ Đã nạp file ${f.name} thành công!`;
-      setTimeout(() => { $('settingsSavedMsg').textContent = ''; }, 3000);
+      showToast(`Đã nạp file ${f.name} thành công!`, 'success');
     } catch (e) {
-      alert('⚠️ ' + e.message);
+      showToast(e.message, 'error');
     } finally {
       $('cookiesFileUploadInp').value = '';
     }
@@ -518,10 +981,7 @@ if ($('globalSpeedSlider')) {
 }
 
 $('saveSettingsBtn').onclick = async () => {
-  if (!(currentAuthUser && currentAuthUser.is_admin)) {
-    alert('Chỉ Admin mới được chỉnh API Key.');
-    return;
-  }
+  if (!(currentAuthUser && currentAuthUser.is_admin)) return showToast('Chỉ Admin mới được chỉnh API Key.', 'error');
   const r = await fetch('/api/admin/api-config', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -536,15 +996,17 @@ $('saveSettingsBtn').onclick = async () => {
     })
   });
   const d = await r.json();
-  if (!r.ok) return alert('⚠️ ' + (d.error || 'Lỗi'));
+  if (!r.ok) return showToast(d.error || 'Lưu thất bại', 'error');
   await loadSettings();
-  $('settingsSavedMsg').textContent = '✓ Đã lưu!';
+  $('settingsSavedMsg').textContent = '✓ Đã lưu cấu hình!';
+  showToast('Đã lưu cài đặt hệ thống!', 'success');
   setTimeout(() => { $('settingsSavedMsg').textContent = ''; }, 2500);
 };
 
 $('saveGlossaryBtn').onclick = () => {
   localStorage.setItem('cinedub_glossary', $('glossaryInput').value);
-  $('glossarySavedMsg').textContent = '✓ Đã lưu!';
+  $('glossarySavedMsg').textContent = '✓ Đã lưu từ điển!';
+  showToast('Đã lưu từ điển tên nhân vật!', 'success');
   setTimeout(() => { $('glossarySavedMsg').textContent = ''; }, 2500);
 };
 
@@ -560,6 +1022,8 @@ async function auditionVoice(voice, pitchPct, btnEl, text = '') {
     });
     const d = await r.json();
     if (d.url) { $('previewAudio').src = d.url; $('previewAudio').play(); }
+  } catch (e) {
+    showToast('Không thể phát nghe thử giọng lúc này.', 'error');
   } finally {
     btnEl.disabled = false;
     btnEl.textContent = orig;
@@ -568,11 +1032,12 @@ async function auditionVoice(voice, pitchPct, btnEl, text = '') {
 $('auditionVoBtn').onclick = () => auditionVoice($('voGender').value, 0, $('auditionVoBtn'));
 
 $('fetchUrlBtn').onclick = async () => {
+  if (!requireLoginOrPrompt('login')) return;
   const url = $('videoUrlInput').value.trim();
-  if (!url) return alert('Vui lòng dán link!');
+  if (!url) return showToast('Vui lòng dán đường link video!', 'error');
   const origLbl = $('fetchUrlBtn').textContent;
   $('fetchUrlBtn').disabled = true;
-  $('fetchUrlBtn').textContent = '⏳ Đang tải...';
+  $('fetchUrlBtn').textContent = '⏳ Tải...';
   try {
     const r = await fetch('/api/fetch-url', {
       method: 'POST',
@@ -588,8 +1053,9 @@ $('fetchUrlBtn').onclick = async () => {
     $('videoSwitchTabs').classList.add('hidden');
     setVideoCompareMode('original');
     $('loadedTitle').textContent = d.title;
+    showToast('Đã nạp video thành công — Sẵn sàng thuyết minh Tiếng Việt!', 'success');
   } catch (e) {
-    alert(e.message);
+    showToast(e.message, 'error');
   } finally {
     $('fetchUrlBtn').disabled = false;
     $('fetchUrlBtn').textContent = origLbl;
@@ -607,7 +1073,24 @@ $('videoInput').onchange = () => {
   $('videoSwitchTabs').classList.add('hidden');
   setVideoCompareMode('original');
   $('loadedTitle').textContent = f.name;
+  showToast('Đã chọn tệp video: ' + f.name, 'success');
 };
+
+// Drag & Drop support on dropZone
+const dzEl = $('dropZone');
+if (dzEl) {
+  ['dragenter', 'dragover'].forEach(ev => dzEl.addEventListener(ev, e => { e.preventDefault(); dzEl.classList.add('border-cyan-300', 'bg-cyan-500/10'); }));
+  ['dragleave', 'drop'].forEach(ev => dzEl.addEventListener(ev, e => { e.preventDefault(); dzEl.classList.remove('border-cyan-300', 'bg-cyan-500/10'); }));
+  dzEl.addEventListener('drop', e => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) {
+      const dt = new DataTransfer();
+      dt.items.add(files[0]);
+      $('videoInput').files = dt.files;
+      $('videoInput').dispatchEvent(new Event('change'));
+    }
+  });
+}
 
 function getStudioSettings() {
   return {
@@ -615,19 +1098,19 @@ function getStudioSettings() {
     style: $('styleSelect').value,
     source_lang: $('sourceLang').value,
     target_lang: 'vi',
-    voiceover_gender: $('voGender').value,
+    voiceover_gender: $('voGender').value || 'vi_hh3d_nam',
     asr_engine: $('asrEngine').value,
     whisper_size: $('whisperSize').value,
     gemini_model: $('geminiModel').value.trim() || 'gemini-3.5-flash-lite',
     review_before_render: $('reviewBeforeRender').checked,
     idle_vol: 80,
-    duck_vol: 16,
+    duck_vol: 14,
     broadcast_eq: true,
     burn_subtitles: $('burnSubtitles').checked,
     blur_orig_sub: $('blurOrigSub').checked,
     vertical_shorts: $('verticalShorts').checked,
     strict_lip_sync: $('strictLipSyncCheck') ? $('strictLipSyncCheck').checked : true,
-    global_speed: $('globalSpeedSlider') ? Number($('globalSpeedSlider').value) : 1.12,
+    global_speed: $('globalSpeedSlider') ? Number($('globalSpeedSlider').value) : 1.15,
     turbo_speed: $('turboSpeedCheck') ? $('turboSpeedCheck').checked : true,
     watermark_text: $('watermarkText').value.trim(),
     bgm_preset: $('bgmPreset').value,
@@ -639,13 +1122,16 @@ $('startBtn').onclick = async () => {
   if (!requireLoginOrPrompt('login')) return;
   const apiKey = $('apiKey').value.trim();
   const file = $('videoInput').files[0];
-  if (!file && !currentFetchedId) return alert('Chọn video hoặc dán link trước!');
+  if (!file && !currentFetchedId) return showToast('Vui lòng chọn tệp video hoặc dán link trước!', 'error');
   if (!apiKey && !systemApiReady) {
-    return alert(currentAuthUser && currentAuthUser.is_admin ? 'Hãy nhập API Key trong Cài đặt!' : 'Hệ thống chưa cấu hình API Key.');
+    return showToast(currentAuthUser && currentAuthUser.is_admin ? 'Hãy nhập API Key trong Cài đặt!' : 'Hệ thống chưa được Admin cấu hình API Key.', 'error');
   }
   $('startBtn').disabled = true;
   isJobRunning = true;
   $('progressBox').classList.remove('hidden');
+  $('progressBar').style.width = '6%';
+  $('percentText').textContent = '6%';
+  $('statusText').textContent = 'Đang gửi video lên phòng thu...';
   const fd = new FormData();
   if (file) fd.append('video', file);
   if (currentFetchedId) fd.append('fetched_id', currentFetchedId);
@@ -656,7 +1142,7 @@ $('startBtn').onclick = async () => {
     const r = await fetch('/api/auto-dub', { method: 'POST', body: fd });
     const d = await r.json();
     if (!r.ok) {
-      alert(d.error || 'Lỗi khởi tạo tác vụ');
+      showToast(d.error || 'Lỗi khởi tạo tác vụ', 'error');
       $('startBtn').disabled = false;
       isJobRunning = false;
       return;
@@ -664,7 +1150,7 @@ $('startBtn').onclick = async () => {
     currentJobId = d.job_id;
     pollJob(currentJobId);
   } catch (e) {
-    alert('Lỗi kết nối máy chủ: ' + e.message);
+    showToast('Lỗi kết nối máy chủ: ' + e.message, 'error');
     $('startBtn').disabled = false;
     isJobRunning = false;
   }
@@ -679,17 +1165,14 @@ function pollJob(jobId) {
         clearInterval(iv);
         isJobRunning = false;
         $('startBtn').disabled = false;
-        $('statusText').textContent = '⚠️ Máy chủ vừa khởi động lại trong lúc xử lý. Bạn vẫn đang đăng nhập — hãy bấm Bắt Đầu lại (kịch bản đã được lưu đệm)!';
+        $('statusText').textContent = '⚠️ Máy chủ vừa khởi động lại. Tài khoản vẫn giữ nguyên — hãy bấm Bắt Đầu lại (lời dịch đã lưu đệm)!';
+        showToast('Tài khoản vẫn giữ nguyên, hãy bấm Bắt Đầu lại để hoàn tất ngay!', 'info');
         return;
       }
       if (!r.ok) {
         errStreak++;
-        $('statusText').textContent = `⏳ Đang chờ máy chủ hoàn tất xuất bản (${errStreak}/10)...`;
-        if (errStreak >= 10) {
-          clearInterval(iv);
-          isJobRunning = false;
-          $('startBtn').disabled = false;
-        }
+        $('statusText').textContent = `⏳ Đang chờ máy chủ hoàn tất xuất bản (${errStreak}/12)...`;
+        if (errStreak >= 12) { clearInterval(iv); isJobRunning = false; $('startBtn').disabled = false; }
         return;
       }
       errStreak = 0;
@@ -698,7 +1181,7 @@ function pollJob(jobId) {
       $('percentText').textContent = (d.progress || 10) + '%';
       $('statusText').textContent = d.message || '';
       if (d.logs) {
-        $('liveConsole').innerHTML = d.logs.map(l => `<div>${l}</div>`).join('');
+        $('liveConsole').innerHTML = d.logs.map(l => `<div>${escapeHtmlSafe(l)}</div>`).join('');
         $('liveConsole').scrollTop = $('liveConsole').scrollHeight;
       }
       if (d.status === 'done' || d.status === 'review') {
@@ -706,22 +1189,20 @@ function pollJob(jobId) {
         isJobRunning = false;
         $('startBtn').disabled = false;
         renderCompletedStudio(d, d.status === 'review');
+        showToast(d.status === 'review' ? 'Đã dịch xong kịch bản Tiếng Việt!' : 'Hoàn tất xuất bản video Thuyết Minh Tiếng Việt!', 'success');
+        refreshRealtimeStats();
       } else if (d.status === 'error') {
         clearInterval(iv);
         isJobRunning = false;
         $('startBtn').disabled = false;
-        alert(d.message);
+        showToast(d.message || 'Xử lý gặp lỗi', 'error');
       }
     } catch (netErr) {
       errStreak++;
-      $('statusText').textContent = `⏳ Mạng tạm chập chờn, đang giữ kết nối (${errStreak}/10)...`;
-      if (errStreak >= 10) {
-        clearInterval(iv);
-        isJobRunning = false;
-        $('startBtn').disabled = false;
-      }
+      $('statusText').textContent = `⏳ Mạng tạm chập chờn, đang giữ kết nối (${errStreak}/12)...`;
+      if (errStreak >= 12) { clearInterval(iv); isJobRunning = false; $('startBtn').disabled = false; }
     }
-  }, 2000);
+  }, 1800);
 }
 
 let currentViewMode = 'dubbed', dualSyncLock = false;
@@ -750,7 +1231,7 @@ function setVideoCompareMode(mode) {
       if (mv.dataset.src !== u) { mv.src = u; mv.dataset.src = u; }
       mv.currentTime = curT;
     }
-    $('singleModeBadge').textContent = mode === 'original' ? 'BẢN GỐC' : 'ĐÃ XỬ LÝ';
+    $('singleModeBadge').textContent = mode === 'original' ? '🎞️ BẢN GỐC' : '🇻🇳 THUYẾT MINH TIẾNG VIỆT';
   }
 }
 $('tabDubbed').onclick = () => setVideoCompareMode('dubbed');
@@ -842,21 +1323,28 @@ function renderCompletedStudio(data, isReview) {
     setVideoCompareMode('original');
   }
   const meta = data.meta || {};
-  $('metaGenre').textContent = currentScript.genre || 'Video';
+  $('metaGenre').textContent = currentScript.genre || 'Phim Tiếng Việt';
   $('metaAsr').textContent = meta.asr_engine || 'ASR';
   if (currentScript.viral_hook) {
     $('viralTrendBox').classList.remove('hidden');
     $('viralHookText').textContent = currentScript.viral_hook;
     $('viralHashtagsText').textContent = currentScript.hashtags || '';
-    $('copyViralBtn').onclick = () => navigator.clipboard.writeText(`${currentScript.viral_hook}\n${currentScript.hashtags || ''}`);
+    $('copyViralBtn').onclick = () => {
+      navigator.clipboard.writeText(`${currentScript.viral_hook}
+${currentScript.hashtags || ''}`);
+      showToast('Đã sao chép tiêu đề & hashtag!', 'success');
+    };
   }
   const cGrid = $('castingGrid');
   cGrid.innerHTML = '';
   Object.entries(currentScript.characters || {}).forEach(([ck, ci]) => {
-    const opts = Object.entries(voiceCatalog).map(([vk, vi]) => `<option value="${vk}" ${ci.voice === vk ? 'selected' : ''}>${vi.label}</option>`).join('');
+    const opts = Object.entries(voiceCatalog)
+      .filter(([, vi]) => (vi.lang || 'vi') === 'vi')
+      .map(([vk, vi]) => `<option value="${vk}" ${ci.voice === vk ? 'selected' : ''}>${vi.label}</option>`)
+      .join('');
     const div = document.createElement('div');
-    div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5 text-xs';
-    div.innerHTML = `<div class="font-bold text-cyan-300">${ck} — ${ci.desc || ''}</div><select data-cv="${ck}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">${opts}</select>`;
+    div.className = 'bg-[#050c24] border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs';
+    div.innerHTML = `<div class="font-bold text-cyan-300">${escapeHtmlSafe(ck)} — ${escapeHtmlSafe(ci.desc || '')}</div><select data-cv="${escapeHtmlSafe(ck)}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">${opts}</select>`;
     cGrid.appendChild(div);
   });
   const list = $('dialogueList');
@@ -865,13 +1353,13 @@ function renderCompletedStudio(data, isReview) {
   (currentScript.dialogues || []).forEach((ln, idx) => {
     const row = document.createElement('div');
     row.dataset.dlgRow = idx;
-    row.className = 'p-3 space-y-1.5 text-xs hover:bg-slate-900/40';
-    row.innerHTML = `<div class="flex justify-between items-center text-slate-400 font-mono"><div class="flex items-center gap-1.5"><button type="button" data-jump="${idx}" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">▶</button><span>${Number(ln.start).toFixed(1)}s → ${Number(ln.end).toFixed(1)}s (${ln.speaker})</span></div><button type="button" data-say="${idx}" class="text-cyan-300 hover:underline">🔊 Nghe</button></div>${ln.text_orig ? `<div class="text-slate-500 italic">Gốc: ${ln.text_orig}</div>` : ''}<textarea rows="2" data-tx="${idx}" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-sm text-white">${ln.text_trans || ''}</textarea>`;
+    row.className = 'p-3.5 space-y-1.5 text-xs hover:bg-cyan-500/5 transition';
+    row.innerHTML = `<div class="flex justify-between items-center text-slate-400 font-mono"><div class="flex items-center gap-2"><button type="button" data-jump="${idx}" class="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 font-bold">▶</button><span>${Number(ln.start).toFixed(1)}s → ${Number(ln.end).toFixed(1)}s • ${escapeHtmlSafe(ln.speaker)}</span></div><button type="button" data-say="${idx}" class="text-cyan-300 hover:underline font-sans font-bold">🔊 Nghe thử</button></div>${ln.text_orig ? `<div class="text-slate-400 italic text-[11px]">Gốc: ${escapeHtmlSafe(ln.text_orig)}</div>` : ''}<textarea rows="2" data-tx="${idx}" class="w-full bg-[#050c24] border border-slate-800 focus:border-cyan-400 rounded-xl p-2.5 text-sm text-white focus:outline-none">${escapeHtmlSafe(ln.text_trans || '')}</textarea>`;
     list.appendChild(row);
     row.querySelector(`[data-jump="${idx}"]`).onclick = () => seekReviewPlayerTo(Number(ln.start) || 0);
     row.querySelector(`[data-say="${idx}"]`).onclick = () => {
       const spk = currentScript.dialogues[idx].speaker;
-      const v = (currentScript.characters[spk] || {}).voice || 'vi_nam_chuan';
+      const v = (currentScript.characters[spk] || {}).voice || 'vi_hh3d_nam';
       auditionVoice(v, 0, row.querySelector(`[data-say="${idx}"]`), row.querySelector(`[data-tx="${idx}"]`).value);
     };
   });
@@ -895,11 +1383,23 @@ $('rerenderBtn').onclick = doRerender;
 $('approveRenderBtn').onclick = doRerender;
 
 // ==============================================================================
-// IN-WEB MULTI-PLATFORM FOREIGN & CHINESE MOVIE HUB (WATCH & DOWNLOAD ON WEB!)
+// 16-PAGE DISTINCT FOREIGN & CHINESE MOVIE HUB (ZERO DUPLICATES ACROSS PAGES!)
 // ==============================================================================
 let lastDownloadedVideoInfo = null, selectedPreviewItem = null;
 let currentMovieCat = 'cn_all', currentMovieQuery = '', currentMoviePage = 1;
-let movieRefreshTick = 0, movieCountdown = 30, movieTimer = null;
+let movieRefreshTick = 0, movieCountdown = 60, movieTimer = null;
+const seenUrlsByPlatformPage = {}; // platform -> { page: [urls] }
+
+function getExcludedUrlsForPage(platform, page) {
+  const pMap = seenUrlsByPlatformPage[platform] || {};
+  const excl = new Set();
+  Object.entries(pMap).forEach(([pg, arr]) => {
+    if (Number(pg) !== Number(page) && Array.isArray(arr)) {
+      arr.forEach(u => excl.add(u));
+    }
+  });
+  return Array.from(excl).slice(0, 240);
+}
 
 $('dlClosePlayerBtn').onclick = () => {
   $('dlStandaloneVideo').pause();
@@ -914,7 +1414,7 @@ function openMoviePreview(item) {
   $('dlStandaloneTitle').textContent = item.title;
   $('dlStandaloneLink').classList.add('hidden');
   $('dlDownloadSelectedBtn').classList.remove('hidden');
-  $('dlDownloadSelectedBtn').textContent = '⬇ Tải MP4 về máy';
+  $('dlDownloadSelectedBtn').textContent = '⬇ Tải MP4 Về Máy';
   if (item.embed_url) {
     $('dlPlayerModeBadge').textContent = `▶ Đang phát trực tiếp trên web (${item.platform_badge || 'Phim'})`;
     $('dlStandaloneVideo').classList.add('hidden');
@@ -929,7 +1429,7 @@ function openMoviePreview(item) {
 
 async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = false, autoSaveToDisk = true) {
   if (!requireLoginOrPrompt('login')) return;
-  if (!targetUrl || !targetUrl.startsWith('http')) return alert('Link không hợp lệ');
+  if (!targetUrl || !targetUrl.startsWith('http')) return showToast('Đường link video không hợp lệ!', 'error');
   const quality = $('dlQualitySelect').value || '720p';
   const dlBtn = $('dlDownloadSelectedBtn');
   if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Đang tải...'; }
@@ -943,13 +1443,14 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
       body: JSON.stringify({ url: targetUrl, quality })
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Lỗi tải');
+    if (!r.ok) throw new Error(d.error || 'Không thể tải video này');
     lastDownloadedVideoInfo = d;
     $('dlBottomProgressBar').style.width = '100%';
     $('dlBottomProgressPct').textContent = '100%';
     $('dlCatalogStatusText').textContent = `✅ Đã tải xong: ${d.title}`;
     if (sendToStudio) {
       pushVideoToStudio(d);
+      showToast('Đã đưa video vào phòng thu Thuyết Minh Tiếng Việt!', 'success');
       return;
     }
     $('dlStandaloneResult').classList.remove('hidden');
@@ -964,16 +1465,15 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
     $('dlStandaloneLink').href = d.video_url;
     $('dlStandaloneLink').setAttribute('download', `${(d.title || 'video').replace(/[^a-zA-Z0-9À-ỹ _-]/g, '').slice(0, 50) || 'video'}.mp4`);
     $('dlStandaloneLink').classList.remove('hidden');
-    if (autoSaveToDisk) {
-      $('dlStandaloneLink').click();
-    }
+    showToast('Tải video MP4 thành công!', 'success');
+    if (autoSaveToDisk) $('dlStandaloneLink').click();
   } catch (e) {
     $('dlBottomProgressBar').style.width = '0%';
     $('dlBottomProgressPct').textContent = '0%';
     $('dlCatalogStatusText').textContent = '⚠️ ' + e.message;
-    alert(e.message);
+    showToast(e.message, 'error');
   } finally {
-    if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = '⬇ Tải MP4 về máy'; }
+    if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = '⬇ Tải MP4 Về Máy'; }
   }
 }
 
@@ -1008,8 +1508,8 @@ function updateMoviePageButtons(page) {
   document.querySelectorAll('.dl-page-btn').forEach(b => {
     const act = Number(b.dataset.page) === page;
     b.className = act
-      ? 'dl-page-btn px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px]'
-      : 'dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]';
+      ? 'dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px] shadow-lg shadow-emerald-500/25 transition'
+      : 'dl-page-btn min-w-[30px] h-7 px-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 font-bold text-[11px] transition';
   });
 }
 
@@ -1021,37 +1521,41 @@ async function loadContinuousMovies(platform = 'cn_all', query = '', page = 1, i
   const sortMode = $('dlSortMode') ? $('dlSortMode').value : 'newest';
   const grid = $('dlPosterGrid'), homeFeed = $('homeContinuousFeed');
   if (!isAuto && grid) {
-    $('dlCatalogStatusText').textContent = `⏳ Đang tải phim nước ngoài (Trang ${page})...`;
-    grid.innerHTML = Array(8).fill(0).map(() => `<div class="animate-pulse aspect-[3/4] rounded-xl bg-slate-800/80"></div>`).join('');
+    $('dlCatalogStatusText').textContent = `⏳ Đang nạp Trang ${page}/16...`;
+    grid.innerHTML = Array(16).fill(0).map(() => `<div class="animate-pulse aspect-[3/4] rounded-xl bg-slate-800/70"></div>`).join('');
   }
   try {
+    const exclude_urls = getExcludedUrlsForPage(platform, page);
     const r = await fetch('/api/live-feed', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ platform, category: platform, query, page, sort_mode: sortMode, tick: movieRefreshTick })
+      body: JSON.stringify({ platform, category: platform, query, page, sort_mode: sortMode, tick: movieRefreshTick, exclude_urls })
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Lỗi tải phim');
     const items = data.items || [];
+    if (!seenUrlsByPlatformPage[platform]) seenUrlsByPlatformPage[platform] = {};
+    seenUrlsByPlatformPage[platform][page] = items.map(x => x.url).filter(Boolean);
+
     if ($('dlCatalogCountBadge')) {
-      $('dlCatalogCountBadge').textContent = `${data.platform_label || platform} • Trang ${page} • ${items.length} phim • ${data.updated_at || ''}`;
+      $('dlCatalogCountBadge').textContent = `${data.platform_label || platform} • Trang ${page}/16 • ${items.length} clip riêng biệt • ${data.updated_at || ''}`;
     }
     if ($('dlCatalogStatusText')) {
-      $('dlCatalogStatusText').textContent = `✓ ${data.platform_label || platform}: ${items.length} phim mới cập nhật lúc ${data.updated_at || ''}`;
+      $('dlCatalogStatusText').textContent = `✓ Trang ${page}/16 (${data.platform_label || platform}) — Chủ đề: ${data.page_topic || data.query}`;
     }
 
     if (homeFeed && items.length) {
       homeFeed.innerHTML = items.slice(0, 6).map((it, idx) => `
-        <div class="bg-[#060f2b]/85 hover:bg-cyan-500/15 border border-cyan-400/20 rounded-xl p-2 flex items-center gap-2.5 transition">
-          <img src="${it.thumbnail}" alt="" loading="lazy" data-home-play="${idx}" class="cursor-pointer w-14 h-10 rounded-lg object-cover bg-slate-900 shrink-0" />
+        <div class="bg-[#050c24] hover:bg-cyan-500/10 border border-cyan-400/15 hover:border-cyan-400/35 rounded-xl p-2 flex items-center gap-2.5 transition">
+          <img src="${it.thumbnail}" alt="" loading="lazy" data-home-play="${idx}" class="cursor-pointer w-16 h-11 rounded-lg object-cover bg-slate-900 shrink-0" />
           <div class="min-w-0 flex-1 cursor-pointer" data-home-play="${idx}">
             <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(it.title)}</div>
-            <div class="text-[10px] text-slate-400 flex justify-between gap-1">
+            <div class="text-[10px] text-slate-400 flex justify-between gap-1 mt-0.5">
               <span class="truncate text-cyan-300">${escapeHtmlSafe(it.platform_badge || it.channel)}</span>
               <span class="font-mono text-emerald-300 shrink-0">${it.duration_label}</span>
             </div>
           </div>
-          <button type="button" data-home-dub="${idx}" title="Đưa vào phòng thu" class="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 font-bold text-[10px] shrink-0">🎙️</button>
+          <button type="button" data-home-dub="${idx}" title="Thuyết minh Tiếng Việt ngay" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 font-extrabold text-[10px] shrink-0 transition">🎙️</button>
         </div>
       `).join('');
       homeFeed.querySelectorAll('[data-home-play]').forEach(el => {
@@ -1074,20 +1578,20 @@ async function loadContinuousMovies(platform = 'cn_all', query = '', page = 1, i
 
     if (grid) {
       grid.innerHTML = items.map((item, idx) => `
-        <div class="group space-y-1.5 bg-[#060f2b]/80 border border-slate-800 hover:border-emerald-400 rounded-xl p-1.5 transition flex flex-col justify-between">
+        <div class="group space-y-2 bg-[#050c24]/95 border border-slate-800/90 hover:border-emerald-400/70 rounded-2xl p-2 transition flex flex-col justify-between shadow-lg">
           <div>
-            <div data-card-play="${idx}" class="cursor-pointer relative aspect-[3/4] rounded-lg overflow-hidden bg-slate-900">
+            <div data-card-play="${idx}" class="cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden bg-slate-900">
               <img src="${item.thumbnail}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
               <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
-              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-emerald-300 font-bold text-[9px]">${escapeHtmlSafe(item.badge || 'PHIM')}</span>
-              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-slate-200 font-mono text-[10px]">${item.duration_label}</span>
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/80 text-emerald-300 font-extrabold text-[9px] border border-emerald-400/30">${escapeHtmlSafe(item.badge || ('T' + page))}</span>
+              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/80 text-slate-100 font-mono text-[10px]">${item.duration_label}</span>
             </div>
-            <div data-card-play="${idx}" class="cursor-pointer mt-1.5 text-[11px] font-bold text-slate-100 group-hover:text-emerald-300 line-clamp-2 leading-snug">${escapeHtmlSafe(item.title)}</div>
+            <div data-card-play="${idx}" class="cursor-pointer mt-2 text-[11px] font-bold text-slate-100 group-hover:text-emerald-300 line-clamp-2 leading-snug">${escapeHtmlSafe(item.title)}</div>
           </div>
           <div class="grid grid-cols-3 gap-1 pt-1 text-[10px] font-extrabold">
-            <button type="button" data-card-play="${idx}" class="py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300">▶ Xem</button>
-            <button type="button" data-card-dl="${idx}" class="py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-200">⬇ Tải</button>
-            <button type="button" data-card-dub="${idx}" class="py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200">🎙️ Thu</button>
+            <button type="button" data-card-play="${idx}" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 transition">▶ Xem</button>
+            <button type="button" data-card-dl="${idx}" class="py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-200 transition">⬇ Tải</button>
+            <button type="button" data-card-dub="${idx}" class="py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 transition">🎙️ VN</button>
           </div>
         </div>
       `).join('');
@@ -1119,12 +1623,12 @@ async function loadContinuousMovies(platform = 'cn_all', query = '', page = 1, i
       });
     }
   } catch (err) {
-    if ($('dlCatalogStatusText')) $('dlCatalogStatusText').textContent = '⚠ ' + err.message;
+    if ($('dlCatalogStatusText')) $('dlCatalogStatusText').textContent = '⚠️ ' + err.message;
   }
 }
 
 function resetMovieCountdown() {
-  movieCountdown = Number($('dlAutoRefreshInterval') ? $('dlAutoRefreshInterval').value : 30) || 30;
+  movieCountdown = Number($('dlAutoRefreshInterval') ? $('dlAutoRefreshInterval').value : 60) || 60;
   if ($('dlCountdownText')) {
     $('dlCountdownText').textContent = ($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked) ? 'Tạm dừng' : `Làm mới sau ${movieCountdown}s`;
   }
@@ -1138,7 +1642,7 @@ function startContinuousMovieLoop() {
     const on = !($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked);
     if ($('dlLiveDotBadge')) $('dlLiveDotBadge').classList.toggle('opacity-40', !on);
     if (!on) { if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Tạm dừng'; return; }
-    if (isJobRunning) return; // Tạm ngưng tự làm mới phim trong khi đang render video
+    if (isJobRunning) return;
     if ($('dlStandaloneResult') && !$('dlStandaloneResult').classList.contains('hidden')) {
       if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Đang xem phim...';
       return;
@@ -1162,9 +1666,9 @@ if ($('dlRefreshNowBtn')) $('dlRefreshNowBtn').onclick = () => { loadContinuousM
 document.querySelectorAll('.dl-plat-pill').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('.dl-plat-pill').forEach(x => {
-      x.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold';
+      x.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-[#101836] hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition';
     });
-    b.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold';
+    b.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold transition';
     movieRefreshTick = 0;
     loadContinuousMovies(b.dataset.platCat, '', 1, false);
     resetMovieCountdown();
@@ -1174,7 +1678,7 @@ document.querySelectorAll('.dl-page-btn').forEach(b => {
   b.onclick = () => { loadContinuousMovies(currentMovieCat, currentMovieQuery, Number(b.dataset.page), false); resetMovieCountdown(); };
 });
 if ($('dlPrevPageBtn')) $('dlPrevPageBtn').onclick = () => { if (currentMoviePage > 1) { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage - 1, false); resetMovieCountdown(); } };
-if ($('dlNextPageBtn')) $('dlNextPageBtn').onclick = () => { if (currentMoviePage < 5) { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage + 1, false); resetMovieCountdown(); } };
+if ($('dlNextPageBtn')) $('dlNextPageBtn').onclick = () => { if (currentMoviePage < 16) { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage + 1, false); resetMovieCountdown(); } };
 if ($('dlSearchCatalogBtn')) $('dlSearchCatalogBtn').onclick = () => {
   const v = $('dlStandaloneUrl').value.trim();
   if (v.startsWith('http')) downloadMovieUrl(v, '', false, true);
@@ -1187,21 +1691,33 @@ async function loadProjects() {
   if (!r.ok) return;
   const items = await r.json();
   $('projectsGrid').innerHTML = items.length ? items.map(p => `
-    <div class="cyber-panel rounded-2xl p-4 space-y-2.5">
-      <video src="${p.video_url}" controls class="w-full h-36 rounded-xl bg-black object-cover"></video>
-      <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(p.title || p.job_id)}</div>
-      <div class="flex gap-2 text-[11px]">
-        <a href="${p.video_url}" download class="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">MP4</a>
-        <a href="${p.audio_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">MP3</a>
-        <a href="${p.srt_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">SRT</a>
+    <div class="studio-card rounded-2xl p-4 space-y-3">
+      <video src="${p.video_url}" controls class="w-full h-40 rounded-xl bg-black object-cover"></video>
+      <div class="flex items-center justify-between gap-2">
+        <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(p.title || p.job_id)}</div>
+        <span class="text-[10px] text-slate-400 font-mono shrink-0">${escapeHtmlSafe(p.created_at || '')}</span>
+      </div>
+      <div class="flex gap-1.5 text-[11px]">
+        <a href="${p.video_url}" download class="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 font-bold transition">⬇ MP4</a>
+        <a href="${p.audio_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">MP3</a>
+        <a href="${p.srt_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">SRT</a>
+        <button type="button" data-del-proj="${escapeHtmlSafe(p.job_id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold">🗑</button>
       </div>
     </div>
-  `).join('') : `<div class="text-xs text-slate-400">Chưa có dự án.</div>`;
+  `).join('') : `<div class="col-span-full studio-card rounded-2xl p-8 text-center text-xs text-slate-400">Chưa có video nào được tạo. Hãy quay lại phòng thu để bắt đầu thuyết minh Tiếng Việt!</div>`;
+  $('projectsGrid').querySelectorAll('[data-del-proj]').forEach(btn => {
+    btn.onclick = async () => {
+      const jid = btn.dataset.delProj;
+      await fetch(`/api/projects/${encodeURIComponent(jid)}`, { method: 'DELETE' });
+      showToast('Đã xóa dự án khỏi danh sách.', 'info');
+      loadProjects();
+    };
+  });
 }
 $('refreshProjectsBtn').onclick = loadProjects;
 
 // ==============================================================================
-// BULLETPROOF AUTH & SESSION MANAGEMENT (KHÔNG BAO GIỜ VĂNG NICK GIỮA CHỪNG!)
+// BULLETPROOF PERSISTENT AUTH & SESSION MANAGEMENT (ZERO SESSION DROP!)
 // ==============================================================================
 let currentAuthUser = null;
 const SAVED_CRED_KEY = 'quangtm_saved_login_v1';
@@ -1209,10 +1725,9 @@ const SAVED_CRED_KEY = 'quangtm_saved_login_v1';
 function getAuthToken() {
   return localStorage.getItem('quangtm_auth_token') || sessionStorage.getItem('quangtm_auth_token') || '';
 }
-function setAuthToken(t, rem = true) {
+function setAuthToken(t) {
   clearAuthToken();
   if (!t) return;
-  // Luôn lưu vào localStorage để không bao giờ bị mất phiên khi tải lại trang hoặc máy chủ khởi động lại
   localStorage.setItem('quangtm_auth_token', t);
   sessionStorage.setItem('quangtm_auth_token', t);
 }
@@ -1288,11 +1803,11 @@ function openAuthModal(mode = 'login') {
   $('registerForm').classList.toggle('hidden', mode !== 'register');
   $('profileEditForm').classList.toggle('hidden', !isP);
   $('forgotPwPanel').classList.toggle('hidden', !isF);
-  if (mode === 'login') { $('authModalSubtitle').textContent = 'Đăng nhập'; syncLoginFormFromSaved(); }
-  else if (mode === 'register') { $('authModalSubtitle').textContent = 'Đăng ký'; $('registerForm').reset(); }
-  else if (isF) { $('authModalSubtitle').textContent = 'Quên mật khẩu'; $('forgotResetForm').classList.add('hidden'); }
+  if (mode === 'login') { $('authModalSubtitle').textContent = 'Đăng nhập tài khoản'; syncLoginFormFromSaved(); }
+  else if (mode === 'register') { $('authModalSubtitle').textContent = 'Đăng ký thành viên mới'; $('registerForm').reset(); }
+  else if (isF) { $('authModalSubtitle').textContent = 'Khôi phục mật khẩu'; $('forgotResetForm').classList.add('hidden'); }
   else if (isP && currentAuthUser) {
-    $('authModalSubtitle').textContent = `@${currentAuthUser.username}`;
+    $('authModalSubtitle').textContent = `Hồ sơ @${currentAuthUser.username}`;
     $('profFullNameInp').value = currentAuthUser.full_name || '';
     $('profEmailInp').value = currentAuthUser.email || '';
     $('profNewPassInp').value = '';
@@ -1324,7 +1839,7 @@ $('forgotVerifyForm').onsubmit = async e => {
     body: JSON.stringify({ username: $('forgotUserInp').value.trim(), email: $('forgotEmailInp').value.trim() })
   });
   const d = await r.json();
-  if (!r.ok) return alert(d.error || 'Lỗi');
+  if (!r.ok) return showToast(d.error || 'Lỗi', 'error');
   if (d.otp_issued) {
     $('forgotResolvedUser').value = d.username;
     $('forgotOtpInp').value = d.recovery_code || '';
@@ -1341,7 +1856,7 @@ $('forgotResetForm').onsubmit = async e => {
     body: JSON.stringify({ username: $('forgotResolvedUser').value, code: $('forgotOtpInp').value.trim(), new_password: $('forgotNewPwInp').value })
   });
   const d = await r.json();
-  if (!r.ok) return alert(d.error || 'Lỗi');
+  if (!r.ok) return showToast(d.error || 'Lỗi', 'error');
   openAuthModal('login');
   $('authSuccessBox').textContent = d.message;
   $('authSuccessBox').classList.remove('hidden');
@@ -1358,12 +1873,13 @@ $('loginForm').onsubmit = async e => {
       body: JSON.stringify({ username: uV, password: pV })
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Đăng nhập lỗi');
-    setAuthToken(d.token, true);
+    if (!r.ok) throw new Error(d.error || 'Đăng nhập thất bại');
+    setAuthToken(d.token);
     if (rem) saveRememberedCreds(uV, pV);
     else clearRememberedCreds();
     applyUserSessionUI(d.user);
     $('authModalBackdrop').classList.add('hidden');
+    showToast(`Chào mừng ${d.user.full_name || d.user.username}!`, 'success');
   } catch (err) {
     $('authErrorBox').textContent = '⚠️ ' + err.message;
     $('authErrorBox').classList.remove('hidden');
@@ -1372,7 +1888,11 @@ $('loginForm').onsubmit = async e => {
 
 $('registerForm').onsubmit = async e => {
   e.preventDefault();
-  if ($('regPasswordInp').value !== $('regConfirmInp').value) return alert('Mật khẩu chưa khớp');
+  if ($('regPasswordInp').value !== $('regConfirmInp').value) {
+    $('authErrorBox').textContent = '⚠️ Mật khẩu nhập lại chưa khớp!';
+    $('authErrorBox').classList.remove('hidden');
+    return;
+  }
   try {
     const r = await fetch('/api/auth/register', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1385,16 +1905,20 @@ $('registerForm').onsubmit = async e => {
       })
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Lỗi');
+    if (!r.ok) throw new Error(d.error || 'Lỗi đăng ký');
     if (d.pending_approval) {
       $('authSuccessBox').textContent = d.message;
       $('authSuccessBox').classList.remove('hidden');
       return;
     }
-    setAuthToken(d.token, true);
+    setAuthToken(d.token);
     applyUserSessionUI(d.user);
     $('authModalBackdrop').classList.add('hidden');
-  } catch (err) { alert(err.message); }
+    showToast('Đăng ký tài khoản thành công!', 'success');
+  } catch (err) {
+    $('authErrorBox').textContent = '⚠️ ' + err.message;
+    $('authErrorBox').classList.remove('hidden');
+  }
 };
 
 $('profileEditForm').onsubmit = async e => {
@@ -1406,8 +1930,11 @@ $('profileEditForm').onsubmit = async e => {
   const d = await r.json();
   if (r.ok) {
     applyUserSessionUI(d.user);
-    $('authSuccessBox').textContent = '✓ Đã cập nhật!';
+    $('authSuccessBox').textContent = '✓ Đã cập nhật hồ sơ!';
     $('authSuccessBox').classList.remove('hidden');
+  } else {
+    $('authErrorBox').textContent = '⚠️ ' + (d.error || 'Lỗi cập nhật');
+    $('authErrorBox').classList.remove('hidden');
   }
 };
 
@@ -1417,6 +1944,7 @@ $('logoutUserBtn').onclick = async () => {
   clearAuthToken();
   applyUserSessionUI(null);
   $('userDropdownMenu').classList.add('hidden');
+  showToast('Đã đăng xuất tài khoản.', 'info');
 };
 
 async function trySilentAutoRelogin() {
@@ -1430,7 +1958,7 @@ async function trySilentAutoRelogin() {
     if (!r.ok) return false;
     const d = await r.json();
     if (d && d.token && d.user) {
-      setAuthToken(d.token, true);
+      setAuthToken(d.token);
       applyUserSessionUI(d.user);
       return true;
     }
@@ -1446,7 +1974,7 @@ async function trySilentAutoRelogin() {
   }
   try {
     const r = await _nativeFetch(`/api/auth/me?token=${encodeURIComponent(tok)}`);
-    if (!r.ok) return; // Giữ nguyên token nếu máy chủ tạm bận
+    if (!r.ok) return;
     const d = await r.json();
     if (d.authenticated && d.user) applyUserSessionUI(d.user);
     else {
@@ -1470,7 +1998,6 @@ async function refreshRealtimeStats() {
     const st = await r.json();
     if ($('liveStatProjects')) $('liveStatProjects').textContent = String(st.total_projects || 0);
     if ($('liveStatSavedTime')) $('liveStatSavedTime').textContent = formatRealSavedDuration(st.total_saved_sec || 0);
-    if ($('liveStatLanguages')) $('liveStatLanguages').textContent = `${st.languages_count || 6}`;
   } catch (e) {}
 }
 function updateRealtimeClock() {
@@ -1500,8 +2027,8 @@ function updateFeatureLockState() {
       if (!b) {
         b = document.createElement('div');
         b.setAttribute('data-login-gate-banner', '1');
-        b.className = 'mb-3 rounded-2xl bg-[#091230] border border-cyan-400/40 px-4 py-2.5 flex items-center justify-between text-xs';
-        b.innerHTML = '<span>🔒 Vui lòng đăng nhập để dùng phòng thu (Kho phim nước ngoài vẫn xem trực tiếp được).</span><button type="button" onclick="openAuthModal(\'login\')" class="px-3 py-1 rounded-lg bg-cyan-400 text-slate-950 font-extrabold">Đăng nhập</button>';
+        b.className = 'mb-3 rounded-2xl bg-[#081330] border border-cyan-400/35 px-4 py-2.5 flex items-center justify-between gap-3 text-xs';
+        b.innerHTML = '<span>🔒 Đăng nhập để dùng phòng thu thuyết minh (Kho 16 trang phim vẫn xem miễn phí trực tiếp).</span><button type="button" onclick="openAuthModal(\'login\')" class="px-3.5 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-extrabold shrink-0">Đăng nhập</button>';
         sec.insertBefore(b, sec.firstChild);
       }
     } else if (b) b.remove();
@@ -1512,7 +2039,7 @@ updateFeatureLockState();
 if ($('addLineBtn')) {
   $('addLineBtn').onclick = () => {
     if (!requireLoginOrPrompt('login')) return;
-    if (!currentScript) currentScript = { characters: { NARRATOR: { desc: 'Giọng Chính', voice: $('voGender').value || 'vi_nam_chuan', pitch_pct: 0 } }, dialogues: [] };
+    if (!currentScript) currentScript = { characters: { NARRATOR: { desc: 'Giọng Chính', voice: $('voGender').value || 'vi_hh3d_nam', pitch_pct: 0 } }, dialogues: [] };
     const dlgs = currentScript.dialogues || [];
     const lastEnd = dlgs.length ? Number(dlgs[dlgs.length - 1].end || 0) : 0;
     const firstSpk = Object.keys(currentScript.characters || {})[0] || 'NARRATOR';
@@ -1547,7 +2074,6 @@ window.fetch = async function(input, init = {}) {
     };
     let resp = await _nativeFetch(input, buildReq(tok));
     if (resp.status === 401) {
-      // Tuyệt đối không văng nick ngay lập tức: thử khôi phục phiên ngầm trước!
       if (!_reloginInFlight) {
         _reloginInFlight = trySilentAutoRelogin().finally(() => { _reloginInFlight = null; });
       }
@@ -1556,7 +2082,6 @@ window.fetch = async function(input, init = {}) {
         tok = getAuthToken();
         resp = await _nativeFetch(input, buildReq(tok));
       } else if (!isJobRunning) {
-        // Chỉ đăng xuất nếu không đang chạy job và xác nhận token thật sự bị từ chối
         clearAuthToken();
         applyUserSessionUI(null);
         requireLoginOrPrompt('login');
@@ -1571,6 +2096,7 @@ window.fetch = async function(input, init = {}) {
 let adminUsersCache = [], adminFilterMode = 'all', adminCurrentActor = '';
 function syncAdminVisibility(user) {
   const isAdm = !!(user && user.is_admin);
+  if ($('adminSectionLabel')) $('adminSectionLabel').classList.toggle('hidden', !isAdm);
   if ($('adminNavBtn')) $('adminNavBtn').classList.toggle('hidden', !isAdm);
   if ($('openAdminFromDropBtn')) $('openAdminFromDropBtn').classList.toggle('hidden', !isAdm);
   if ($('settingsNavBtn')) $('settingsNavBtn').classList.toggle('hidden', !isAdm);
@@ -1580,7 +2106,7 @@ function syncAdminVisibility(user) {
   if (!isAdm) {
     if ($('view-admin') && !$('view-admin').classList.contains('hidden')) switchNav('review');
     if ($('view-settings') && !$('view-settings').classList.contains('hidden')) switchNav('review');
-  } else loadAdminUsers(true);
+  } else loadAdminUsers();
 }
 function escapeHtmlSafe(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1597,18 +2123,18 @@ function renderAdminUsersTable() {
     (!q || `${u.username} ${u.full_name} ${u.email}`.toLowerCase().includes(q))
   );
   tb.innerHTML = rows.length ? rows.map(u => `
-    <tr>
+    <tr class="hover:bg-cyan-500/5">
       <td class="py-3 px-4 font-bold text-white">${escapeHtmlSafe(u.full_name)} <span class="text-cyan-300 font-mono text-[11px]">@${escapeHtmlSafe(u.username)}</span></td>
-      <td class="py-3 px-3 text-[11px]">${u.is_admin ? 'Admin' : 'Thành viên'}</td>
-      <td class="py-3 px-3 text-[11px]">${u.status}</td>
+      <td class="py-3 px-3 text-[11px]">${u.is_admin ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">Admin</span>' : 'Thành viên'}</td>
+      <td class="py-3 px-3 text-[11px]">${u.status === 'active' ? '<span class="text-emerald-300 font-bold">Hoạt động</span>' : (u.status === 'pending' ? '<span class="text-amber-300 font-bold">Chờ duyệt</span>' : '<span class="text-rose-300 font-bold">Đã khóa</span>')}</td>
       <td class="py-3 px-3 font-mono text-[10px] text-slate-400">${escapeHtmlSafe(u.last_login || '--')}</td>
       <td class="py-3 px-4 text-right space-x-1">
-        ${u.status !== 'active' && u.username !== adminCurrentActor ? `<button type="button" data-adm-act="approve" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold text-[11px]">Mở</button>` : (u.username !== adminCurrentActor ? `<button type="button" data-adm-act="lock" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-200 text-[11px]">Khóa</button>` : '')}
-        <button type="button" data-adm-act="resetpw" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-cyan-500/20 text-cyan-200 text-[11px]">Đổi MK</button>
-        ${u.username !== adminCurrentActor ? `<button type="button" data-adm-act="delete" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[11px]">Xóa</button>` : ''}
+        ${u.status !== 'active' && u.username !== adminCurrentActor ? `<button type="button" data-adm-act="approve" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px]">Duyệt/Mở</button>` : (u.username !== adminCurrentActor ? `<button type="button" data-adm-act="lock" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 text-[11px]">Khóa</button>` : '')}
+        <button type="button" data-adm-act="resetpw" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 text-[11px]">Đổi MK</button>
+        ${u.username !== adminCurrentActor ? `<button type="button" data-adm-act="delete" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px]">Xóa</button>` : ''}
       </td>
     </tr>
-  `).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Trống</td></tr>`;
+  `).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Không có tài khoản nào.</td></tr>`;
   tb.querySelectorAll('[data-adm-act]').forEach(b => { b.onclick = () => handleAdminAction(b.dataset.admAct, b.dataset.admU); });
 }
 async function loadAdminUsers() {
@@ -1625,6 +2151,10 @@ async function loadAdminUsers() {
     if ($('admStatPending')) $('admStatPending').textContent = s.pending || 0;
     if ($('admStatLocked')) $('admStatLocked').textContent = s.locked || 0;
     if ($('admStatOnline')) $('admStatOnline').textContent = s.online_users || 0;
+    if ($('adminPendingBadge')) {
+      $('adminPendingBadge').textContent = String(s.pending || 0);
+      $('adminPendingBadge').classList.toggle('hidden', !(s.pending > 0));
+    }
     if ($('admRequireApprovalToggle') && d.settings) $('admRequireApprovalToggle').checked = !!d.settings.require_approval;
     renderAdminUsersTable();
   } catch (e) {}
@@ -1635,24 +2165,38 @@ async function handleAdminAction(act, uname) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: act === 'lock' ? 'locked' : 'active' })
     });
+    showToast(`Đã cập nhật trạng thái @${uname}`, 'success');
     loadAdminUsers();
   } else if (act === 'resetpw') {
     $('adminResetTargetUsername').value = uname;
-    $('adminResetTargetLabel').textContent = `Đổi MK @${uname}`;
+    $('adminResetTargetLabel').textContent = `Đổi mật khẩu cho @${uname}`;
     $('adminResetNewPwInp').value = '';
     $('adminResetPwBackdrop').classList.remove('hidden');
   } else if (act === 'delete') {
-    if (confirm(`Xóa @${uname}?`)) {
+    if (confirm(`Xác nhận xóa tài khoản @${uname}?`)) {
       await fetch(`/api/admin/users/${encodeURIComponent(uname)}`, { method: 'DELETE' });
+      showToast(`Đã xóa @${uname}`, 'info');
       loadAdminUsers();
     }
   }
 }
 if ($('adminRefreshBtn')) $('adminRefreshBtn').onclick = loadAdminUsers;
 if ($('admSearchInput')) $('admSearchInput').oninput = renderAdminUsersTable;
-document.querySelectorAll('.adm-filter-btn').forEach(b => { b.onclick = () => { adminFilterMode = b.dataset.admFilter || 'all'; renderAdminUsersTable(); }; });
+document.querySelectorAll('.adm-filter-btn').forEach(b => {
+  b.onclick = () => {
+    adminFilterMode = b.dataset.admFilter || 'all';
+    document.querySelectorAll('.adm-filter-btn').forEach(x => {
+      const act = x.dataset.admFilter === adminFilterMode;
+      x.className = act
+        ? 'adm-filter-btn px-3 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400 text-cyan-200 font-extrabold'
+        : 'adm-filter-btn px-3 py-1.5 rounded-xl bg-[#050c24] border border-slate-700 text-slate-300 font-bold';
+    });
+    renderAdminUsersTable();
+  };
+});
 if ($('admRequireApprovalToggle')) $('admRequireApprovalToggle').onchange = async () => {
   await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ require_approval: $('admRequireApprovalToggle').checked }) });
+  showToast('Đã lưu chế độ duyệt tài khoản!', 'success');
 };
 if ($('closeAdminResetBtn')) $('closeAdminResetBtn').onclick = () => $('adminResetPwBackdrop').classList.add('hidden');
 if ($('adminResetPwForm')) $('adminResetPwForm').onsubmit = async e => {
@@ -1662,13 +2206,14 @@ if ($('adminResetPwForm')) $('adminResetPwForm').onsubmit = async e => {
     body: JSON.stringify({ new_password: $('adminResetNewPwInp').value, revoke_sessions: $('adminResetRevokeCheck').checked })
   });
   $('adminResetPwBackdrop').classList.add('hidden');
+  showToast('Đã đặt lại mật khẩu thành công!', 'success');
   loadAdminUsers();
 };
 if ($('adminOpenCreateBtn')) $('adminOpenCreateBtn').onclick = () => { $('adminCreateUserForm').reset(); $('adminCreateUserBackdrop').classList.remove('hidden'); };
 if ($('closeAdminCreateBtn')) $('closeAdminCreateBtn').onclick = () => $('adminCreateUserBackdrop').classList.add('hidden');
 if ($('adminCreateUserForm')) $('adminCreateUserForm').onsubmit = async e => {
   e.preventDefault();
-  await fetch('/api/admin/users/create', {
+  const r = await fetch('/api/admin/users/create', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       full_name: $('admNewFullName').value.trim(), username: $('admNewUsername').value.trim(),
@@ -1676,7 +2221,10 @@ if ($('adminCreateUserForm')) $('adminCreateUserForm').onsubmit = async e => {
       status: $('admNewStatus').value, is_admin: $('admNewIsAdmin').checked
     })
   });
+  const d = await r.json();
+  if (!r.ok) return showToast(d.error || 'Lỗi tạo tài khoản', 'error');
   $('adminCreateUserBackdrop').classList.add('hidden');
+  showToast('Đã tạo tài khoản thành công!', 'success');
   loadAdminUsers();
 };
 </script>
