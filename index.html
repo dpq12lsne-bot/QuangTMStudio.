@@ -18,11 +18,11 @@
     <div>
       <div class="h-14 px-4 flex items-center justify-between border-b border-cyan-400/15">
         <span class="font-extrabold text-sm text-white">QuangTMStudio</span>
-        <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 text-cyan-200 font-mono">v17.6</span>
+        <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 text-cyan-200 font-mono">v17.7</span>
       </div>
       <nav class="p-2.5 flex lg:flex-col gap-1 overflow-x-auto">
         <button data-nav="review" class="nav-btn nav-active flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap text-left">🎙️ Thuyết Minh &amp; Lồng Tiếng</button>
-        <button data-nav="movies" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left"><span>🎞️ Phim Mới Liên Tục</span><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">LIVE</span></button>
+        <button data-nav="movies" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left"><span>🇨🇳 Kho Phim Nước Ngoài</span><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">LIVE</span></button>
         <button data-nav="projects" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">🕘 Kết Quả Đã Tạo</button>
         <button data-nav="glossary" class="nav-btn text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">📖 Từ Điển</button>
         <button id="settingsNavBtn" data-nav="settings" class="nav-btn hidden text-slate-300 hover:bg-cyan-500/10 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-left">⚙️ Cài Đặt API Key</button>
@@ -83,12 +83,13 @@
                 <button type="button" id="fetchUrlBtn" class="px-3 py-1.5 rounded-xl bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-extrabold text-[11px]">⬇ Tải</button>
               </div>
               <div class="flex flex-wrap items-center gap-1 text-[10px]">
-                <span class="text-slate-400">Mở nguồn (tab mới):</span>
-                <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 font-bold">YouTube ↗</a>
-                <a href="https://www.tiktok.com" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold">TikTok ↗</a>
-                <a href="https://www.bilibili.com" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-bold">Bilibili ↗</a>
-                <a href="https://www.douyin.com" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-fuchsia-500/15 hover:bg-fuchsia-500/30 border border-fuchsia-400/30 text-fuchsia-200 font-bold">Douyin ↗</a>
-                <a href="https://www.facebook.com/watch" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/30 border border-blue-400/30 text-blue-200 font-bold">FB Watch ↗</a>
+                <span class="text-slate-400">Xem phim ngay trên web:</span>
+                <button type="button" onclick="openPlatformInWeb('cn_all')" class="px-2 py-0.5 rounded-md bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-rose-200 font-bold">🇨🇳 Trung Quốc</button>
+                <button type="button" onclick="openPlatformInWeb('tencent')" class="px-2 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 font-bold">Tencent</button>
+                <button type="button" onclick="openPlatformInWeb('iqiyi')" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-bold">iQIYI</button>
+                <button type="button" onclick="openPlatformInWeb('bilibili')" class="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-bold">Bilibili</button>
+                <button type="button" onclick="openPlatformInWeb('short_drama')" class="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-bold">Đoản Kịch</button>
+                <button type="button" onclick="openPlatformInWeb('kr_drama')" class="px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 font-bold">Hàn Quốc</button>
               </div>
             </div>
             <div class="md:col-span-6 flex flex-col justify-between gap-2 text-xs">
@@ -202,7 +203,7 @@
             </div>
           </div>
           <div class="neon-card rounded-3xl p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-cyan-400/20 pb-2"><span class="text-sm font-extrabold text-white">🎞️ Cập Nhật Phim Mới Liên Tục</span><button type="button" onclick="switchNav('movies')" class="text-[11px] font-bold text-emerald-300">Xem hết ›</button></div>
+            <div class="flex items-center justify-between border-b border-cyan-400/20 pb-2"><span class="text-sm font-extrabold text-white">🇨🇳 Phim Nước Ngoài &amp; Trung Quốc Mới</span><button type="button" onclick="switchNav('movies')" class="text-[11px] font-bold text-emerald-300">Xem hết ›</button></div>
             <div id="homeContinuousFeed" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
           </div>
         </div>
@@ -230,28 +231,30 @@
             <button type="button" id="dlRefreshNowBtn" class="px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[11px]">↻ Làm mới ngay</button>
           </div>
         </div>
-        <div class="bg-[#060f2b] border border-cyan-400/25 rounded-2xl p-3 space-y-2">
+        <div class="bg-[#060f2b] border border-cyan-400/25 rounded-2xl p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span class="font-extrabold text-cyan-300">🌐 Truy cập nhanh các nền tảng (Mở tab mới bằng IP máy bạn — không bị chặn)</span>
-            <span class="text-slate-400">Copy link video rồi dán vào ô bên dưới để tải hoặc đưa vào phòng thu</span>
+            <span class="font-extrabold text-cyan-300">🇨🇳 Chọn Nền Tảng Phim Nước Ngoài &amp; Trung Quốc (Hiển thị, xem &amp; tải trực tiếp ngay trên web)</span>
+            <span class="text-emerald-300 font-semibold">17 nền tảng • Không phim AI • Tự cập nhật</span>
           </div>
-          <div class="flex flex-wrap gap-1.5 text-[11px]">
-            <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/35 text-rose-200 font-bold transition">▶ YouTube ↗</a>
-            <a href="https://www.tiktok.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">🎵 TikTok ↗</a>
-            <a href="https://www.douyin.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-fuchsia-500/15 hover:bg-fuchsia-500/30 border border-fuchsia-400/35 text-fuchsia-200 font-bold transition">🎶 Douyin ↗</a>
-            <a href="https://www.bilibili.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 font-bold transition">📺 Bilibili ↗</a>
-            <a href="https://www.facebook.com/watch" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-blue-500/15 hover:bg-blue-500/30 border border-blue-400/35 text-blue-200 font-bold transition">📘 Facebook Watch ↗</a>
-            <a href="https://www.dailymotion.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 text-indigo-200 font-bold transition">🎬 Dailymotion ↗</a>
-            <a href="https://vimeo.com/watch" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/35 text-cyan-200 font-bold transition">🎞️ Vimeo ↗</a>
-            <a href="https://x.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold transition">𝕏 Twitter / X ↗</a>
+          <div class="flex flex-wrap items-center gap-1.5" id="dlPlatformPills">
+            <button type="button" data-plat-cat="cn_all" class="dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold">🇨🇳 Tổng Hợp Trung Quốc</button>
+            <button type="button" data-plat-cat="tencent" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🐉 Tencent / WeTV</button>
+            <button type="button" data-plat-cat="iqiyi" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🍏 iQIYI</button>
+            <button type="button" data-plat-cat="youku" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎬 Youku</button>
+            <button type="button" data-plat-cat="mangotv" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🥭 MangoTV</button>
+            <button type="button" data-plat-cat="bilibili" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">📺 Bilibili CN</button>
+            <button type="button" data-plat-cat="short_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🔥 Đoản Kịch TQ (短剧)</button>
+            <button type="button" data-plat-cat="douyin" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎶 Douyin (抖音)</button>
+            <button type="button" data-plat-cat="kuaishou" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">⚡ Kuaishou (快手)</button>
+            <button type="button" data-plat-cat="donghua" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">⚔️ Donghua 3D (国漫)</button>
+            <button type="button" data-plat-cat="cctv_cn" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🏛️ CCTV / Hoa Ngữ</button>
+            <button type="button" data-plat-cat="kr_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇰🇷 Hàn Quốc (K-Drama)</button>
+            <button type="button" data-plat-cat="jp_drama" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇯🇵 Nhật Bản (J-Drama)</button>
+            <button type="button" data-plat-cat="us_uk" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇺🇸 Âu Mỹ (Hollywood)</button>
+            <button type="button" data-plat-cat="thai_asia" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🇹🇭 Thái Lan &amp; Châu Á</button>
+            <button type="button" data-plat-cat="dailymotion" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🌍 Dailymotion Quốc Tế</button>
+            <button type="button" data-plat-cat="vimeo" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold">🎞️ Vimeo Quốc Tế</button>
           </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5 border-b border-slate-800 pb-3" id="dlPlatformPills">
-          <button type="button" data-plat-cat="phim_le" class="dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold">Phim lẻ</button>
-          <button type="button" data-plat-cat="phim_bo" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-800 text-slate-300 text-xs font-bold">Phim bộ</button>
-          <button type="button" data-plat-cat="phim_ngan" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-800 text-slate-300 text-xs font-bold">Phim ngắn</button>
-          <button type="button" data-plat-cat="review_phim" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-800 text-slate-300 text-xs font-bold">Tóm tắt phim</button>
-          <button type="button" data-plat-cat="tai_lieu" class="dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-800 text-slate-300 text-xs font-bold">Tài liệu</button>
         </div>
         <div class="flex flex-col lg:flex-row gap-2">
           <div class="flex-1 flex items-center bg-[#060f2b] border border-slate-700 rounded-2xl px-4 py-2"><input id="dlStandaloneUrl" type="text" placeholder="Tìm tên phim hoặc dán link video..." class="w-full bg-transparent text-xs sm:text-sm text-white focus:outline-none" /></div>
@@ -267,7 +270,6 @@
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="dlDownloadSelectedBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">⬇ Tải MP4</button>
               <a id="dlStandaloneLink" href="#" download class="hidden px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">💾 Lưu MP4</a>
-              <a id="dlOpenOrigLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-200 font-bold text-xs">↗ Mở trang gốc</a>
               <button type="button" id="dlSendToStudioBtn" class="px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-xs">🎙️ Đưa Vào Phòng Thu</button>
               <button type="button" id="dlClosePlayerBtn" class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">✕</button>
             </div>
@@ -318,7 +320,13 @@
           <select id="whisperSize" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white"><option value="base" selected>Whisper: Base</option><option value="small">Whisper: Small</option><option value="medium">Whisper: Medium</option></select>
         </div>
         <div class="pt-3 border-t border-cyan-400/20 space-y-2">
-          <label class="block text-xs font-bold text-amber-300">🍪 Cookies tải video đa nền tảng (YT_DLP_COOKIES — Netscape cookies.txt hoặc Base64):</label>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-bold text-amber-300">🍪 Cookies tải video đa nền tảng (YT_DLP_COOKIES — Netscape cookies.txt hoặc Base64):</label>
+            <label class="cursor-pointer px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
+              📂 Tải file cookies.txt lên
+              <input id="cookiesFileUploadInp" type="file" accept=".txt" class="hidden" />
+            </label>
+          </div>
           <textarea id="ytDlpCookies" rows="4" placeholder="Dán nội dung cookies.txt xuất từ tiện ích Get cookies.txt LOCALLY để tải mượt YouTube, TikTok, Bilibili, Facebook trên server cloud..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200"></textarea>
           <div class="space-y-1">
             <label class="block text-xs font-bold text-slate-300">🌐 Outbound Proxy URL (Tùy chọn — ví dụ http://user:pass@ip:port hoặc socks5://...):</label>
@@ -396,118 +404,1281 @@
   </div>
   <audio id="previewAudio" class="hidden"></audio>
 <script>
-const NAV_TITLES = { review: '🎙️ Thuyết Minh & Lồng Tiếng', movies: '🎞️ Cập Nhật Phim Mới', projects: '🕘 Kết Quả Đã Tạo', glossary: '📖 Từ Điển', settings: '🔑 Cài Đặt API Key', admin: '👑 Quản Trị Admin' };
+const NAV_TITLES = {
+  review: '🎙️ Thuyết Minh & Lồng Tiếng',
+  movies: '🇨🇳 Kho Phim Nước Ngoài & Trung Quốc',
+  projects: '🕘 Kết Quả Đã Tạo',
+  glossary: '📖 Từ Điển',
+  settings: '🔑 Cài Đặt API Key',
+  admin: '👑 Quản Trị Admin',
+};
+
 let currentJobId = null, currentScript = null, currentFetchedId = '', dubbedUrl = null, originalUrl = null, voiceCatalog = {};
+let isJobRunning = false;
 const $ = id => document.getElementById(id);
-async function refreshVoiceDropdowns() { try { const r = await fetch('/api/system-info'); const info = await r.json(); voiceCatalog = info.voices || {}; $('voGender').innerHTML = Object.entries(voiceCatalog).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join(''); } catch (e) {} }
+
+async function refreshVoiceDropdowns() {
+  try {
+    const r = await fetch('/api/system-info');
+    const info = await r.json();
+    voiceCatalog = info.voices || {};
+    $('voGender').innerHTML = Object.entries(voiceCatalog)
+      .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
+      .join('');
+  } catch (e) {}
+}
 refreshVoiceDropdowns();
-function switchNav(target) { document.querySelectorAll('.nav-btn').forEach(b => { const act = b.dataset.nav === target; b.classList.toggle('nav-active', act); }); document.querySelectorAll('.module-view').forEach(v => v.classList.add('hidden')); const av = $(`view-${target}`); if (av) av.classList.remove('hidden'); $('headerActiveTitle').textContent = NAV_TITLES[target] || 'QuangTMStudio'; if (target === 'projects') loadProjects(); if (target === 'movies' && !$('dlPosterGrid').children.length) loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, false); }
+
+function switchNav(target) {
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    const act = b.dataset.nav === target;
+    b.classList.toggle('nav-active', act);
+  });
+  document.querySelectorAll('.module-view').forEach(v => v.classList.add('hidden'));
+  const av = $(`view-${target}`);
+  if (av) av.classList.remove('hidden');
+  $('headerActiveTitle').textContent = NAV_TITLES[target] || 'QuangTMStudio';
+  if (target === 'projects') loadProjects();
+  if (target === 'movies' && !$('dlPosterGrid').children.length) {
+    loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, false);
+  }
+}
 document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchNav(b.dataset.nav));
 $('quickSettingsBtn').onclick = () => switchNav('settings');
+
+function openPlatformInWeb(platKey) {
+  switchNav('movies');
+  const pill = document.querySelector(`.dl-plat-pill[data-plat-cat="${platKey}"]`);
+  if (pill) pill.click();
+  else loadContinuousMovies(platKey, '', 1, false);
+}
+
 let systemApiReady = false;
-async function loadSettings() { if ($('glossaryInput')) $('glossaryInput').value = localStorage.getItem('cinedub_glossary') || ''; if (!getAuthToken()) { systemApiReady = false; $('sideGeminiBadge').textContent = 'Chưa đăng nhập'; return; } try { const r = await fetch('/api/system/api-config'); if (!r.ok) return; const cfg = await r.json(); systemApiReady = !!cfg.ready; if (currentAuthUser && currentAuthUser.is_admin) { if ($('apiKey') && document.activeElement !== $('apiKey')) $('apiKey').value = cfg.gemini_api_key || ''; if ($('groqApiKey') && document.activeElement !== $('groqApiKey')) $('groqApiKey').value = cfg.groq_api_key || ''; if ($('ytDlpCookies') && document.activeElement !== $('ytDlpCookies')) $('ytDlpCookies').value = cfg.yt_dlp_cookies || ''; if ($('outboundProxyUrl') && document.activeElement !== $('outboundProxyUrl')) $('outboundProxyUrl').value = cfg.outbound_proxy_url || ''; } if ($('cookiesStatusBadge')) { $('cookiesStatusBadge').textContent = cfg.cookies_ready ? '🍪 Cookie: Đã kích hoạt' : 'Cookie: Chưa cài'; $('cookiesStatusBadge').className = cfg.cookies_ready ? 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold' : 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold'; } if ($('geminiModel') && document.activeElement !== $('geminiModel') && cfg.gemini_model) $('geminiModel').value = cfg.gemini_model; if ($('asrEngine') && document.activeElement !== $('asrEngine') && cfg.asr_engine) $('asrEngine').value = cfg.asr_engine; if ($('whisperSize') && document.activeElement !== $('whisperSize') && cfg.whisper_size) $('whisperSize').value = cfg.whisper_size; const gC = Number(cfg.gemini_count || 0), qC = Number(cfg.groq_count || 0); $('sideGeminiBadge').textContent = systemApiReady ? `Sẵn sàng (${gC}G${qC > 0 ? '+' + qC + 'Q' : ''})` : 'Chờ Admin'; $('sideGeminiBadge').className = systemApiReady ? 'font-bold text-emerald-400' : 'font-bold text-amber-300'; } catch (e) {} }
-loadSettings(); setInterval(loadSettings, 10000);
-if ($('globalSpeedSlider')) $('globalSpeedSlider').oninput = () => { $('globalSpeedVal').textContent = Number($('globalSpeedSlider').value).toFixed(2) + 'x'; };
-$('saveSettingsBtn').onclick = async () => { if (!(currentAuthUser && currentAuthUser.is_admin)) { alert('Chỉ Admin mới được chỉnh API Key.'); return; } const r = await fetch('/api/admin/api-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gemini_api_key: $('apiKey').value.trim(), groq_api_key: $('groqApiKey').value.trim(), yt_dlp_cookies: $('ytDlpCookies') ? $('ytDlpCookies').value.trim() : '', outbound_proxy_url: $('outboundProxyUrl') ? $('outboundProxyUrl').value.trim() : '', gemini_model: $('geminiModel').value.trim() || 'gemini-3.5-flash-lite', asr_engine: $('asrEngine').value, whisper_size: $('whisperSize').value }) }); const d = await r.json(); if (!r.ok) return alert('⚠️ ' + (d.error || 'Lỗi')); await loadSettings(); $('settingsSavedMsg').textContent = '✓ Đã lưu!'; setTimeout(() => { $('settingsSavedMsg').textContent = ''; }, 2500); };
-$('saveGlossaryBtn').onclick = () => { localStorage.setItem('cinedub_glossary', $('glossaryInput').value); $('glossarySavedMsg').textContent = '✓ Đã lưu!'; setTimeout(() => { $('glossarySavedMsg').textContent = ''; }, 2500); };
-async function auditionVoice(voice, pitchPct, btnEl, text = '') { const orig = btnEl.textContent; btnEl.disabled = true; btnEl.textContent = '⏳'; try { const r = await fetch('/api/preview-voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice, pitch_pct: pitchPct, text }) }); const d = await r.json(); if (d.url) { $('previewAudio').src = d.url; $('previewAudio').play(); } } finally { btnEl.disabled = false; btnEl.textContent = orig; } }
+async function loadSettings() {
+  if ($('glossaryInput')) $('glossaryInput').value = localStorage.getItem('cinedub_glossary') || '';
+  if (isJobRunning) return; // Tránh gọi nền khi server đang xuất video nặng
+  if (!getAuthToken()) {
+    systemApiReady = false;
+    $('sideGeminiBadge').textContent = 'Chưa đăng nhập';
+    return;
+  }
+  try {
+    const r = await fetch('/api/system/api-config');
+    if (!r.ok) return;
+    const cfg = await r.json();
+    systemApiReady = !!cfg.ready;
+    if (currentAuthUser && currentAuthUser.is_admin) {
+      if ($('apiKey') && document.activeElement !== $('apiKey')) $('apiKey').value = cfg.gemini_api_key || '';
+      if ($('groqApiKey') && document.activeElement !== $('groqApiKey')) $('groqApiKey').value = cfg.groq_api_key || '';
+      if ($('ytDlpCookies') && document.activeElement !== $('ytDlpCookies')) $('ytDlpCookies').value = cfg.yt_dlp_cookies || '';
+      if ($('outboundProxyUrl') && document.activeElement !== $('outboundProxyUrl')) $('outboundProxyUrl').value = cfg.outbound_proxy_url || '';
+    }
+    if ($('cookiesStatusBadge')) {
+      $('cookiesStatusBadge').textContent = cfg.cookies_ready ? '🍪 Cookie: Đã kích hoạt' : 'Cookie: Chưa cài';
+      $('cookiesStatusBadge').className = cfg.cookies_ready
+        ? 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold'
+        : 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold';
+    }
+    if ($('geminiModel') && document.activeElement !== $('geminiModel') && cfg.gemini_model) $('geminiModel').value = cfg.gemini_model;
+    if ($('asrEngine') && document.activeElement !== $('asrEngine') && cfg.asr_engine) $('asrEngine').value = cfg.asr_engine;
+    if ($('whisperSize') && document.activeElement !== $('whisperSize') && cfg.whisper_size) $('whisperSize').value = cfg.whisper_size;
+    const gC = Number(cfg.gemini_count || 0), qC = Number(cfg.groq_count || 0);
+    $('sideGeminiBadge').textContent = systemApiReady ? `Sẵn sàng (${gC}G${qC > 0 ? '+' + qC + 'Q' : ''})` : 'Chờ Admin';
+    $('sideGeminiBadge').className = systemApiReady ? 'font-bold text-emerald-400' : 'font-bold text-amber-300';
+  } catch (e) {}
+}
+loadSettings();
+setInterval(loadSettings, 20000);
+
+if ($('cookiesFileUploadInp')) {
+  $('cookiesFileUploadInp').onchange = async () => {
+    const f = $('cookiesFileUploadInp').files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('cookies_file', f);
+    try {
+      const r = await fetch('/api/admin/upload-cookies', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lỗi tải file cookie');
+      await loadSettings();
+      $('settingsSavedMsg').textContent = `✓ Đã nạp file ${f.name} thành công!`;
+      setTimeout(() => { $('settingsSavedMsg').textContent = ''; }, 3000);
+    } catch (e) {
+      alert('⚠️ ' + e.message);
+    } finally {
+      $('cookiesFileUploadInp').value = '';
+    }
+  };
+}
+
+if ($('globalSpeedSlider')) {
+  $('globalSpeedSlider').oninput = () => {
+    $('globalSpeedVal').textContent = Number($('globalSpeedSlider').value).toFixed(2) + 'x';
+  };
+}
+
+$('saveSettingsBtn').onclick = async () => {
+  if (!(currentAuthUser && currentAuthUser.is_admin)) {
+    alert('Chỉ Admin mới được chỉnh API Key.');
+    return;
+  }
+  const r = await fetch('/api/admin/api-config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      gemini_api_key: $('apiKey').value.trim(),
+      groq_api_key: $('groqApiKey').value.trim(),
+      yt_dlp_cookies: $('ytDlpCookies') ? $('ytDlpCookies').value.trim() : '',
+      outbound_proxy_url: $('outboundProxyUrl') ? $('outboundProxyUrl').value.trim() : '',
+      gemini_model: $('geminiModel').value.trim() || 'gemini-3.5-flash-lite',
+      asr_engine: $('asrEngine').value,
+      whisper_size: $('whisperSize').value,
+    })
+  });
+  const d = await r.json();
+  if (!r.ok) return alert('⚠️ ' + (d.error || 'Lỗi'));
+  await loadSettings();
+  $('settingsSavedMsg').textContent = '✓ Đã lưu!';
+  setTimeout(() => { $('settingsSavedMsg').textContent = ''; }, 2500);
+};
+
+$('saveGlossaryBtn').onclick = () => {
+  localStorage.setItem('cinedub_glossary', $('glossaryInput').value);
+  $('glossarySavedMsg').textContent = '✓ Đã lưu!';
+  setTimeout(() => { $('glossarySavedMsg').textContent = ''; }, 2500);
+};
+
+async function auditionVoice(voice, pitchPct, btnEl, text = '') {
+  const orig = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = '⏳';
+  try {
+    const r = await fetch('/api/preview-voice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice, pitch_pct: pitchPct, text })
+    });
+    const d = await r.json();
+    if (d.url) { $('previewAudio').src = d.url; $('previewAudio').play(); }
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = orig;
+  }
+}
 $('auditionVoBtn').onclick = () => auditionVoice($('voGender').value, 0, $('auditionVoBtn'));
-$('fetchUrlBtn').onclick = async () => { const url = $('videoUrlInput').value.trim(); if (!url) return alert('Vui lòng dán link!'); const origLbl = $('fetchUrlBtn').textContent; $('fetchUrlBtn').disabled = true; $('fetchUrlBtn').textContent = '⏳ Đang tải...'; try { const r = await fetch('/api/fetch-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Lỗi tải link'); currentFetchedId = d.fetched_id; originalUrl = d.video_url; $('playerWrap').classList.remove('hidden'); dubbedUrl = null; $('videoSwitchTabs').classList.add('hidden'); setVideoCompareMode('original'); $('loadedTitle').textContent = d.title; } catch (e) { alert(e.message); } finally { $('fetchUrlBtn').disabled = false; $('fetchUrlBtn').textContent = origLbl; } };
-$('videoInput').onchange = () => { const f = $('videoInput').files[0]; if (!f) return; currentFetchedId = ''; originalUrl = URL.createObjectURL(f); $('fileName').textContent = '✓ ' + f.name; $('playerWrap').classList.remove('hidden'); dubbedUrl = null; $('videoSwitchTabs').classList.add('hidden'); setVideoCompareMode('original'); $('loadedTitle').textContent = f.name; };
-function getStudioSettings() { return { mode: document.querySelector('input[name="mode"]:checked').value, style: $('styleSelect').value, source_lang: $('sourceLang').value, target_lang: 'vi', voiceover_gender: $('voGender').value, asr_engine: $('asrEngine').value, whisper_size: $('whisperSize').value, gemini_model: $('geminiModel').value.trim() || 'gemini-3.5-flash-lite', review_before_render: $('reviewBeforeRender').checked, idle_vol: 80, duck_vol: 16, broadcast_eq: true, burn_subtitles: $('burnSubtitles').checked, blur_orig_sub: $('blurOrigSub').checked, vertical_shorts: $('verticalShorts').checked, strict_lip_sync: $('strictLipSyncCheck') ? $('strictLipSyncCheck').checked : true, global_speed: $('globalSpeedSlider') ? Number($('globalSpeedSlider').value) : 1.12, turbo_speed: $('turboSpeedCheck') ? $('turboSpeedCheck').checked : true, watermark_text: $('watermarkText').value.trim(), bgm_preset: $('bgmPreset').value, glossary: $('glossaryInput').value || '' }; }
-$('startBtn').onclick = async () => { if (!requireLoginOrPrompt('login')) return; const apiKey = $('apiKey').value.trim(); const file = $('videoInput').files[0]; if (!file && !currentFetchedId) return alert('Chọn video hoặc dán link trước!'); if (!apiKey && !systemApiReady) return alert(currentAuthUser && currentAuthUser.is_admin ? 'Hãy nhập API Key trong Cài đặt!' : 'Hệ thống chưa cấu hình API Key.'); $('startBtn').disabled = true; $('progressBox').classList.remove('hidden'); const fd = new FormData(); if (file) fd.append('video', file); if (currentFetchedId) fd.append('fetched_id', currentFetchedId); fd.append('api_key', apiKey); fd.append('groq_api_key', $('groqApiKey').value.trim()); Object.entries(getStudioSettings()).forEach(([k, v]) => fd.append(k, String(v))); const r = await fetch('/api/auto-dub', { method: 'POST', body: fd }); const d = await r.json(); if (!r.ok) { alert(d.error); $('startBtn').disabled = false; return; } currentJobId = d.job_id; pollJob(currentJobId); };
-function pollJob(jobId) { const iv = setInterval(async () => { const r = await fetch(`/api/status/${jobId}`); const d = await r.json(); $('progressBar').style.width = (d.progress || 10) + '%'; $('percentText').textContent = (d.progress || 10) + '%'; $('statusText').textContent = d.message || ''; if (d.logs) { $('liveConsole').innerHTML = d.logs.map(l => `<div>${l}</div>`).join(''); $('liveConsole').scrollTop = $('liveConsole').scrollHeight; } if (d.status === 'done' || d.status === 'review') { clearInterval(iv); $('startBtn').disabled = false; renderCompletedStudio(d, d.status === 'review'); } else if (d.status === 'error') { clearInterval(iv); $('startBtn').disabled = false; alert(d.message); } }, 1500); }
+
+$('fetchUrlBtn').onclick = async () => {
+  const url = $('videoUrlInput').value.trim();
+  if (!url) return alert('Vui lòng dán link!');
+  const origLbl = $('fetchUrlBtn').textContent;
+  $('fetchUrlBtn').disabled = true;
+  $('fetchUrlBtn').textContent = '⏳ Đang tải...';
+  try {
+    const r = await fetch('/api/fetch-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Lỗi tải link');
+    currentFetchedId = d.fetched_id;
+    originalUrl = d.video_url;
+    $('playerWrap').classList.remove('hidden');
+    dubbedUrl = null;
+    $('videoSwitchTabs').classList.add('hidden');
+    setVideoCompareMode('original');
+    $('loadedTitle').textContent = d.title;
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $('fetchUrlBtn').disabled = false;
+    $('fetchUrlBtn').textContent = origLbl;
+  }
+};
+
+$('videoInput').onchange = () => {
+  const f = $('videoInput').files[0];
+  if (!f) return;
+  currentFetchedId = '';
+  originalUrl = URL.createObjectURL(f);
+  $('fileName').textContent = '✓ ' + f.name;
+  $('playerWrap').classList.remove('hidden');
+  dubbedUrl = null;
+  $('videoSwitchTabs').classList.add('hidden');
+  setVideoCompareMode('original');
+  $('loadedTitle').textContent = f.name;
+};
+
+function getStudioSettings() {
+  return {
+    mode: document.querySelector('input[name="mode"]:checked').value,
+    style: $('styleSelect').value,
+    source_lang: $('sourceLang').value,
+    target_lang: 'vi',
+    voiceover_gender: $('voGender').value,
+    asr_engine: $('asrEngine').value,
+    whisper_size: $('whisperSize').value,
+    gemini_model: $('geminiModel').value.trim() || 'gemini-3.5-flash-lite',
+    review_before_render: $('reviewBeforeRender').checked,
+    idle_vol: 80,
+    duck_vol: 16,
+    broadcast_eq: true,
+    burn_subtitles: $('burnSubtitles').checked,
+    blur_orig_sub: $('blurOrigSub').checked,
+    vertical_shorts: $('verticalShorts').checked,
+    strict_lip_sync: $('strictLipSyncCheck') ? $('strictLipSyncCheck').checked : true,
+    global_speed: $('globalSpeedSlider') ? Number($('globalSpeedSlider').value) : 1.12,
+    turbo_speed: $('turboSpeedCheck') ? $('turboSpeedCheck').checked : true,
+    watermark_text: $('watermarkText').value.trim(),
+    bgm_preset: $('bgmPreset').value,
+    glossary: $('glossaryInput').value || '',
+  };
+}
+
+$('startBtn').onclick = async () => {
+  if (!requireLoginOrPrompt('login')) return;
+  const apiKey = $('apiKey').value.trim();
+  const file = $('videoInput').files[0];
+  if (!file && !currentFetchedId) return alert('Chọn video hoặc dán link trước!');
+  if (!apiKey && !systemApiReady) {
+    return alert(currentAuthUser && currentAuthUser.is_admin ? 'Hãy nhập API Key trong Cài đặt!' : 'Hệ thống chưa cấu hình API Key.');
+  }
+  $('startBtn').disabled = true;
+  isJobRunning = true;
+  $('progressBox').classList.remove('hidden');
+  const fd = new FormData();
+  if (file) fd.append('video', file);
+  if (currentFetchedId) fd.append('fetched_id', currentFetchedId);
+  fd.append('api_key', apiKey);
+  fd.append('groq_api_key', $('groqApiKey').value.trim());
+  Object.entries(getStudioSettings()).forEach(([k, v]) => fd.append(k, String(v)));
+  try {
+    const r = await fetch('/api/auto-dub', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) {
+      alert(d.error || 'Lỗi khởi tạo tác vụ');
+      $('startBtn').disabled = false;
+      isJobRunning = false;
+      return;
+    }
+    currentJobId = d.job_id;
+    pollJob(currentJobId);
+  } catch (e) {
+    alert('Lỗi kết nối máy chủ: ' + e.message);
+    $('startBtn').disabled = false;
+    isJobRunning = false;
+  }
+};
+
+function pollJob(jobId) {
+  let errStreak = 0;
+  const iv = setInterval(async () => {
+    try {
+      const r = await fetch(`/api/status/${jobId}`);
+      if (r.status === 404) {
+        clearInterval(iv);
+        isJobRunning = false;
+        $('startBtn').disabled = false;
+        $('statusText').textContent = '⚠️ Máy chủ vừa khởi động lại trong lúc xử lý. Bạn vẫn đang đăng nhập — hãy bấm Bắt Đầu lại (kịch bản đã được lưu đệm)!';
+        return;
+      }
+      if (!r.ok) {
+        errStreak++;
+        $('statusText').textContent = `⏳ Đang chờ máy chủ hoàn tất xuất bản (${errStreak}/10)...`;
+        if (errStreak >= 10) {
+          clearInterval(iv);
+          isJobRunning = false;
+          $('startBtn').disabled = false;
+        }
+        return;
+      }
+      errStreak = 0;
+      const d = await r.json();
+      $('progressBar').style.width = (d.progress || 10) + '%';
+      $('percentText').textContent = (d.progress || 10) + '%';
+      $('statusText').textContent = d.message || '';
+      if (d.logs) {
+        $('liveConsole').innerHTML = d.logs.map(l => `<div>${l}</div>`).join('');
+        $('liveConsole').scrollTop = $('liveConsole').scrollHeight;
+      }
+      if (d.status === 'done' || d.status === 'review') {
+        clearInterval(iv);
+        isJobRunning = false;
+        $('startBtn').disabled = false;
+        renderCompletedStudio(d, d.status === 'review');
+      } else if (d.status === 'error') {
+        clearInterval(iv);
+        isJobRunning = false;
+        $('startBtn').disabled = false;
+        alert(d.message);
+      }
+    } catch (netErr) {
+      errStreak++;
+      $('statusText').textContent = `⏳ Mạng tạm chập chờn, đang giữ kết nối (${errStreak}/10)...`;
+      if (errStreak >= 10) {
+        clearInterval(iv);
+        isJobRunning = false;
+        $('startBtn').disabled = false;
+      }
+    }
+  }, 2000);
+}
+
 let currentViewMode = 'dubbed', dualSyncLock = false;
-function setDualAudioSource(which) { $('dualOrigVideo').muted = which !== 'orig'; $('dualDubVideo').muted = which === 'orig'; }
-function setVideoCompareMode(mode) { currentViewMode = mode; const mv = $('mainVideo'), vo = $('dualOrigVideo'), vd = $('dualDubVideo'); const curT = mode === 'sidebyside' ? (mv.currentTime || 0) : (vd.currentTime || vo.currentTime || mv.currentTime || 0); if (mode === 'sidebyside') { mv.pause(); $('singlePlayerWrap').classList.add('hidden'); $('dualPlayerWrap').classList.remove('hidden'); if (originalUrl && vo.dataset.src !== originalUrl) { vo.src = originalUrl; vo.dataset.src = originalUrl; } if (dubbedUrl && vd.dataset.src !== dubbedUrl) { vd.src = dubbedUrl; vd.dataset.src = dubbedUrl; } vo.currentTime = curT; vd.currentTime = curT; setDualAudioSource('dub'); } else { vo.pause(); vd.pause(); $('dualPlayerWrap').classList.add('hidden'); $('singlePlayerWrap').classList.remove('hidden'); const u = mode === 'original' ? originalUrl : (dubbedUrl || originalUrl); if (u) { if (mv.dataset.src !== u) { mv.src = u; mv.dataset.src = u; } mv.currentTime = curT; } $('singleModeBadge').textContent = mode === 'original' ? 'BẢN GỐC' : 'ĐÃ XỬ LÝ'; } }
-$('tabDubbed').onclick = () => setVideoCompareMode('dubbed'); $('tabOriginal').onclick = () => setVideoCompareMode('original'); $('tabSideBySide').onclick = () => setVideoCompareMode('sidebyside');
-$('dualAudioDubBtn').onclick = () => setDualAudioSource('dub'); $('dualAudioOrigBtn').onclick = () => setDualAudioSource('orig');
-$('dualSyncPlayBtn').onclick = () => { const t = $('dualDubVideo').currentTime || $('dualOrigVideo').currentTime || 0; $('dualOrigVideo').currentTime = t; $('dualDubVideo').currentTime = t; $('dualOrigVideo').play().catch(() => {}); $('dualDubVideo').play().catch(() => {}); };
+function setDualAudioSource(which) {
+  $('dualOrigVideo').muted = which !== 'orig';
+  $('dualDubVideo').muted = which === 'orig';
+}
+function setVideoCompareMode(mode) {
+  currentViewMode = mode;
+  const mv = $('mainVideo'), vo = $('dualOrigVideo'), vd = $('dualDubVideo');
+  const curT = mode === 'sidebyside' ? (mv.currentTime || 0) : (vd.currentTime || vo.currentTime || mv.currentTime || 0);
+  if (mode === 'sidebyside') {
+    mv.pause();
+    $('singlePlayerWrap').classList.add('hidden');
+    $('dualPlayerWrap').classList.remove('hidden');
+    if (originalUrl && vo.dataset.src !== originalUrl) { vo.src = originalUrl; vo.dataset.src = originalUrl; }
+    if (dubbedUrl && vd.dataset.src !== dubbedUrl) { vd.src = dubbedUrl; vd.dataset.src = dubbedUrl; }
+    vo.currentTime = curT; vd.currentTime = curT;
+    setDualAudioSource('dub');
+  } else {
+    vo.pause(); vd.pause();
+    $('dualPlayerWrap').classList.add('hidden');
+    $('singlePlayerWrap').classList.remove('hidden');
+    const u = mode === 'original' ? originalUrl : (dubbedUrl || originalUrl);
+    if (u) {
+      if (mv.dataset.src !== u) { mv.src = u; mv.dataset.src = u; }
+      mv.currentTime = curT;
+    }
+    $('singleModeBadge').textContent = mode === 'original' ? 'BẢN GỐC' : 'ĐÃ XỬ LÝ';
+  }
+}
+$('tabDubbed').onclick = () => setVideoCompareMode('dubbed');
+$('tabOriginal').onclick = () => setVideoCompareMode('original');
+$('tabSideBySide').onclick = () => setVideoCompareMode('sidebyside');
+$('dualAudioDubBtn').onclick = () => setDualAudioSource('dub');
+$('dualAudioOrigBtn').onclick = () => setDualAudioSource('orig');
+$('dualSyncPlayBtn').onclick = () => {
+  const t = $('dualDubVideo').currentTime || $('dualOrigVideo').currentTime || 0;
+  $('dualOrigVideo').currentTime = t; $('dualDubVideo').currentTime = t;
+  $('dualOrigVideo').play().catch(() => {}); $('dualDubVideo').play().catch(() => {});
+};
 $('dualSyncPauseBtn').onclick = () => { $('dualOrigVideo').pause(); $('dualDubVideo').pause(); };
-['dualOrigVideo', 'dualDubVideo'].forEach(id => { const selfEl = $(id), otherEl = $(id === 'dualOrigVideo' ? 'dualDubVideo' : 'dualOrigVideo'); selfEl.onseeked = () => { if (dualSyncLock) return; dualSyncLock = true; if (Math.abs((otherEl.currentTime || 0) - (selfEl.currentTime || 0)) > 0.25) otherEl.currentTime = selfEl.currentTime; setTimeout(() => { dualSyncLock = false; }, 120); }; });
+['dualOrigVideo', 'dualDubVideo'].forEach(id => {
+  const selfEl = $(id), otherEl = $(id === 'dualOrigVideo' ? 'dualDubVideo' : 'dualOrigVideo');
+  selfEl.onseeked = () => {
+    if (dualSyncLock) return;
+    dualSyncLock = true;
+    if (Math.abs((otherEl.currentTime || 0) - (selfEl.currentTime || 0)) > 0.25) otherEl.currentTime = selfEl.currentTime;
+    setTimeout(() => { dualSyncLock = false; }, 120);
+  };
+});
+
 let showLiveSubtitles = localStorage.getItem('cinedub_show_live_sub') !== 'false';
-function updateLiveSubToggleUI() { if ($('toggleLiveSubBtn')) $('toggleLiveSubBtn').textContent = showLiveSubtitles ? '💬 Phụ đề: Hiện' : '🚫 Phụ đề: Ẩn'; if (!showLiveSubtitles) { $('liveSubOverlay').classList.add('hidden'); $('dualLiveSubOverlay').classList.add('hidden'); } }
+function updateLiveSubToggleUI() {
+  if ($('toggleLiveSubBtn')) $('toggleLiveSubBtn').textContent = showLiveSubtitles ? '💬 Phụ đề: Hiện' : '🚫 Phụ đề: Ẩn';
+  if (!showLiveSubtitles) { $('liveSubOverlay').classList.add('hidden'); $('dualLiveSubOverlay').classList.add('hidden'); }
+}
 updateLiveSubToggleUI();
-$('toggleLiveSubBtn').onclick = () => { showLiveSubtitles = !showLiveSubtitles; localStorage.setItem('cinedub_show_live_sub', String(showLiveSubtitles)); updateLiveSubToggleUI(); };
-function syncSubtitleAndRows(t) { if (!currentScript || !currentScript.dialogues) return; let activeIdx = -1; for (let i = 0; i < currentScript.dialogues.length; i++) { const d = currentScript.dialogues[i]; if (t >= Number(d.start) && t <= Number(d.end)) { activeIdx = i; break; } } if (showLiveSubtitles && activeIdx >= 0 && currentViewMode !== 'original') { const subTxt = currentScript.dialogues[activeIdx].text_trans || ''; if (currentViewMode === 'sidebyside') { $('liveSubOverlay').classList.add('hidden'); $('dualLiveSubOverlay').classList.remove('hidden'); $('dualLiveSubText').textContent = subTxt; } else { $('dualLiveSubOverlay').classList.add('hidden'); $('liveSubOverlay').classList.remove('hidden'); $('liveSubText').textContent = subTxt; } } else { $('liveSubOverlay').classList.add('hidden'); $('dualLiveSubOverlay').classList.add('hidden'); } document.querySelectorAll('[data-dlg-row]').forEach(el => el.classList.toggle('active-row', Number(el.dataset.dlgRow) === activeIdx)); }
+$('toggleLiveSubBtn').onclick = () => {
+  showLiveSubtitles = !showLiveSubtitles;
+  localStorage.setItem('cinedub_show_live_sub', String(showLiveSubtitles));
+  updateLiveSubToggleUI();
+};
+
+function syncSubtitleAndRows(t) {
+  if (!currentScript || !currentScript.dialogues) return;
+  let activeIdx = -1;
+  for (let i = 0; i < currentScript.dialogues.length; i++) {
+    const d = currentScript.dialogues[i];
+    if (t >= Number(d.start) && t <= Number(d.end)) { activeIdx = i; break; }
+  }
+  if (showLiveSubtitles && activeIdx >= 0 && currentViewMode !== 'original') {
+    const subTxt = currentScript.dialogues[activeIdx].text_trans || '';
+    if (currentViewMode === 'sidebyside') {
+      $('liveSubOverlay').classList.add('hidden');
+      $('dualLiveSubOverlay').classList.remove('hidden');
+      $('dualLiveSubText').textContent = subTxt;
+    } else {
+      $('dualLiveSubOverlay').classList.add('hidden');
+      $('liveSubOverlay').classList.remove('hidden');
+      $('liveSubText').textContent = subTxt;
+    }
+  } else {
+    $('liveSubOverlay').classList.add('hidden');
+    $('dualLiveSubOverlay').classList.add('hidden');
+  }
+  document.querySelectorAll('[data-dlg-row]').forEach(el => el.classList.toggle('active-row', Number(el.dataset.dlgRow) === activeIdx));
+}
 $('mainVideo').ontimeupdate = () => syncSubtitleAndRows($('mainVideo').currentTime || 0);
 $('dualDubVideo').ontimeupdate = () => syncSubtitleAndRows($('dualDubVideo').currentTime || 0);
-function seekReviewPlayerTo(sec) { if (currentViewMode === 'sidebyside') { $('dualOrigVideo').currentTime = sec; $('dualDubVideo').currentTime = sec; $('dualOrigVideo').play().catch(() => {}); $('dualDubVideo').play().catch(() => {}); } else { $('mainVideo').currentTime = sec; $('mainVideo').play().catch(() => {}); } }
-function renderCompletedStudio(data, isReview) { currentScript = data.script || { characters: {}, dialogues: [] }; if (data.original_url) originalUrl = data.original_url; $('activeStudio').classList.remove('hidden'); $('playerWrap').classList.remove('hidden'); $('reviewBanner').classList.toggle('hidden', !isReview); if (!isReview) { dubbedUrl = data.video_url; $('videoSwitchTabs').classList.remove('hidden'); setVideoCompareMode('dubbed'); $('exportBar').classList.remove('hidden'); $('downloadVideoBtn').href = data.video_url; $('downloadAudioBtn').href = data.audio_url; $('downloadSrtBtn').href = data.srt_url; if (originalUrl) { $('downloadOrigBtn').href = originalUrl; $('downloadOrigBtn').classList.remove('hidden'); } } else { $('videoSwitchTabs').classList.add('hidden'); setVideoCompareMode('original'); } const meta = data.meta || {}; $('metaGenre').textContent = currentScript.genre || 'Video'; $('metaAsr').textContent = meta.asr_engine || 'ASR'; if (currentScript.viral_hook) { $('viralTrendBox').classList.remove('hidden'); $('viralHookText').textContent = currentScript.viral_hook; $('viralHashtagsText').textContent = currentScript.hashtags || ''; $('copyViralBtn').onclick = () => navigator.clipboard.writeText(`${currentScript.viral_hook}\n${currentScript.hashtags || ''}`); } const cGrid = $('castingGrid'); cGrid.innerHTML = ''; Object.entries(currentScript.characters || {}).forEach(([ck, ci]) => { const opts = Object.entries(voiceCatalog).map(([vk, vi]) => `<option value="${vk}" ${ci.voice === vk ? 'selected' : ''}>${vi.label}</option>`).join(''); const div = document.createElement('div'); div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5 text-xs'; div.innerHTML = `<div class="font-bold text-cyan-300">${ck} — ${ci.desc || ''}</div><select data-cv="${ck}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">${opts}</select>`; cGrid.appendChild(div); }); const list = $('dialogueList'); list.innerHTML = ''; $('lineCountBadge').textContent = `${(currentScript.dialogues || []).length} câu`; (currentScript.dialogues || []).forEach((ln, idx) => { const row = document.createElement('div'); row.dataset.dlgRow = idx; row.className = 'p-3 space-y-1.5 text-xs hover:bg-slate-900/40'; row.innerHTML = `<div class="flex justify-between items-center text-slate-400 font-mono"><div class="flex items-center gap-1.5"><button type="button" data-jump="${idx}" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">▶</button><span>${Number(ln.start).toFixed(1)}s → ${Number(ln.end).toFixed(1)}s (${ln.speaker})</span></div><button type="button" data-say="${idx}" class="text-cyan-300 hover:underline">🔊 Nghe</button></div>${ln.text_orig ? `<div class="text-slate-500 italic">Gốc: ${ln.text_orig}</div>` : ''}<textarea rows="2" data-tx="${idx}" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-sm text-white">${ln.text_trans || ''}</textarea>`; list.appendChild(row); row.querySelector(`[data-jump="${idx}"]`).onclick = () => seekReviewPlayerTo(Number(ln.start) || 0); row.querySelector(`[data-say="${idx}"]`).onclick = () => { const spk = currentScript.dialogues[idx].speaker; const v = (currentScript.characters[spk] || {}).voice || 'vi_nam_chuan'; auditionVoice(v, 0, row.querySelector(`[data-say="${idx}"]`), row.querySelector(`[data-tx="${idx}"]`).value); }; }); }
-async function doRerender() { if (!currentJobId || !currentScript) return; document.querySelectorAll('[data-cv]').forEach(el => { currentScript.characters[el.dataset.cv].voice = el.value; }); document.querySelectorAll('[data-tx]').forEach(el => { currentScript.dialogues[Number(el.dataset.tx)].text_trans = el.value.trim(); }); $('progressBox').classList.remove('hidden'); const r = await fetch(`/api/rerender/${currentJobId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ script: currentScript, settings: getStudioSettings() }) }); if (r.ok) pollJob(currentJobId); }
-$('rerenderBtn').onclick = doRerender; $('approveRenderBtn').onclick = doRerender;
-let lastDownloadedVideoInfo = null, selectedPreviewItem = null, currentMovieCat = 'phim_le', currentMovieQuery = '', currentMoviePage = 1, movieRefreshTick = 0, movieCountdown = 30, movieTimer = null;
-$('dlClosePlayerBtn').onclick = () => { $('dlStandaloneVideo').pause(); $('dlEmbedFrame').src = ''; $('dlStandaloneResult').classList.add('hidden'); };
-function openMoviePreview(item) { selectedPreviewItem = item; lastDownloadedVideoInfo = null; $('dlStandaloneResult').classList.remove('hidden'); $('dlStandaloneTitle').textContent = item.title; $('dlStandaloneLink').classList.add('hidden'); $('dlDownloadSelectedBtn').classList.remove('hidden'); if ($('dlOpenOrigLinkBtn')) { if (item.url) { $('dlOpenOrigLinkBtn').href = item.url; $('dlOpenOrigLinkBtn').classList.remove('hidden'); } else { $('dlOpenOrigLinkBtn').classList.add('hidden'); } } if (item.embed_url) { $('dlStandaloneVideo').classList.add('hidden'); $('dlStandaloneVideo').pause(); $('dlEmbedFrame').classList.remove('hidden'); $('dlEmbedFrame').src = item.embed_url; } else { downloadMovieUrl(item.url, item.title, false); } }
-async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = false) { if (!targetUrl || !targetUrl.startsWith('http')) return alert('Link không hợp lệ'); const quality = $('dlQualitySelect').value || '720p'; $('dlBottomProgressBar').style.width = '35%'; $('dlBottomProgressPct').textContent = '35%'; try { const r = await fetch('/api/fetch-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: targetUrl, quality }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Lỗi tải'); lastDownloadedVideoInfo = d; $('dlBottomProgressBar').style.width = '100%'; $('dlBottomProgressPct').textContent = '100%'; if (sendToStudio) { pushVideoToStudio(d); return; } $('dlStandaloneResult').classList.remove('hidden'); $('dlStandaloneTitle').textContent = d.title; $('dlEmbedFrame').src = ''; $('dlEmbedFrame').classList.add('hidden'); $('dlStandaloneVideo').classList.remove('hidden'); $('dlStandaloneVideo').src = d.video_url; $('dlStandaloneVideo').play().catch(() => {}); $('dlDownloadSelectedBtn').classList.add('hidden'); $('dlStandaloneLink').href = d.video_url; $('dlStandaloneLink').classList.remove('hidden'); } catch (e) { $('dlBottomProgressBar').style.width = '0%'; $('dlBottomProgressPct').textContent = '0%'; alert(e.message); } }
-function pushVideoToStudio(d) { currentFetchedId = d.fetched_id; originalUrl = d.video_url; $('dlEmbedFrame').src = ''; $('dlStandaloneVideo').pause(); switchNav('review'); $('playerWrap').classList.remove('hidden'); $('mainVideo').src = originalUrl; $('loadedTitle').textContent = d.title; }
-$('dlDownloadSelectedBtn').onclick = () => { if (selectedPreviewItem) downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, false); };
-$('dlSendToStudioBtn').onclick = () => { if (lastDownloadedVideoInfo) pushVideoToStudio(lastDownloadedVideoInfo); else if (selectedPreviewItem) downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, true); };
-$('runStandaloneDlBtn').onclick = () => { const v = $('dlStandaloneUrl').value.trim(); if (v.startsWith('http')) downloadMovieUrl(v, '', false); else loadContinuousMovies(currentMovieCat, v, 1, false); };
-function updateMoviePageButtons(page) { currentMoviePage = page; document.querySelectorAll('.dl-page-btn').forEach(b => { const act = Number(b.dataset.page) === page; b.className = act ? 'dl-page-btn px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px]' : 'dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]'; }); }
-async function loadContinuousMovies(category = 'phim_le', query = '', page = 1, isAuto = false) { currentMovieCat = category; currentMovieQuery = query; updateMoviePageButtons(page); if (isAuto) movieRefreshTick++; const sortMode = $('dlSortMode') ? $('dlSortMode').value : 'newest'; const grid = $('dlPosterGrid'), homeFeed = $('homeContinuousFeed'); if (!isAuto && grid) { $('dlCatalogStatusText').textContent = `⏳ Đang cập nhật (Trang ${page})...`; grid.innerHTML = Array(8).fill(0).map(() => `<div class="animate-pulse aspect-[3/4] rounded-xl bg-slate-800/80"></div>`).join(''); } try { const r = await fetch('/api/live-feed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category, query, page, sort_mode: sortMode, tick: movieRefreshTick }) }); const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Lỗi'); const items = data.items || []; if ($('dlCatalogCountBadge')) $('dlCatalogCountBadge').textContent = `Trang ${page} • ${items.length} phim • ${data.updated_at || ''}`; if ($('dlCatalogStatusText')) $('dlCatalogStatusText').textContent = `✓ ${data.query || category} — Cập nhật ${data.updated_at || ''}`; if (homeFeed && items.length) { homeFeed.innerHTML = items.slice(0, 6).map((it, idx) => `<div data-home-idx="${idx}" class="cursor-pointer bg-[#060f2b]/85 hover:bg-cyan-500/15 border border-cyan-400/20 rounded-xl p-2 flex items-center gap-2.5"><img src="${it.thumbnail}" alt="" loading="lazy" class="w-12 h-10 rounded-lg object-cover bg-slate-900 shrink-0" /><div class="min-w-0 flex-1"><div class="text-xs font-bold text-white truncate">${it.title}</div><div class="text-[10px] text-slate-400 flex justify-between"><span class="truncate">${it.channel}</span><span class="font-mono text-emerald-300 shrink-0">${it.duration_label}</span></div></div></div>`).join(''); homeFeed.querySelectorAll('[data-home-idx]').forEach(el => { el.onclick = () => { const it = items[Number(el.dataset.homeIdx)]; if (!it) return; switchNav('movies'); $('dlStandaloneUrl').value = it.url; openMoviePreview(it); }; }); } if (grid) { grid.innerHTML = items.map((item, idx) => `<div data-card-idx="${idx}" class="group cursor-pointer space-y-1.5"><div class="relative aspect-[3/4] rounded-xl overflow-hidden bg-slate-900 border border-slate-800 group-hover:border-emerald-400"><img src="${item.thumbnail}" alt="" loading="lazy" class="w-full h-full object-cover" /><div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div><span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-emerald-300 font-bold text-[9px]">${item.badge || 'PHIM'}</span><span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-slate-200 font-mono text-[10px]">${item.duration_label}</span></div><div class="text-[11px] font-bold text-slate-200 line-clamp-2">${item.title}</div></div>`).join(''); grid.querySelectorAll('[data-card-idx]').forEach(card => { card.onclick = () => { const it = items[Number(card.dataset.cardIdx)]; if (!it) return; $('dlStandaloneUrl').value = it.url; openMoviePreview(it); }; }); } } catch (err) { if ($('dlCatalogStatusText')) $('dlCatalogStatusText').textContent = '⚠ ' + err.message; } }
-function resetMovieCountdown() { movieCountdown = Number($('dlAutoRefreshInterval') ? $('dlAutoRefreshInterval').value : 30) || 30; if ($('dlCountdownText')) $('dlCountdownText').textContent = ($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked) ? 'Tạm dừng' : `Làm mới sau ${movieCountdown}s`; }
-function startContinuousMovieLoop() { if (movieTimer) clearInterval(movieTimer); resetMovieCountdown(); loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, false); movieTimer = setInterval(() => { const on = !($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked); if ($('dlLiveDotBadge')) $('dlLiveDotBadge').classList.toggle('opacity-40', !on); if (!on) { if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Tạm dừng'; return; } if ($('dlStandaloneResult') && !$('dlStandaloneResult').classList.contains('hidden')) { if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Đang xem phim...'; return; } movieCountdown--; if (movieCountdown <= 0) { resetMovieCountdown(); loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, true); } else if ($('dlCountdownText')) { $('dlCountdownText').textContent = `Làm mới sau ${movieCountdown}s`; } }, 1000); }
+
+function seekReviewPlayerTo(sec) {
+  if (currentViewMode === 'sidebyside') {
+    $('dualOrigVideo').currentTime = sec; $('dualDubVideo').currentTime = sec;
+    $('dualOrigVideo').play().catch(() => {}); $('dualDubVideo').play().catch(() => {});
+  } else {
+    $('mainVideo').currentTime = sec; $('mainVideo').play().catch(() => {});
+  }
+}
+
+function renderCompletedStudio(data, isReview) {
+  currentScript = data.script || { characters: {}, dialogues: [] };
+  if (data.original_url) originalUrl = data.original_url;
+  $('activeStudio').classList.remove('hidden');
+  $('playerWrap').classList.remove('hidden');
+  $('reviewBanner').classList.toggle('hidden', !isReview);
+  if (!isReview) {
+    dubbedUrl = data.video_url;
+    $('videoSwitchTabs').classList.remove('hidden');
+    setVideoCompareMode('dubbed');
+    $('exportBar').classList.remove('hidden');
+    $('downloadVideoBtn').href = data.video_url;
+    $('downloadAudioBtn').href = data.audio_url;
+    $('downloadSrtBtn').href = data.srt_url;
+    if (originalUrl) { $('downloadOrigBtn').href = originalUrl; $('downloadOrigBtn').classList.remove('hidden'); }
+  } else {
+    $('videoSwitchTabs').classList.add('hidden');
+    setVideoCompareMode('original');
+  }
+  const meta = data.meta || {};
+  $('metaGenre').textContent = currentScript.genre || 'Video';
+  $('metaAsr').textContent = meta.asr_engine || 'ASR';
+  if (currentScript.viral_hook) {
+    $('viralTrendBox').classList.remove('hidden');
+    $('viralHookText').textContent = currentScript.viral_hook;
+    $('viralHashtagsText').textContent = currentScript.hashtags || '';
+    $('copyViralBtn').onclick = () => navigator.clipboard.writeText(`${currentScript.viral_hook}\n${currentScript.hashtags || ''}`);
+  }
+  const cGrid = $('castingGrid');
+  cGrid.innerHTML = '';
+  Object.entries(currentScript.characters || {}).forEach(([ck, ci]) => {
+    const opts = Object.entries(voiceCatalog).map(([vk, vi]) => `<option value="${vk}" ${ci.voice === vk ? 'selected' : ''}>${vi.label}</option>`).join('');
+    const div = document.createElement('div');
+    div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5 text-xs';
+    div.innerHTML = `<div class="font-bold text-cyan-300">${ck} — ${ci.desc || ''}</div><select data-cv="${ck}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">${opts}</select>`;
+    cGrid.appendChild(div);
+  });
+  const list = $('dialogueList');
+  list.innerHTML = '';
+  $('lineCountBadge').textContent = `${(currentScript.dialogues || []).length} câu`;
+  (currentScript.dialogues || []).forEach((ln, idx) => {
+    const row = document.createElement('div');
+    row.dataset.dlgRow = idx;
+    row.className = 'p-3 space-y-1.5 text-xs hover:bg-slate-900/40';
+    row.innerHTML = `<div class="flex justify-between items-center text-slate-400 font-mono"><div class="flex items-center gap-1.5"><button type="button" data-jump="${idx}" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">▶</button><span>${Number(ln.start).toFixed(1)}s → ${Number(ln.end).toFixed(1)}s (${ln.speaker})</span></div><button type="button" data-say="${idx}" class="text-cyan-300 hover:underline">🔊 Nghe</button></div>${ln.text_orig ? `<div class="text-slate-500 italic">Gốc: ${ln.text_orig}</div>` : ''}<textarea rows="2" data-tx="${idx}" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-sm text-white">${ln.text_trans || ''}</textarea>`;
+    list.appendChild(row);
+    row.querySelector(`[data-jump="${idx}"]`).onclick = () => seekReviewPlayerTo(Number(ln.start) || 0);
+    row.querySelector(`[data-say="${idx}"]`).onclick = () => {
+      const spk = currentScript.dialogues[idx].speaker;
+      const v = (currentScript.characters[spk] || {}).voice || 'vi_nam_chuan';
+      auditionVoice(v, 0, row.querySelector(`[data-say="${idx}"]`), row.querySelector(`[data-tx="${idx}"]`).value);
+    };
+  });
+}
+
+async function doRerender() {
+  if (!currentJobId || !currentScript) return;
+  document.querySelectorAll('[data-cv]').forEach(el => { currentScript.characters[el.dataset.cv].voice = el.value; });
+  document.querySelectorAll('[data-tx]').forEach(el => { currentScript.dialogues[Number(el.dataset.tx)].text_trans = el.value.trim(); });
+  isJobRunning = true;
+  $('progressBox').classList.remove('hidden');
+  const r = await fetch(`/api/rerender/${currentJobId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ script: currentScript, settings: getStudioSettings() })
+  });
+  if (r.ok) pollJob(currentJobId);
+  else isJobRunning = false;
+}
+$('rerenderBtn').onclick = doRerender;
+$('approveRenderBtn').onclick = doRerender;
+
+// ==============================================================================
+// IN-WEB MULTI-PLATFORM FOREIGN & CHINESE MOVIE HUB (WATCH & DOWNLOAD ON WEB!)
+// ==============================================================================
+let lastDownloadedVideoInfo = null, selectedPreviewItem = null;
+let currentMovieCat = 'cn_all', currentMovieQuery = '', currentMoviePage = 1;
+let movieRefreshTick = 0, movieCountdown = 30, movieTimer = null;
+
+$('dlClosePlayerBtn').onclick = () => {
+  $('dlStandaloneVideo').pause();
+  $('dlEmbedFrame').src = '';
+  $('dlStandaloneResult').classList.add('hidden');
+};
+
+function openMoviePreview(item) {
+  selectedPreviewItem = item;
+  lastDownloadedVideoInfo = null;
+  $('dlStandaloneResult').classList.remove('hidden');
+  $('dlStandaloneTitle').textContent = item.title;
+  $('dlStandaloneLink').classList.add('hidden');
+  $('dlDownloadSelectedBtn').classList.remove('hidden');
+  $('dlDownloadSelectedBtn').textContent = '⬇ Tải MP4 về máy';
+  if (item.embed_url) {
+    $('dlPlayerModeBadge').textContent = `▶ Đang phát trực tiếp trên web (${item.platform_badge || 'Phim'})`;
+    $('dlStandaloneVideo').classList.add('hidden');
+    $('dlStandaloneVideo').pause();
+    $('dlEmbedFrame').classList.remove('hidden');
+    $('dlEmbedFrame').src = item.embed_url;
+  } else {
+    downloadMovieUrl(item.url, item.title, false, false);
+  }
+  $('dlStandaloneResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = false, autoSaveToDisk = true) {
+  if (!requireLoginOrPrompt('login')) return;
+  if (!targetUrl || !targetUrl.startsWith('http')) return alert('Link không hợp lệ');
+  const quality = $('dlQualitySelect').value || '720p';
+  const dlBtn = $('dlDownloadSelectedBtn');
+  if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Đang tải...'; }
+  $('dlBottomProgressBar').style.width = '35%';
+  $('dlBottomProgressPct').textContent = '35%';
+  $('dlCatalogStatusText').textContent = `⏳ Đang tải video: ${customTitle || targetUrl}...`;
+  try {
+    const r = await fetch('/api/fetch-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: targetUrl, quality })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Lỗi tải');
+    lastDownloadedVideoInfo = d;
+    $('dlBottomProgressBar').style.width = '100%';
+    $('dlBottomProgressPct').textContent = '100%';
+    $('dlCatalogStatusText').textContent = `✅ Đã tải xong: ${d.title}`;
+    if (sendToStudio) {
+      pushVideoToStudio(d);
+      return;
+    }
+    $('dlStandaloneResult').classList.remove('hidden');
+    $('dlPlayerModeBadge').textContent = '✅ Đã tải xong MP4 — Phát trực tiếp trên web';
+    $('dlStandaloneTitle').textContent = d.title;
+    $('dlEmbedFrame').src = '';
+    $('dlEmbedFrame').classList.add('hidden');
+    $('dlStandaloneVideo').classList.remove('hidden');
+    $('dlStandaloneVideo').src = d.video_url;
+    $('dlStandaloneVideo').play().catch(() => {});
+    if (dlBtn) dlBtn.classList.add('hidden');
+    $('dlStandaloneLink').href = d.video_url;
+    $('dlStandaloneLink').setAttribute('download', `${(d.title || 'video').replace(/[^a-zA-Z0-9À-ỹ _-]/g, '').slice(0, 50) || 'video'}.mp4`);
+    $('dlStandaloneLink').classList.remove('hidden');
+    if (autoSaveToDisk) {
+      $('dlStandaloneLink').click();
+    }
+  } catch (e) {
+    $('dlBottomProgressBar').style.width = '0%';
+    $('dlBottomProgressPct').textContent = '0%';
+    $('dlCatalogStatusText').textContent = '⚠️ ' + e.message;
+    alert(e.message);
+  } finally {
+    if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = '⬇ Tải MP4 về máy'; }
+  }
+}
+
+function pushVideoToStudio(d) {
+  currentFetchedId = d.fetched_id;
+  originalUrl = d.video_url;
+  $('dlEmbedFrame').src = '';
+  $('dlStandaloneVideo').pause();
+  switchNav('review');
+  $('playerWrap').classList.remove('hidden');
+  dubbedUrl = null;
+  $('videoSwitchTabs').classList.add('hidden');
+  setVideoCompareMode('original');
+  $('loadedTitle').textContent = d.title;
+}
+
+$('dlDownloadSelectedBtn').onclick = () => {
+  if (selectedPreviewItem) downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, false, true);
+};
+$('dlSendToStudioBtn').onclick = () => {
+  if (lastDownloadedVideoInfo) pushVideoToStudio(lastDownloadedVideoInfo);
+  else if (selectedPreviewItem) downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, true, false);
+};
+$('runStandaloneDlBtn').onclick = () => {
+  const v = $('dlStandaloneUrl').value.trim();
+  if (v.startsWith('http')) downloadMovieUrl(v, '', false, true);
+  else loadContinuousMovies(currentMovieCat, v, 1, false);
+};
+
+function updateMoviePageButtons(page) {
+  currentMoviePage = page;
+  document.querySelectorAll('.dl-page-btn').forEach(b => {
+    const act = Number(b.dataset.page) === page;
+    b.className = act
+      ? 'dl-page-btn px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px]'
+      : 'dl-page-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]';
+  });
+}
+
+async function loadContinuousMovies(platform = 'cn_all', query = '', page = 1, isAuto = false) {
+  currentMovieCat = platform;
+  currentMovieQuery = query;
+  updateMoviePageButtons(page);
+  if (isAuto) movieRefreshTick++;
+  const sortMode = $('dlSortMode') ? $('dlSortMode').value : 'newest';
+  const grid = $('dlPosterGrid'), homeFeed = $('homeContinuousFeed');
+  if (!isAuto && grid) {
+    $('dlCatalogStatusText').textContent = `⏳ Đang tải phim nước ngoài (Trang ${page})...`;
+    grid.innerHTML = Array(8).fill(0).map(() => `<div class="animate-pulse aspect-[3/4] rounded-xl bg-slate-800/80"></div>`).join('');
+  }
+  try {
+    const r = await fetch('/api/live-feed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform, category: platform, query, page, sort_mode: sortMode, tick: movieRefreshTick })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Lỗi tải phim');
+    const items = data.items || [];
+    if ($('dlCatalogCountBadge')) {
+      $('dlCatalogCountBadge').textContent = `${data.platform_label || platform} • Trang ${page} • ${items.length} phim • ${data.updated_at || ''}`;
+    }
+    if ($('dlCatalogStatusText')) {
+      $('dlCatalogStatusText').textContent = `✓ ${data.platform_label || platform}: ${items.length} phim mới cập nhật lúc ${data.updated_at || ''}`;
+    }
+
+    if (homeFeed && items.length) {
+      homeFeed.innerHTML = items.slice(0, 6).map((it, idx) => `
+        <div class="bg-[#060f2b]/85 hover:bg-cyan-500/15 border border-cyan-400/20 rounded-xl p-2 flex items-center gap-2.5 transition">
+          <img src="${it.thumbnail}" alt="" loading="lazy" data-home-play="${idx}" class="cursor-pointer w-14 h-10 rounded-lg object-cover bg-slate-900 shrink-0" />
+          <div class="min-w-0 flex-1 cursor-pointer" data-home-play="${idx}">
+            <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(it.title)}</div>
+            <div class="text-[10px] text-slate-400 flex justify-between gap-1">
+              <span class="truncate text-cyan-300">${escapeHtmlSafe(it.platform_badge || it.channel)}</span>
+              <span class="font-mono text-emerald-300 shrink-0">${it.duration_label}</span>
+            </div>
+          </div>
+          <button type="button" data-home-dub="${idx}" title="Đưa vào phòng thu" class="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 font-bold text-[10px] shrink-0">🎙️</button>
+        </div>
+      `).join('');
+      homeFeed.querySelectorAll('[data-home-play]').forEach(el => {
+        el.onclick = () => {
+          const it = items[Number(el.dataset.homePlay)];
+          if (!it) return;
+          switchNav('movies');
+          $('dlStandaloneUrl').value = it.url;
+          openMoviePreview(it);
+        };
+      });
+      homeFeed.querySelectorAll('[data-home-dub]').forEach(el => {
+        el.onclick = () => {
+          const it = items[Number(el.dataset.homeDub)];
+          if (!it) return;
+          downloadMovieUrl(it.url, it.title, true, false);
+        };
+      });
+    }
+
+    if (grid) {
+      grid.innerHTML = items.map((item, idx) => `
+        <div class="group space-y-1.5 bg-[#060f2b]/80 border border-slate-800 hover:border-emerald-400 rounded-xl p-1.5 transition flex flex-col justify-between">
+          <div>
+            <div data-card-play="${idx}" class="cursor-pointer relative aspect-[3/4] rounded-lg overflow-hidden bg-slate-900">
+              <img src="${item.thumbnail}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-emerald-300 font-bold text-[9px]">${escapeHtmlSafe(item.badge || 'PHIM')}</span>
+              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-slate-200 font-mono text-[10px]">${item.duration_label}</span>
+            </div>
+            <div data-card-play="${idx}" class="cursor-pointer mt-1.5 text-[11px] font-bold text-slate-100 group-hover:text-emerald-300 line-clamp-2 leading-snug">${escapeHtmlSafe(item.title)}</div>
+          </div>
+          <div class="grid grid-cols-3 gap-1 pt-1 text-[10px] font-extrabold">
+            <button type="button" data-card-play="${idx}" class="py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300">▶ Xem</button>
+            <button type="button" data-card-dl="${idx}" class="py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-200">⬇ Tải</button>
+            <button type="button" data-card-dub="${idx}" class="py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200">🎙️ Thu</button>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-card-play]').forEach(el => {
+        el.onclick = () => {
+          const it = items[Number(el.dataset.cardPlay)];
+          if (!it) return;
+          $('dlStandaloneUrl').value = it.url;
+          openMoviePreview(it);
+        };
+      });
+      grid.querySelectorAll('[data-card-dl]').forEach(el => {
+        el.onclick = e => {
+          e.stopPropagation();
+          const it = items[Number(el.dataset.cardDl)];
+          if (!it) return;
+          $('dlStandaloneUrl').value = it.url;
+          downloadMovieUrl(it.url, it.title, false, true);
+        };
+      });
+      grid.querySelectorAll('[data-card-dub]').forEach(el => {
+        el.onclick = e => {
+          e.stopPropagation();
+          const it = items[Number(el.dataset.cardDub)];
+          if (!it) return;
+          downloadMovieUrl(it.url, it.title, true, false);
+        };
+      });
+    }
+  } catch (err) {
+    if ($('dlCatalogStatusText')) $('dlCatalogStatusText').textContent = '⚠ ' + err.message;
+  }
+}
+
+function resetMovieCountdown() {
+  movieCountdown = Number($('dlAutoRefreshInterval') ? $('dlAutoRefreshInterval').value : 30) || 30;
+  if ($('dlCountdownText')) {
+    $('dlCountdownText').textContent = ($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked) ? 'Tạm dừng' : `Làm mới sau ${movieCountdown}s`;
+  }
+}
+
+function startContinuousMovieLoop() {
+  if (movieTimer) clearInterval(movieTimer);
+  resetMovieCountdown();
+  loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, false);
+  movieTimer = setInterval(() => {
+    const on = !($('dlAutoRefreshToggle') && !$('dlAutoRefreshToggle').checked);
+    if ($('dlLiveDotBadge')) $('dlLiveDotBadge').classList.toggle('opacity-40', !on);
+    if (!on) { if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Tạm dừng'; return; }
+    if (isJobRunning) return; // Tạm ngưng tự làm mới phim trong khi đang render video
+    if ($('dlStandaloneResult') && !$('dlStandaloneResult').classList.contains('hidden')) {
+      if ($('dlCountdownText')) $('dlCountdownText').textContent = 'Đang xem phim...';
+      return;
+    }
+    movieCountdown--;
+    if (movieCountdown <= 0) {
+      resetMovieCountdown();
+      loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, true);
+    } else if ($('dlCountdownText')) {
+      $('dlCountdownText').textContent = `Làm mới sau ${movieCountdown}s`;
+    }
+  }, 1000);
+}
 startContinuousMovieLoop();
+
 if ($('dlAutoRefreshToggle')) $('dlAutoRefreshToggle').onchange = resetMovieCountdown;
 if ($('dlAutoRefreshInterval')) $('dlAutoRefreshInterval').onchange = resetMovieCountdown;
 if ($('dlSortMode')) $('dlSortMode').onchange = () => { movieRefreshTick = 0; loadContinuousMovies(currentMovieCat, currentMovieQuery, 1, false); resetMovieCountdown(); };
 if ($('dlRefreshNowBtn')) $('dlRefreshNowBtn').onclick = () => { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage, true); resetMovieCountdown(); };
-document.querySelectorAll('.dl-plat-pill').forEach(b => { b.onclick = () => { document.querySelectorAll('.dl-plat-pill').forEach(x => x.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-800 text-slate-300 text-xs font-bold'); b.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold'; movieRefreshTick = 0; loadContinuousMovies(b.dataset.platCat, '', 1, false); resetMovieCountdown(); }; });
-document.querySelectorAll('.dl-page-btn').forEach(b => { b.onclick = () => { loadContinuousMovies(currentMovieCat, currentMovieQuery, Number(b.dataset.page), false); resetMovieCountdown(); }; });
+
+document.querySelectorAll('.dl-plat-pill').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.dl-plat-pill').forEach(x => {
+      x.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-[#181b24] border border-slate-700 text-slate-200 text-xs font-bold';
+    });
+    b.className = 'dl-plat-pill px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-extrabold';
+    movieRefreshTick = 0;
+    loadContinuousMovies(b.dataset.platCat, '', 1, false);
+    resetMovieCountdown();
+  };
+});
+document.querySelectorAll('.dl-page-btn').forEach(b => {
+  b.onclick = () => { loadContinuousMovies(currentMovieCat, currentMovieQuery, Number(b.dataset.page), false); resetMovieCountdown(); };
+});
 if ($('dlPrevPageBtn')) $('dlPrevPageBtn').onclick = () => { if (currentMoviePage > 1) { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage - 1, false); resetMovieCountdown(); } };
 if ($('dlNextPageBtn')) $('dlNextPageBtn').onclick = () => { if (currentMoviePage < 5) { loadContinuousMovies(currentMovieCat, currentMovieQuery, currentMoviePage + 1, false); resetMovieCountdown(); } };
-if ($('dlSearchCatalogBtn')) $('dlSearchCatalogBtn').onclick = () => { const v = $('dlStandaloneUrl').value.trim(); if (v.startsWith('http')) downloadMovieUrl(v, '', false); else { movieRefreshTick = 0; loadContinuousMovies(currentMovieCat, v, 1, false); resetMovieCountdown(); } };
+if ($('dlSearchCatalogBtn')) $('dlSearchCatalogBtn').onclick = () => {
+  const v = $('dlStandaloneUrl').value.trim();
+  if (v.startsWith('http')) downloadMovieUrl(v, '', false, true);
+  else { movieRefreshTick = 0; loadContinuousMovies(currentMovieCat, v, 1, false); resetMovieCountdown(); }
+};
 if ($('dlStandaloneUrl')) $('dlStandaloneUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dlSearchCatalogBtn').click(); } };
-async function loadProjects() { const r = await fetch('/api/projects'); const items = await r.json(); $('projectsGrid').innerHTML = items.length ? items.map(p => `<div class="cyber-panel rounded-2xl p-4 space-y-2.5"><video src="${p.video_url}" controls class="w-full h-36 rounded-xl bg-black object-cover"></video><div class="text-xs font-bold text-white truncate">${p.title || p.job_id}</div><div class="flex gap-2 text-[11px]"><a href="${p.video_url}" download class="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">MP4</a><a href="${p.audio_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">MP3</a><a href="${p.srt_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">SRT</a></div></div>`).join('') : `<div class="text-xs text-slate-400">Chưa có dự án.</div>`; }
+
+async function loadProjects() {
+  const r = await fetch('/api/projects');
+  if (!r.ok) return;
+  const items = await r.json();
+  $('projectsGrid').innerHTML = items.length ? items.map(p => `
+    <div class="cyber-panel rounded-2xl p-4 space-y-2.5">
+      <video src="${p.video_url}" controls class="w-full h-36 rounded-xl bg-black object-cover"></video>
+      <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(p.title || p.job_id)}</div>
+      <div class="flex gap-2 text-[11px]">
+        <a href="${p.video_url}" download class="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">MP4</a>
+        <a href="${p.audio_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">MP3</a>
+        <a href="${p.srt_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">SRT</a>
+      </div>
+    </div>
+  `).join('') : `<div class="text-xs text-slate-400">Chưa có dự án.</div>`;
+}
 $('refreshProjectsBtn').onclick = loadProjects;
-let currentAuthUser = null; const SAVED_CRED_KEY = 'quangtm_saved_login_v1';
-function getAuthToken() { return sessionStorage.getItem('quangtm_auth_token') || localStorage.getItem('quangtm_auth_token') || ''; }
-function setAuthToken(t, rem = false) { clearAuthToken(); if (!t) return; if (rem) localStorage.setItem('quangtm_auth_token', t); else sessionStorage.setItem('quangtm_auth_token', t); }
-function clearAuthToken() { sessionStorage.removeItem('quangtm_auth_token'); localStorage.removeItem('quangtm_auth_token'); }
-function saveRememberedCreds(u, p) { try { localStorage.setItem(SAVED_CRED_KEY, btoa(unescape(encodeURIComponent(JSON.stringify({ u, p }))))); } catch (e) {} }
-function loadRememberedCreds() { try { const enc = localStorage.getItem(SAVED_CRED_KEY); if (!enc) return null; const obj = JSON.parse(decodeURIComponent(escape(atob(enc)))); if (obj && typeof obj.u === 'string') return { username: obj.u, password: obj.p || '' }; } catch (e) {} return null; }
+
+// ==============================================================================
+// BULLETPROOF AUTH & SESSION MANAGEMENT (KHÔNG BAO GIỜ VĂNG NICK GIỮA CHỪNG!)
+// ==============================================================================
+let currentAuthUser = null;
+const SAVED_CRED_KEY = 'quangtm_saved_login_v1';
+
+function getAuthToken() {
+  return localStorage.getItem('quangtm_auth_token') || sessionStorage.getItem('quangtm_auth_token') || '';
+}
+function setAuthToken(t, rem = true) {
+  clearAuthToken();
+  if (!t) return;
+  // Luôn lưu vào localStorage để không bao giờ bị mất phiên khi tải lại trang hoặc máy chủ khởi động lại
+  localStorage.setItem('quangtm_auth_token', t);
+  sessionStorage.setItem('quangtm_auth_token', t);
+}
+function clearAuthToken() {
+  sessionStorage.removeItem('quangtm_auth_token');
+  localStorage.removeItem('quangtm_auth_token');
+}
+function saveRememberedCreds(u, p) {
+  try { localStorage.setItem(SAVED_CRED_KEY, btoa(unescape(encodeURIComponent(JSON.stringify({ u, p }))))); } catch (e) {}
+}
+function loadRememberedCreds() {
+  try {
+    const enc = localStorage.getItem(SAVED_CRED_KEY);
+    if (!enc) return null;
+    const obj = JSON.parse(decodeURIComponent(escape(atob(enc))));
+    if (obj && typeof obj.u === 'string') return { username: obj.u, password: obj.p || '' };
+  } catch (e) {}
+  return null;
+}
 function clearRememberedCreds() { localStorage.removeItem(SAVED_CRED_KEY); }
+
 const SUPPORTS_CSS_PW_MASK = !!(window.CSS && CSS.supports && (CSS.supports('-webkit-text-security', 'disc') || CSS.supports('text-security', 'disc')));
-function setMaskedInputState(el, masked) { if (!el) return; if (SUPPORTS_CSS_PW_MASK) { el.type = 'text'; el.classList.toggle('pw-masked', !!masked); } else { el.type = masked ? 'password' : 'text'; el.classList.remove('pw-masked'); } }
+function setMaskedInputState(el, masked) {
+  if (!el) return;
+  if (SUPPORTS_CSS_PW_MASK) { el.type = 'text'; el.classList.toggle('pw-masked', !!masked); }
+  else { el.type = masked ? 'password' : 'text'; el.classList.remove('pw-masked'); }
+}
 if (!SUPPORTS_CSS_PW_MASK) document.querySelectorAll('[data-pw-mask="1"]').forEach(el => { el.type = 'password'; });
-function syncLoginFormFromSaved() { const uI = $('loginUsernameInp'), pI = $('loginPasswordInp'), cK = $('rememberLoginCheck'), clB = $('clearSavedLoginBtn'); if (!uI || !pI || !cK) return; setMaskedInputState(pI, true); const s = loadRememberedCreds(); if (s && s.username) { uI.value = s.username; pI.value = s.password; cK.checked = true; if (clB) clB.classList.remove('hidden'); } else { uI.value = ''; pI.value = ''; cK.checked = false; if (clB) clB.classList.add('hidden'); } }
-function applyUserSessionUI(user) { currentAuthUser = user || null; const gG = $('authGuestGroup'), uG = $('authUserGroup'); if (!gG || !uG) return; if (user && user.username) { gG.classList.add('hidden'); uG.classList.remove('hidden'); const d = user.full_name || user.username; $('userDisplayNameTop').textContent = d; $('userAvatarInitial').textContent = d.charAt(0).toUpperCase(); $('dropFullName').textContent = d; $('dropUserSub').textContent = `@${user.username}`; if (user.glossary && !localStorage.getItem('cinedub_glossary')) localStorage.setItem('cinedub_glossary', user.glossary); loadSettings(); } else { gG.classList.remove('hidden'); uG.classList.add('hidden'); } syncAdminVisibility(currentAuthUser); updateFeatureLockState(); }
-function openAuthModal(mode = 'login') { $('authModalBackdrop').classList.remove('hidden'); $('authErrorBox').classList.add('hidden'); $('authSuccessBox').classList.add('hidden'); const isP = mode === 'profile', isF = mode === 'forgot'; $('authModeTabs').classList.toggle('hidden', isP || isF); $('loginForm').classList.toggle('hidden', mode !== 'login'); $('registerForm').classList.toggle('hidden', mode !== 'register'); $('profileEditForm').classList.toggle('hidden', !isP); $('forgotPwPanel').classList.toggle('hidden', !isF); if (mode === 'login') { $('authModalSubtitle').textContent = 'Đăng nhập'; syncLoginFormFromSaved(); } else if (mode === 'register') { $('authModalSubtitle').textContent = 'Đăng ký'; $('registerForm').reset(); } else if (isF) { $('authModalSubtitle').textContent = 'Quên mật khẩu'; $('forgotResetForm').classList.add('hidden'); } else if (isP && currentAuthUser) { $('authModalSubtitle').textContent = `@${currentAuthUser.username}`; $('profFullNameInp').value = currentAuthUser.full_name || ''; $('profEmailInp').value = currentAuthUser.email || ''; $('profNewPassInp').value = ''; } }
-$('openForgotPwBtn').onclick = () => openAuthModal('forgot'); $('backToLoginFromForgotBtn').onclick = () => openAuthModal('login'); $('openLoginModalBtn').onclick = () => openAuthModal('login'); $('openRegisterModalBtn').onclick = () => openAuthModal('register'); $('authTabLogin').onclick = () => openAuthModal('login'); $('authTabRegister').onclick = () => openAuthModal('register'); $('closeAuthModalBtn').onclick = () => $('authModalBackdrop').classList.add('hidden');
-$('userProfileMenuBtn').onclick = e => { e.stopPropagation(); $('userDropdownMenu').classList.toggle('hidden'); }; window.addEventListener('click', () => { if ($('userDropdownMenu')) $('userDropdownMenu').classList.add('hidden'); }); $('openAccountProfileBtn').onclick = () => { $('userDropdownMenu').classList.add('hidden'); openAuthModal('profile'); };
-$('toggleLoginPwEyeBtn').onclick = () => { const pI = $('loginPasswordInp'); if (!pI) return; const m = SUPPORTS_CSS_PW_MASK ? pI.classList.contains('pw-masked') : (pI.type === 'password'); setMaskedInputState(pI, !m); }; $('clearSavedLoginBtn').onclick = () => { clearRememberedCreds(); syncLoginFormFromSaved(); };
-$('forgotVerifyForm').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('forgotUserInp').value.trim(), email: $('forgotEmailInp').value.trim() }) }); const d = await r.json(); if (!r.ok) return alert(d.error || 'Lỗi'); if (d.otp_issued) { $('forgotResolvedUser').value = d.username; $('forgotOtpInp').value = d.recovery_code || ''; $('forgotResetForm').classList.remove('hidden'); } $('authSuccessBox').textContent = d.message; $('authSuccessBox').classList.remove('hidden'); };
-$('forgotResetForm').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/auth/reset-by-recovery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('forgotResolvedUser').value, code: $('forgotOtpInp').value.trim(), new_password: $('forgotNewPwInp').value }) }); const d = await r.json(); if (!r.ok) return alert(d.error || 'Lỗi'); openAuthModal('login'); $('authSuccessBox').textContent = d.message; $('authSuccessBox').classList.remove('hidden'); };
-$('loginForm').onsubmit = async e => { e.preventDefault(); $('authErrorBox').classList.add('hidden'); const uV = $('loginUsernameInp').value.trim(), pV = $('loginPasswordInp').value, rem = !!($('rememberLoginCheck') && $('rememberLoginCheck').checked); try { const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uV, password: pV }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Đăng nhập lỗi'); setAuthToken(d.token, rem); if (rem) saveRememberedCreds(uV, pV); else clearRememberedCreds(); applyUserSessionUI(d.user); $('authModalBackdrop').classList.add('hidden'); } catch (err) { $('authErrorBox').textContent = '⚠️ ' + err.message; $('authErrorBox').classList.remove('hidden'); } };
-$('registerForm').onsubmit = async e => { e.preventDefault(); if ($('regPasswordInp').value !== $('regConfirmInp').value) return alert('Mật khẩu chưa khớp'); try { const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: $('regFullNameInp').value.trim(), username: $('regUsernameInp').value.trim(), email: $('regEmailInp').value.trim(), password: $('regPasswordInp').value, glossary: localStorage.getItem('cinedub_glossary') || '' }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Lỗi'); if (d.pending_approval) { $('authSuccessBox').textContent = d.message; $('authSuccessBox').classList.remove('hidden'); return; } setAuthToken(d.token, false); applyUserSessionUI(d.user); $('authModalBackdrop').classList.add('hidden'); } catch (err) { alert(err.message); } };
-$('profileEditForm').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/auth/sync-profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: getAuthToken(), full_name: $('profFullNameInp').value.trim(), email: $('profEmailInp').value.trim(), new_password: $('profNewPassInp').value }) }); const d = await r.json(); if (r.ok) { applyUserSessionUI(d.user); $('authSuccessBox').textContent = '✓ Đã cập nhật!'; $('authSuccessBox').classList.remove('hidden'); } };
-$('logoutUserBtn').onclick = async () => { const tok = getAuthToken(); if (tok) fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) }).catch(() => {}); clearAuthToken(); applyUserSessionUI(null); $('userDropdownMenu').classList.add('hidden'); };
-(async function checkSavedSession() { const tok = getAuthToken(); if (!tok) return; try { const r = await fetch(`/api/auth/me?token=${encodeURIComponent(tok)}`); const d = await r.json(); if (d.authenticated && d.user) applyUserSessionUI(d.user); else clearAuthToken(); } catch (e) {} })();
-function formatRealSavedDuration(s) { s = Math.max(0, Math.round(Number(s) || 0)); if (s < 60) return `${s}s`; const m = Math.floor(s / 60); return m < 60 ? `${m} phút` : `${(s / 3600).toFixed(1)}h`; }
-async function refreshRealtimeStats() { try { const r = await fetch('/api/live-stats'); if (!r.ok) return; const st = await r.json(); if ($('liveStatProjects')) $('liveStatProjects').textContent = String(st.total_projects || 0); if ($('liveStatSavedTime')) $('liveStatSavedTime').textContent = formatRealSavedDuration(st.total_saved_sec || 0); if ($('liveStatLanguages')) $('liveStatLanguages').textContent = `${st.languages_count || 6}`; } catch (e) {} }
-function updateRealtimeClock() { const c = $('liveStatsClock'); if (!c) return; const n = new Date(); c.textContent = `● LIVE ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')}`; }
-updateRealtimeClock(); setInterval(updateRealtimeClock, 1000); refreshRealtimeStats(); setInterval(refreshRealtimeStats, 5000);
+
+function syncLoginFormFromSaved() {
+  const uI = $('loginUsernameInp'), pI = $('loginPasswordInp'), cK = $('rememberLoginCheck'), clB = $('clearSavedLoginBtn');
+  if (!uI || !pI || !cK) return;
+  setMaskedInputState(pI, true);
+  const s = loadRememberedCreds();
+  if (s && s.username) {
+    uI.value = s.username; pI.value = s.password; cK.checked = true;
+    if (clB) clB.classList.remove('hidden');
+  } else {
+    uI.value = ''; pI.value = ''; cK.checked = true;
+    if (clB) clB.classList.add('hidden');
+  }
+}
+
+function applyUserSessionUI(user) {
+  currentAuthUser = user || null;
+  const gG = $('authGuestGroup'), uG = $('authUserGroup');
+  if (!gG || !uG) return;
+  if (user && user.username) {
+    gG.classList.add('hidden');
+    uG.classList.remove('hidden');
+    const d = user.full_name || user.username;
+    $('userDisplayNameTop').textContent = d;
+    $('userAvatarInitial').textContent = d.charAt(0).toUpperCase();
+    $('dropFullName').textContent = d;
+    $('dropUserSub').textContent = `@${user.username}`;
+    if (user.glossary && !localStorage.getItem('cinedub_glossary')) localStorage.setItem('cinedub_glossary', user.glossary);
+    loadSettings();
+  } else {
+    gG.classList.remove('hidden');
+    uG.classList.add('hidden');
+  }
+  syncAdminVisibility(currentAuthUser);
+  updateFeatureLockState();
+}
+
+function openAuthModal(mode = 'login') {
+  $('authModalBackdrop').classList.remove('hidden');
+  $('authErrorBox').classList.add('hidden');
+  $('authSuccessBox').classList.add('hidden');
+  const isP = mode === 'profile', isF = mode === 'forgot';
+  $('authModeTabs').classList.toggle('hidden', isP || isF);
+  $('loginForm').classList.toggle('hidden', mode !== 'login');
+  $('registerForm').classList.toggle('hidden', mode !== 'register');
+  $('profileEditForm').classList.toggle('hidden', !isP);
+  $('forgotPwPanel').classList.toggle('hidden', !isF);
+  if (mode === 'login') { $('authModalSubtitle').textContent = 'Đăng nhập'; syncLoginFormFromSaved(); }
+  else if (mode === 'register') { $('authModalSubtitle').textContent = 'Đăng ký'; $('registerForm').reset(); }
+  else if (isF) { $('authModalSubtitle').textContent = 'Quên mật khẩu'; $('forgotResetForm').classList.add('hidden'); }
+  else if (isP && currentAuthUser) {
+    $('authModalSubtitle').textContent = `@${currentAuthUser.username}`;
+    $('profFullNameInp').value = currentAuthUser.full_name || '';
+    $('profEmailInp').value = currentAuthUser.email || '';
+    $('profNewPassInp').value = '';
+  }
+}
+
+$('openForgotPwBtn').onclick = () => openAuthModal('forgot');
+$('backToLoginFromForgotBtn').onclick = () => openAuthModal('login');
+$('openLoginModalBtn').onclick = () => openAuthModal('login');
+$('openRegisterModalBtn').onclick = () => openAuthModal('register');
+$('authTabLogin').onclick = () => openAuthModal('login');
+$('authTabRegister').onclick = () => openAuthModal('register');
+$('closeAuthModalBtn').onclick = () => $('authModalBackdrop').classList.add('hidden');
+$('userProfileMenuBtn').onclick = e => { e.stopPropagation(); $('userDropdownMenu').classList.toggle('hidden'); };
+window.addEventListener('click', () => { if ($('userDropdownMenu')) $('userDropdownMenu').classList.add('hidden'); });
+$('openAccountProfileBtn').onclick = () => { $('userDropdownMenu').classList.add('hidden'); openAuthModal('profile'); };
+$('toggleLoginPwEyeBtn').onclick = () => {
+  const pI = $('loginPasswordInp');
+  if (!pI) return;
+  const m = SUPPORTS_CSS_PW_MASK ? pI.classList.contains('pw-masked') : (pI.type === 'password');
+  setMaskedInputState(pI, !m);
+};
+$('clearSavedLoginBtn').onclick = () => { clearRememberedCreds(); syncLoginFormFromSaved(); };
+
+$('forgotVerifyForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch('/api/auth/forgot-password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: $('forgotUserInp').value.trim(), email: $('forgotEmailInp').value.trim() })
+  });
+  const d = await r.json();
+  if (!r.ok) return alert(d.error || 'Lỗi');
+  if (d.otp_issued) {
+    $('forgotResolvedUser').value = d.username;
+    $('forgotOtpInp').value = d.recovery_code || '';
+    $('forgotResetForm').classList.remove('hidden');
+  }
+  $('authSuccessBox').textContent = d.message;
+  $('authSuccessBox').classList.remove('hidden');
+};
+
+$('forgotResetForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch('/api/auth/reset-by-recovery', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: $('forgotResolvedUser').value, code: $('forgotOtpInp').value.trim(), new_password: $('forgotNewPwInp').value })
+  });
+  const d = await r.json();
+  if (!r.ok) return alert(d.error || 'Lỗi');
+  openAuthModal('login');
+  $('authSuccessBox').textContent = d.message;
+  $('authSuccessBox').classList.remove('hidden');
+};
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  $('authErrorBox').classList.add('hidden');
+  const uV = $('loginUsernameInp').value.trim(), pV = $('loginPasswordInp').value;
+  const rem = !!($('rememberLoginCheck') && $('rememberLoginCheck').checked);
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: uV, password: pV })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Đăng nhập lỗi');
+    setAuthToken(d.token, true);
+    if (rem) saveRememberedCreds(uV, pV);
+    else clearRememberedCreds();
+    applyUserSessionUI(d.user);
+    $('authModalBackdrop').classList.add('hidden');
+  } catch (err) {
+    $('authErrorBox').textContent = '⚠️ ' + err.message;
+    $('authErrorBox').classList.remove('hidden');
+  }
+};
+
+$('registerForm').onsubmit = async e => {
+  e.preventDefault();
+  if ($('regPasswordInp').value !== $('regConfirmInp').value) return alert('Mật khẩu chưa khớp');
+  try {
+    const r = await fetch('/api/auth/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        full_name: $('regFullNameInp').value.trim(),
+        username: $('regUsernameInp').value.trim(),
+        email: $('regEmailInp').value.trim(),
+        password: $('regPasswordInp').value,
+        glossary: localStorage.getItem('cinedub_glossary') || ''
+      })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Lỗi');
+    if (d.pending_approval) {
+      $('authSuccessBox').textContent = d.message;
+      $('authSuccessBox').classList.remove('hidden');
+      return;
+    }
+    setAuthToken(d.token, true);
+    applyUserSessionUI(d.user);
+    $('authModalBackdrop').classList.add('hidden');
+  } catch (err) { alert(err.message); }
+};
+
+$('profileEditForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch('/api/auth/sync-profile', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: getAuthToken(), full_name: $('profFullNameInp').value.trim(), email: $('profEmailInp').value.trim(), new_password: $('profNewPassInp').value })
+  });
+  const d = await r.json();
+  if (r.ok) {
+    applyUserSessionUI(d.user);
+    $('authSuccessBox').textContent = '✓ Đã cập nhật!';
+    $('authSuccessBox').classList.remove('hidden');
+  }
+};
+
+$('logoutUserBtn').onclick = async () => {
+  const tok = getAuthToken();
+  if (tok) fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) }).catch(() => {});
+  clearAuthToken();
+  applyUserSessionUI(null);
+  $('userDropdownMenu').classList.add('hidden');
+};
+
+async function trySilentAutoRelogin() {
+  const saved = loadRememberedCreds();
+  if (!saved || !saved.username || !saved.password) return false;
+  try {
+    const r = await _nativeFetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: saved.username, password: saved.password })
+    });
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (d && d.token && d.user) {
+      setAuthToken(d.token, true);
+      applyUserSessionUI(d.user);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+(async function checkSavedSession() {
+  const tok = getAuthToken();
+  if (!tok) {
+    await trySilentAutoRelogin();
+    return;
+  }
+  try {
+    const r = await _nativeFetch(`/api/auth/me?token=${encodeURIComponent(tok)}`);
+    if (!r.ok) return; // Giữ nguyên token nếu máy chủ tạm bận
+    const d = await r.json();
+    if (d.authenticated && d.user) applyUserSessionUI(d.user);
+    else {
+      const recovered = await trySilentAutoRelogin();
+      if (!recovered) clearAuthToken();
+    }
+  } catch (e) {}
+})();
+
+function formatRealSavedDuration(s) {
+  s = Math.max(0, Math.round(Number(s) || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} phút` : `${(s / 3600).toFixed(1)}h`;
+}
+async function refreshRealtimeStats() {
+  if (isJobRunning) return;
+  try {
+    const r = await fetch('/api/live-stats');
+    if (!r.ok) return;
+    const st = await r.json();
+    if ($('liveStatProjects')) $('liveStatProjects').textContent = String(st.total_projects || 0);
+    if ($('liveStatSavedTime')) $('liveStatSavedTime').textContent = formatRealSavedDuration(st.total_saved_sec || 0);
+    if ($('liveStatLanguages')) $('liveStatLanguages').textContent = `${st.languages_count || 6}`;
+  } catch (e) {}
+}
+function updateRealtimeClock() {
+  const c = $('liveStatsClock');
+  if (!c) return;
+  const n = new Date();
+  c.textContent = `● LIVE ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')}`;
+}
+updateRealtimeClock();
+setInterval(updateRealtimeClock, 1000);
+refreshRealtimeStats();
+setInterval(refreshRealtimeStats, 15000);
+
 function isUserLoggedIn() { return !!(currentAuthUser && currentAuthUser.username && getAuthToken()); }
-function requireLoginOrPrompt(mode = 'login') { if (isUserLoggedIn()) return true; openAuthModal(mode); return false; }
-function updateFeatureLockState() { const ok = isUserLoggedIn(); ['view-review', 'view-movies', 'view-projects', 'view-glossary', 'view-settings'].forEach(id => { const sec = $(id); if (!sec) return; let b = sec.querySelector('[data-login-gate-banner]'); if (!ok) { if (!b) { b = document.createElement('div'); b.setAttribute('data-login-gate-banner', '1'); b.className = 'mb-3 rounded-2xl bg-[#091230] border border-cyan-400/40 px-4 py-2.5 flex items-center justify-between text-xs'; b.innerHTML = '<span>🔒 Vui lòng đăng nhập để sử dụng.</span><button type="button" onclick="openAuthModal(\'login\')" class="px-3 py-1 rounded-lg bg-cyan-400 text-slate-950 font-extrabold">Đăng nhập</button>'; sec.insertBefore(b, sec.firstChild); } } else if (b) b.remove(); }); }
+function requireLoginOrPrompt(mode = 'login') {
+  if (isUserLoggedIn()) return true;
+  openAuthModal(mode);
+  return false;
+}
+function updateFeatureLockState() {
+  const ok = isUserLoggedIn();
+  ['view-review', 'view-projects', 'view-glossary', 'view-settings'].forEach(id => {
+    const sec = $(id);
+    if (!sec) return;
+    let b = sec.querySelector('[data-login-gate-banner]');
+    if (!ok) {
+      if (!b) {
+        b = document.createElement('div');
+        b.setAttribute('data-login-gate-banner', '1');
+        b.className = 'mb-3 rounded-2xl bg-[#091230] border border-cyan-400/40 px-4 py-2.5 flex items-center justify-between text-xs';
+        b.innerHTML = '<span>🔒 Vui lòng đăng nhập để dùng phòng thu (Kho phim nước ngoài vẫn xem trực tiếp được).</span><button type="button" onclick="openAuthModal(\'login\')" class="px-3 py-1 rounded-lg bg-cyan-400 text-slate-950 font-extrabold">Đăng nhập</button>';
+        sec.insertBefore(b, sec.firstChild);
+      }
+    } else if (b) b.remove();
+  });
+}
 updateFeatureLockState();
-if ($('addLineBtn')) $('addLineBtn').onclick = () => { if (!requireLoginOrPrompt('login')) return; if (!currentScript) currentScript = { characters: { NARRATOR: { desc: 'Giọng Chính', voice: $('voGender').value || 'vi_nam_chuan', pitch_pct: 0 } }, dialogues: [] }; const dlgs = currentScript.dialogues || []; const lastEnd = dlgs.length ? Number(dlgs[dlgs.length - 1].end || 0) : 0; const firstSpk = Object.keys(currentScript.characters || {})[0] || 'NARRATOR'; dlgs.push({ start: Math.round((lastEnd + 0.2) * 10) / 10, end: Math.round((lastEnd + 3.2) * 10) / 10, speaker: firstSpk, speed: 1.05, text_orig: '', text_trans: '' }); currentScript.dialogues = dlgs; renderCompletedStudio({ script: currentScript, video_url: dubbedUrl, audio_url: $('downloadAudioBtn').href, srt_url: $('downloadSrtBtn').href }, !dubbedUrl); };
-const _nativeFetch = window.fetch.bind(window); window.fetch = async function(input, init = {}) { const u = typeof input === 'string' ? input : (input && input.url ? input.url : ''); if (u.includes('/api/') && !u.includes('/api/auth/') && !u.includes('/api/live-stats') && !u.includes('/api/system-info')) { const tok = getAuthToken(); if (!tok) { requireLoginOrPrompt('login'); return new Response(JSON.stringify({ error: 'Chưa đăng nhập' }), { status: 401 }); } const nextInit = { ...init }; const h = new Headers(nextInit.headers || {}); h.set('X-Auth-Token', tok); nextInit.headers = h; if (nextInit.body instanceof FormData && !nextInit.body.has('auth_token')) nextInit.body.append('auth_token', tok); const resp = await _nativeFetch(input, nextInit); if (resp.status === 401) { clearAuthToken(); applyUserSessionUI(null); requireLoginOrPrompt('login'); } return resp; } return _nativeFetch(input, init); };
+
+if ($('addLineBtn')) {
+  $('addLineBtn').onclick = () => {
+    if (!requireLoginOrPrompt('login')) return;
+    if (!currentScript) currentScript = { characters: { NARRATOR: { desc: 'Giọng Chính', voice: $('voGender').value || 'vi_nam_chuan', pitch_pct: 0 } }, dialogues: [] };
+    const dlgs = currentScript.dialogues || [];
+    const lastEnd = dlgs.length ? Number(dlgs[dlgs.length - 1].end || 0) : 0;
+    const firstSpk = Object.keys(currentScript.characters || {})[0] || 'NARRATOR';
+    dlgs.push({ start: Math.round((lastEnd + 0.2) * 10) / 10, end: Math.round((lastEnd + 3.2) * 10) / 10, speaker: firstSpk, speed: 1.05, text_orig: '', text_trans: '' });
+    currentScript.dialogues = dlgs;
+    renderCompletedStudio({ script: currentScript, video_url: dubbedUrl, audio_url: $('downloadAudioBtn').href, srt_url: $('downloadSrtBtn').href }, !dubbedUrl);
+  };
+}
+
+const _nativeFetch = window.fetch.bind(window);
+let _reloginInFlight = null;
+
+window.fetch = async function(input, init = {}) {
+  const u = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+  const isPublic = u.includes('/api/auth/') || u.includes('/api/live-stats') || u.includes('/api/system-info') || u.includes('/api/live-feed');
+  if (u.includes('/api/') && !isPublic) {
+    let tok = getAuthToken();
+    if (!tok) {
+      requireLoginOrPrompt('login');
+      return new Response(JSON.stringify({ error: 'Chưa đăng nhập' }), { status: 401 });
+    }
+    const buildReq = (tkn) => {
+      const nextInit = { ...init };
+      const h = new Headers(nextInit.headers || {});
+      h.set('X-Auth-Token', tkn);
+      nextInit.headers = h;
+      if (nextInit.body instanceof FormData) {
+        if (nextInit.body.has('auth_token')) nextInit.body.set('auth_token', tkn);
+        else nextInit.body.append('auth_token', tkn);
+      }
+      return nextInit;
+    };
+    let resp = await _nativeFetch(input, buildReq(tok));
+    if (resp.status === 401) {
+      // Tuyệt đối không văng nick ngay lập tức: thử khôi phục phiên ngầm trước!
+      if (!_reloginInFlight) {
+        _reloginInFlight = trySilentAutoRelogin().finally(() => { _reloginInFlight = null; });
+      }
+      const ok = await _reloginInFlight;
+      if (ok) {
+        tok = getAuthToken();
+        resp = await _nativeFetch(input, buildReq(tok));
+      } else if (!isJobRunning) {
+        // Chỉ đăng xuất nếu không đang chạy job và xác nhận token thật sự bị từ chối
+        clearAuthToken();
+        applyUserSessionUI(null);
+        requireLoginOrPrompt('login');
+      }
+    }
+    return resp;
+  }
+  return _nativeFetch(input, init);
+};
+
+// Admin Panel
 let adminUsersCache = [], adminFilterMode = 'all', adminCurrentActor = '';
-function syncAdminVisibility(user) { const isAdm = !!(user && user.is_admin); if ($('adminNavBtn')) $('adminNavBtn').classList.toggle('hidden', !isAdm); if ($('openAdminFromDropBtn')) $('openAdminFromDropBtn').classList.toggle('hidden', !isAdm); if ($('settingsNavBtn')) $('settingsNavBtn').classList.toggle('hidden', !isAdm); if ($('quickSettingsBtn')) $('quickSettingsBtn').classList.toggle('hidden', !isAdm); if ($('dropSettingsApiBtn')) $('dropSettingsApiBtn').classList.toggle('hidden', !isAdm); if ($('sidePromoApiBtn')) $('sidePromoApiBtn').classList.toggle('hidden', !isAdm); if (!isAdm) { if ($('view-admin') && !$('view-admin').classList.contains('hidden')) switchNav('review'); if ($('view-settings') && !$('view-settings').classList.contains('hidden')) switchNav('review'); } else loadAdminUsers(true); }
-function escapeHtmlSafe(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function renderAdminUsersTable() { const tb = $('admUsersTableBody'); if (!tb) return; const q = ($('admSearchInput') ? $('admSearchInput').value : '').trim().toLowerCase(); const rows = adminUsersCache.filter(u => (adminFilterMode === 'pending' ? u.status === 'pending' : adminFilterMode === 'active' ? u.status === 'active' : adminFilterMode === 'locked' ? u.status === 'locked' : adminFilterMode === 'admin' ? !!u.is_admin : true) && (!q || `${u.username} ${u.full_name} ${u.email}`.toLowerCase().includes(q))); tb.innerHTML = rows.length ? rows.map(u => `<tr><td class="py-3 px-4 font-bold text-white">${escapeHtmlSafe(u.full_name)} <span class="text-cyan-300 font-mono text-[11px]">@${escapeHtmlSafe(u.username)}</span></td><td class="py-3 px-3 text-[11px]">${u.is_admin ? 'Admin' : 'Thành viên'}</td><td class="py-3 px-3 text-[11px]">${u.status}</td><td class="py-3 px-3 font-mono text-[10px] text-slate-400">${escapeHtmlSafe(u.last_login || '--')}</td><td class="py-3 px-4 text-right space-x-1">${u.status !== 'active' && u.username !== adminCurrentActor ? `<button type="button" data-adm-act="approve" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold text-[11px]">Mở</button>` : (u.username !== adminCurrentActor ? `<button type="button" data-adm-act="lock" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-200 text-[11px]">Khóa</button>` : '')}<button type="button" data-adm-act="resetpw" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-cyan-500/20 text-cyan-200 text-[11px]">Đổi MK</button>${u.username !== adminCurrentActor ? `<button type="button" data-adm-act="delete" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[11px]">Xóa</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Trống</td></tr>`; tb.querySelectorAll('[data-adm-act]').forEach(b => { b.onclick = () => handleAdminAction(b.dataset.admAct, b.dataset.admU); }); }
-async function loadAdminUsers() { if (!(currentAuthUser && currentAuthUser.is_admin)) return; try { const r = await fetch('/api/admin/users'); if (!r.ok) return; const d = await r.json(); adminUsersCache = d.users || []; adminCurrentActor = d.current_admin || ''; const s = d.summary || {}; if ($('admStatTotal')) $('admStatTotal').textContent = s.total || 0; if ($('admStatActive')) $('admStatActive').textContent = s.active || 0; if ($('admStatPending')) $('admStatPending').textContent = s.pending || 0; if ($('admStatLocked')) $('admStatLocked').textContent = s.locked || 0; if ($('admStatOnline')) $('admStatOnline').textContent = s.online_users || 0; if ($('admRequireApprovalToggle') && d.settings) $('admRequireApprovalToggle').checked = !!d.settings.require_approval; renderAdminUsersTable(); } catch (e) {} }
-async function handleAdminAction(act, uname) { if (act === 'approve' || act === 'lock') { await fetch(`/api/admin/users/${encodeURIComponent(uname)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: act === 'lock' ? 'locked' : 'active' }) }); loadAdminUsers(); } else if (act === 'resetpw') { $('adminResetTargetUsername').value = uname; $('adminResetTargetLabel').textContent = `Đổi MK @${uname}`; $('adminResetNewPwInp').value = ''; $('adminResetPwBackdrop').classList.remove('hidden'); } else if (act === 'delete') { if (confirm(`Xóa @${uname}?`)) { await fetch(`/api/admin/users/${encodeURIComponent(uname)}`, { method: 'DELETE' }); loadAdminUsers(); } } }
-if ($('adminRefreshBtn')) $('adminRefreshBtn').onclick = loadAdminUsers; if ($('admSearchInput')) $('admSearchInput').oninput = renderAdminUsersTable;
+function syncAdminVisibility(user) {
+  const isAdm = !!(user && user.is_admin);
+  if ($('adminNavBtn')) $('adminNavBtn').classList.toggle('hidden', !isAdm);
+  if ($('openAdminFromDropBtn')) $('openAdminFromDropBtn').classList.toggle('hidden', !isAdm);
+  if ($('settingsNavBtn')) $('settingsNavBtn').classList.toggle('hidden', !isAdm);
+  if ($('quickSettingsBtn')) $('quickSettingsBtn').classList.toggle('hidden', !isAdm);
+  if ($('dropSettingsApiBtn')) $('dropSettingsApiBtn').classList.toggle('hidden', !isAdm);
+  if ($('sidePromoApiBtn')) $('sidePromoApiBtn').classList.toggle('hidden', !isAdm);
+  if (!isAdm) {
+    if ($('view-admin') && !$('view-admin').classList.contains('hidden')) switchNav('review');
+    if ($('view-settings') && !$('view-settings').classList.contains('hidden')) switchNav('review');
+  } else loadAdminUsers(true);
+}
+function escapeHtmlSafe(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function renderAdminUsersTable() {
+  const tb = $('admUsersTableBody');
+  if (!tb) return;
+  const q = ($('admSearchInput') ? $('admSearchInput').value : '').trim().toLowerCase();
+  const rows = adminUsersCache.filter(u =>
+    (adminFilterMode === 'pending' ? u.status === 'pending' :
+     adminFilterMode === 'active' ? u.status === 'active' :
+     adminFilterMode === 'locked' ? u.status === 'locked' :
+     adminFilterMode === 'admin' ? !!u.is_admin : true) &&
+    (!q || `${u.username} ${u.full_name} ${u.email}`.toLowerCase().includes(q))
+  );
+  tb.innerHTML = rows.length ? rows.map(u => `
+    <tr>
+      <td class="py-3 px-4 font-bold text-white">${escapeHtmlSafe(u.full_name)} <span class="text-cyan-300 font-mono text-[11px]">@${escapeHtmlSafe(u.username)}</span></td>
+      <td class="py-3 px-3 text-[11px]">${u.is_admin ? 'Admin' : 'Thành viên'}</td>
+      <td class="py-3 px-3 text-[11px]">${u.status}</td>
+      <td class="py-3 px-3 font-mono text-[10px] text-slate-400">${escapeHtmlSafe(u.last_login || '--')}</td>
+      <td class="py-3 px-4 text-right space-x-1">
+        ${u.status !== 'active' && u.username !== adminCurrentActor ? `<button type="button" data-adm-act="approve" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold text-[11px]">Mở</button>` : (u.username !== adminCurrentActor ? `<button type="button" data-adm-act="lock" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-200 text-[11px]">Khóa</button>` : '')}
+        <button type="button" data-adm-act="resetpw" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-cyan-500/20 text-cyan-200 text-[11px]">Đổi MK</button>
+        ${u.username !== adminCurrentActor ? `<button type="button" data-adm-act="delete" data-adm-u="${escapeHtmlSafe(u.username)}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[11px]">Xóa</button>` : ''}
+      </td>
+    </tr>
+  `).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400">Trống</td></tr>`;
+  tb.querySelectorAll('[data-adm-act]').forEach(b => { b.onclick = () => handleAdminAction(b.dataset.admAct, b.dataset.admU); });
+}
+async function loadAdminUsers() {
+  if (!(currentAuthUser && currentAuthUser.is_admin)) return;
+  try {
+    const r = await fetch('/api/admin/users');
+    if (!r.ok) return;
+    const d = await r.json();
+    adminUsersCache = d.users || [];
+    adminCurrentActor = d.current_admin || '';
+    const s = d.summary || {};
+    if ($('admStatTotal')) $('admStatTotal').textContent = s.total || 0;
+    if ($('admStatActive')) $('admStatActive').textContent = s.active || 0;
+    if ($('admStatPending')) $('admStatPending').textContent = s.pending || 0;
+    if ($('admStatLocked')) $('admStatLocked').textContent = s.locked || 0;
+    if ($('admStatOnline')) $('admStatOnline').textContent = s.online_users || 0;
+    if ($('admRequireApprovalToggle') && d.settings) $('admRequireApprovalToggle').checked = !!d.settings.require_approval;
+    renderAdminUsersTable();
+  } catch (e) {}
+}
+async function handleAdminAction(act, uname) {
+  if (act === 'approve' || act === 'lock') {
+    await fetch(`/api/admin/users/${encodeURIComponent(uname)}/status`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: act === 'lock' ? 'locked' : 'active' })
+    });
+    loadAdminUsers();
+  } else if (act === 'resetpw') {
+    $('adminResetTargetUsername').value = uname;
+    $('adminResetTargetLabel').textContent = `Đổi MK @${uname}`;
+    $('adminResetNewPwInp').value = '';
+    $('adminResetPwBackdrop').classList.remove('hidden');
+  } else if (act === 'delete') {
+    if (confirm(`Xóa @${uname}?`)) {
+      await fetch(`/api/admin/users/${encodeURIComponent(uname)}`, { method: 'DELETE' });
+      loadAdminUsers();
+    }
+  }
+}
+if ($('adminRefreshBtn')) $('adminRefreshBtn').onclick = loadAdminUsers;
+if ($('admSearchInput')) $('admSearchInput').oninput = renderAdminUsersTable;
 document.querySelectorAll('.adm-filter-btn').forEach(b => { b.onclick = () => { adminFilterMode = b.dataset.admFilter || 'all'; renderAdminUsersTable(); }; });
-if ($('admRequireApprovalToggle')) $('admRequireApprovalToggle').onchange = async () => { await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ require_approval: $('admRequireApprovalToggle').checked }) }); };
+if ($('admRequireApprovalToggle')) $('admRequireApprovalToggle').onchange = async () => {
+  await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ require_approval: $('admRequireApprovalToggle').checked }) });
+};
 if ($('closeAdminResetBtn')) $('closeAdminResetBtn').onclick = () => $('adminResetPwBackdrop').classList.add('hidden');
-if ($('adminResetPwForm')) $('adminResetPwForm').onsubmit = async e => { e.preventDefault(); await fetch(`/api/admin/users/${encodeURIComponent($('adminResetTargetUsername').value)}/reset-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ new_password: $('adminResetNewPwInp').value, revoke_sessions: $('adminResetRevokeCheck').checked }) }); $('adminResetPwBackdrop').classList.add('hidden'); loadAdminUsers(); };
+if ($('adminResetPwForm')) $('adminResetPwForm').onsubmit = async e => {
+  e.preventDefault();
+  await fetch(`/api/admin/users/${encodeURIComponent($('adminResetTargetUsername').value)}/reset-password`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ new_password: $('adminResetNewPwInp').value, revoke_sessions: $('adminResetRevokeCheck').checked })
+  });
+  $('adminResetPwBackdrop').classList.add('hidden');
+  loadAdminUsers();
+};
 if ($('adminOpenCreateBtn')) $('adminOpenCreateBtn').onclick = () => { $('adminCreateUserForm').reset(); $('adminCreateUserBackdrop').classList.remove('hidden'); };
 if ($('closeAdminCreateBtn')) $('closeAdminCreateBtn').onclick = () => $('adminCreateUserBackdrop').classList.add('hidden');
-if ($('adminCreateUserForm')) $('adminCreateUserForm').onsubmit = async e => { e.preventDefault(); await fetch('/api/admin/users/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: $('admNewFullName').value.trim(), username: $('admNewUsername').value.trim(), email: $('admNewEmail').value.trim(), password: $('admNewPassword').value, status: $('admNewStatus').value, is_admin: $('admNewIsAdmin').checked }) }); $('adminCreateUserBackdrop').classList.add('hidden'); loadAdminUsers(); };
+if ($('adminCreateUserForm')) $('adminCreateUserForm').onsubmit = async e => {
+  e.preventDefault();
+  await fetch('/api/admin/users/create', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: $('admNewFullName').value.trim(), username: $('admNewUsername').value.trim(),
+      email: $('admNewEmail').value.trim(), password: $('admNewPassword').value,
+      status: $('admNewStatus').value, is_admin: $('admNewIsAdmin').checked
+    })
+  });
+  $('adminCreateUserBackdrop').classList.add('hidden');
+  loadAdminUsers();
+};
 </script>
 </body>
 </html>
