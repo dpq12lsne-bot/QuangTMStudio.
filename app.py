@@ -6326,13 +6326,20 @@ async def api_reup_video(
         elif video_url_input.strip().startswith("http"):
             import yt_dlp
             out_tmpl = os.path.join(work_dir, "dl.%(ext)s")
-            with yt_dlp.YoutubeDL({
+            cookie_file, proxy_url, http_headers = _get_yt_dlp_runtime_extras(video_url_input.strip())
+            reup_ydl_opts = {
                 "format": "bestvideo[height<=2160]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[ext=mp4]/best",
                 "merge_output_format": "mp4",
                 "outtmpl": out_tmpl,
                 "noplaylist": True,
                 "quiet": True,
-            }) as ydl:
+                "http_headers": http_headers,
+            }
+            if cookie_file and os.path.exists(cookie_file):
+                reup_ydl_opts["cookiefile"] = cookie_file
+            if proxy_url:
+                reup_ydl_opts["proxy"] = proxy_url
+            with yt_dlp.YoutubeDL(reup_ydl_opts) as ydl:
                 ydl.extract_info(video_url_input.strip(), download=True)
             in_path = None
             for fn in os.listdir(work_dir):
