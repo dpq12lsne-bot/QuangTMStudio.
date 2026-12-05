@@ -2892,17 +2892,30 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
     cookie_file = ""
     if raw_cookies:
         decoded_cookies = raw_cookies
-        # Cho phép dán nội dung Netscape hoặc giá trị Base64 của nội dung đó.
-        if "\\t" not in raw_cookies and "\\n" not in raw_cookies and not raw_cookies.startswith("#"):
+        # Nhận cả nội dung Netscape có TAB/newline thật và chuỗi escape
+        # (\\t, \\n) thường xuất hiện khi nội dung được lưu qua JSON.
+        has_real_delimiters = ("\t" in raw_cookies) or ("\n" in raw_cookies) or ("\r" in raw_cookies)
+        if not has_real_delimiters and not raw_cookies.lstrip().startswith("#"):
             try:
                 candidate = base64.b64decode(raw_cookies, validate=True).decode("utf-8")
-                if "youtube.com" in candidate or "Netscape" in candidate or "\\t" in candidate:
+                if "youtube.com" in candidate or "Netscape" in candidate or "\t" in candidate:
                     decoded_cookies = candidate
             except Exception:
                 pass
 
-        decoded_cookies = decoded_cookies.replace("\\\\n", "\\n").replace("\\\\t", "\\t").strip()
-        # Từ chối dữ liệu không giống định dạng Netscape để tránh yt-dlp đọc sai.
+        # Chuẩn hóa chuỗi escape thành ký tự phân cách thực.
+        decoded_cookies = (
+            decoded_cookies
+            .replace("\\r\\n", "\n")
+            .replace("\\n", "\n")
+            .replace("\\r", "\n")
+            .replace("\\t", "\t")
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .strip()
+        )
+
+        # Netscape cookie rows có 7 cột phân cách bằng TAB thật.
         valid_rows = []
         for line in decoded_cookies.splitlines():
             if not line.strip():
@@ -2910,15 +2923,15 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
             if line.lstrip().startswith("#"):
                 valid_rows.append(line)
                 continue
-            cols = line.split("\\t")
+            cols = line.split("\t")
             if len(cols) >= 7:
                 valid_rows.append(line)
 
         if any(not row.lstrip().startswith("#") for row in valid_rows):
             os.makedirs("temp", exist_ok=True)
             cookie_file = os.path.join("temp", "cookies_runtime.txt")
-            with open(cookie_file, "w", encoding="utf-8") as cf:
-                cf.write("\\n".join(valid_rows) + "\\n")
+            with open(cookie_file, "w", encoding="utf-8", newline="\n") as cf:
+                cf.write("\n".join(valid_rows) + "\n")
 
     headers = {
         "User-Agent": (
