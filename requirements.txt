@@ -1,11 +1,11 @@
-fastapi>=0.115.0,<0.120.0
-starlette>=0.40.0,<0.46.0
+fastapi
 uvicorn
 python-multipart
 google-genai
 edge-tts
 gTTS
 pydub
+audioop-lts; python_version >= "3.13"
 yt-dlp
 httpx
 numpy

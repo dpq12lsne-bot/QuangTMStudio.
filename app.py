@@ -31,9 +31,9 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v15.3")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v17.6")
 
-for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "temp", "previews"]:
+for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
 
 # Tự động dò tìm bộ mã hóa GPU phần cứng (NVIDIA NVENC / Intel QSV / AMD AMF) 1 lần duy nhất
@@ -184,28 +184,63 @@ VOICE_CATALOG = {
 
 STYLE_GUIDES = {
     "hh3d": (
-        "Văn phong THUYẾT MINH HOẠT HÌNH 3D TRUNG QUỐC (DONGHUA / HH3DPANDA / TU TIÊN - HUYỀN HUYỄN): "
+        "Văn phong THUYẾT MINH HOẠT HÌNH 3D TRUNG QUỐC (DONGHUA / HH3D / TU TIÊN - HUYỀN HUYỄN): "
         "Giọng kể truyền cảm, hào sảng, kịch tính, nhịp điệu dồn dập khi giao chiến và sâu lắng khi tâm tình. "
         "Dùng từ Hán Việt chuẩn mực, đắt giá (cảnh giới, linh khí, tông môn, bổn tọa, tại hạ, đạo hữu, tiền bối, vãn bối, sát khí, phá vỡ phong ấn...). "
-        "Chuyển hóa các câu thoại rời rạc thành lời thuyết minh dẫn truyện tự nhiên, mượt mà, cuốn hút người xem như các trang web HH3D chuyên nghiệp."
+        "Dịch đầy đủ 100% nội dung từng câu thoại, không cắt xén ý."
+    ),
+    "review": (
+        "Văn phong REVIEW & TÓM TẮT PHIM CUỐN HÚT: "
+        "Dẫn dắt mạch lạc, súc tích, nhấn nhá cao trào, giữ chân người xem từ đầu đến cuối nhưng vẫn bám sát đầy đủ từng câu gốc."
+    ),
+    "cotrang": (
+        "Văn phong PHIM CỔ TRANG / KIẾM HIỆP / CUNG ĐẤU: "
+        "Từ ngữ Hán Việt trang trọng, khí phách; xưng hô chuẩn xác (huynh-muội, sư huynh, sư tôn, tại hạ, bổn tọa, công tử, cô nương, trẫm, bệ hạ)."
+    ),
+    "hiendai": (
+        "Văn phong PHIM HIỆN ĐẠI / NGÔN TÌNH / ĐÔ THỊ: "
+        "Tự nhiên như người Việt nói chuyện đời thường (anh-em, tôi-cậu, mày-tao khi xung đột), giàu cảm xúc, không dịch thô cứng."
+    ),
+    "hanhdong": (
+        "Văn phong PHIM HÀNH ĐỘNG / GIANG HỒ / HÌNH SỰ: "
+        "Câu gọn, dứt khoát, mạnh mẽ, nhịp nhanh, tạo cao trào kịch tính."
+    ),
+    "kinhdi": (
+        "Văn phong PHIM KINH DỊ / TRINH THÁM / BÍ ẨN: "
+        "Giọng điệu u ám, hồi hộp, gợi mở sự tò mò và rùng rợn theo từng tình tiết."
+    ),
+    "haihuoc": (
+        "Văn phong HÀI HƯỚC / GIẢI TRÍ / CHẾ HÀI DUYÊN DÁNG: "
+        "Dùng từ ngữ trẻ trung, dí dỏm, bắt trend tự nhiên nhưng vẫn giữ trọn ý nghĩa câu gốc."
+    ),
+    "truyen_cam": (
+        "Văn phong KỂ CHUYỆN TRUYỀN CẢM / TÂM LÝ SÂU LẮNG: "
+        "Nhẹ nhàng, ấm áp, chạm tới cảm xúc người nghe, ngắt nhịp mềm mại."
+    ),
+    "tai_lieu": (
+        "Văn phong PHIM TÀI LIỆU / KHOA HỌC / KHÁM PHÁ: "
+        "Chuẩn xác, khách quan, mạch lạc như biên tập viên kênh Discovery / National Geographic."
+    ),
+    "tin_tuc": (
+        "Văn phong BẢN TIN THỜI SỰ / PHÓNG SỰ TRUYỀN HÌNH: "
+        "Trang trọng, rõ ràng, dứt khoát, chuẩn phát thanh viên."
+    ),
+    "anime_jp": (
+        "Văn phong ANIME NHẬT BẢN (SHONEN / ISEKAI / HỌC ĐƯỜNG): "
+        "Trẻ trung, nhiệt huyết, giữ đúng sắc thái kính ngữ & tinh thần anime Nhật."
+    ),
+    "kdrama": (
+        "Văn phong PHIM HÀN QUỐC (K-DRAMA / TỔNG TÀI / GIA ĐÌNH): "
+        "Ngọt ngào, kịch tính cao trào, xưng hô đúng ngữ cảnh Hàn Quốc (anh-em, chủ tịch, giám đốc, tiền bối)."
+    ),
+    "sat_nghia": (
+        "Văn phong DỊCH SÁT NGHĨA 100% NGUYÊN TÁC: "
+        "Chuyển ngữ trung thành tuyệt đối từng từ, từng câu thoại gốc, không thêm bớt, không phóng tác."
     ),
     "auto": (
         "Tự động nhận diện thể loại phim (Hoạt hình 3D tu tiên, cổ trang, hiện đại, hành động...) và dùng văn phong thuyết minh/lồng tiếng truyền cảm, "
-        "mượt mà, giàu cảm xúc như biên tập viên đài truyền hình và các trang phim lớn."
+        "mượt mà, giàu cảm xúc, đầy đủ 100% nội dung."
     ),
-    "cotrang": (
-        "Văn phong PHIM CỔ TRANG / TIÊN HIỆP / KIẾM HIỆP: từ ngữ Hán Việt trang trọng, khí phách; xưng hô chuẩn xác (huynh-muội, sư huynh, sư tôn, tại hạ, bổn tọa, công tử, cô nương, trẫm, bệ hạ). "
-        "Ngắt nhịp giàu cảm xúc, lôi cuốn."
-    ),
-    "hiendai": (
-        "Văn phong PHIM HIỆN ĐẠI / NGÔN TÌNH: tự nhiên như người Việt nói chuyện đời thường (anh-em, tôi-cậu, mày-tao khi xung đột), giàu cảm xúc, không dịch thô cứng."
-    ),
-    "hanhdong": (
-        "Văn phong PHIM HÀNH ĐỘNG / GIANG HỒ / HÌNH SỰ: câu gọn, dứt khoát, nhịp nhanh, tạo cao trào kịch tính."
-    ),
-    "review": (
-        "Văn phong KỂ CHUYỆN / REVIEW PHIM CUỐN HÚT: dẫn dắt mạch lạc, nhấn nhá cao trào, giữ chân người xem từ đầu đến cuối."
-    )
 }
 
 SOURCE_LANG_NAMES = {
@@ -427,12 +462,12 @@ def prepare_clean_speech_wav(raw_audio: str, clean_wav: str):
 
 
 def extract_original_and_speech_wav(video_path: str, raw_audio: str, clean_wav: str):
-    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) trong ĐÚNG 1 LẦN đọc video."""
+    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) siêu tốc cho cả video dài."""
     subprocess.run(
         [
-            "ffmpeg", "-y", "-i", video_path,
+            "ffmpeg", "-y", "-threads", "0", "-i", video_path,
             "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", raw_audio,
-            "-map", "0:a:0", "-vn", "-af", "highpass=f=80,dynaudnorm", "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1", clean_wav
+            "-map", "0:a:0", "-vn", "-af", "highpass=f=80", "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1", clean_wav
         ],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
@@ -457,7 +492,7 @@ def transcribe_with_groq_whisper(
 ) -> Tuple[List[dict], str]:
     """Nhận diện giọng nói bằng Groq Whisper Large v3 Turbo (chính xác từng câu, chống bịa thoại)."""
     total_dur = get_media_duration(clean_wav)
-    chunk_sec = 480.0  # 8 phút mỗi đoạn (<20MB giới hạn API)
+    chunk_sec = 300.0  # 5 phút mỗi đoạn để xử lý song song nhanh hơn cho video dài
     num_chunks = max(1, int(math.ceil(total_dur / chunk_sec))) if total_dur > 0 else 1
 
     def process_chunk(idx: int):
@@ -466,7 +501,7 @@ def transcribe_with_groq_whisper(
         cmd = ["ffmpeg", "-y", "-ss", str(offset), "-i", clean_wav]
         if num_chunks > 1:
             cmd += ["-t", str(chunk_sec)]
-        cmd += ["-ar", "16000", "-ac", "1", "-b:a", "48k", chunk_mp3]
+        cmd += ["-ar", "16000", "-ac", "1", "-b:a", "32k", chunk_mp3]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         data = {
@@ -512,7 +547,7 @@ def transcribe_with_groq_whisper(
 
     chunk_results = {}
     detected_lang = source_lang
-    with ThreadPoolExecutor(max_workers=min(3, num_chunks)) as ex:
+    with ThreadPoolExecutor(max_workers=min(4, num_chunks)) as ex:
         for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
             chunk_results[idx] = segs_out
             if idx == 0 and lang_found:
@@ -553,7 +588,7 @@ def transcribe_with_local_whisper(
             language=lang_arg,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 220, "speech_pad_ms": 220},
-            beam_size=2,
+            beam_size=1,
             best_of=1,
             condition_on_previous_text=False,
             no_speech_threshold=0.78,
@@ -796,6 +831,109 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
     return merged
 
 
+# ==============================================================================
+# ZERO-OVERLOAD AI ORCHESTRATOR (v17.6): MULTI-KEY + COOLDOWN + ADAPTIVE PACER
+# ==============================================================================
+import threading
+import random
+
+LLM_CONCURRENCY_SEM = threading.Semaphore(3)
+_PACE_LOCK = threading.Lock()
+_LAST_CALL_TS: Dict[str, float] = {}
+_MIN_GAP_SEC: Dict[str, float] = {}
+_MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
+_DEAD_MODELS: set = set()
+
+
+def _split_api_keys(raw_keys: str) -> List[str]:
+    """Hỗ trợ nhập 1 hoặc nhiều API Key (phân tách bằng dấu phẩy, chấm phẩy hoặc xuống dòng) để tự động xoay vòng."""
+    if not raw_keys:
+        return []
+    parts = [k.strip() for k in re.split(r"[\s,;]+", str(raw_keys)) if k.strip()]
+    seen = []
+    for p in parts:
+        if p not in seen:
+            seen.append(p)
+    return seen
+
+
+def _key_tag(k: str) -> str:
+    return hashlib.md5(k.encode("utf-8")).hexdigest()[:8]
+
+
+def _is_model_ready(provider: str, key_id: str, model_id: str) -> bool:
+    if f"{provider}:{model_id}" in _DEAD_MODELS:
+        return False
+    cd_key = f"{provider}:{key_id}:{model_id}"
+    return time.time() >= _MODEL_COOLDOWN_UNTIL.get(cd_key, 0.0)
+
+
+def _mark_cooldown(provider: str, key_id: str, model_id: str, seconds: float):
+    cd_key = f"{provider}:{key_id}:{model_id}"
+    _MODEL_COOLDOWN_UNTIL[cd_key] = max(_MODEL_COOLDOWN_UNTIL.get(cd_key, 0.0), time.time() + seconds)
+    slot_key = f"{provider}:{key_id}"
+    with _PACE_LOCK:
+        _MIN_GAP_SEC[slot_key] = min(3.5, max(_MIN_GAP_SEC.get(slot_key, 1.0), 2.2))
+
+
+def _mark_success(provider: str, key_id: str):
+    slot_key = f"{provider}:{key_id}"
+    with _PACE_LOCK:
+        cur = _MIN_GAP_SEC.get(slot_key, 1.0)
+        _MIN_GAP_SEC[slot_key] = max(0.75, cur * 0.9)
+
+
+def _pace_api_slot(provider: str, key_id: str):
+    """Giãn nhịp nhẹ theo từng API Key để không bao giờ bị bắn dồn vượt giới hạn RPM."""
+    slot_key = f"{provider}:{key_id}"
+    with _PACE_LOCK:
+        now = time.time()
+        gap = _MIN_GAP_SEC.get(slot_key, 0.9 if provider == "groq" else 1.2)
+        last = _LAST_CALL_TS.get(slot_key, 0.0)
+        wait_needed = (last + gap) - now
+        if wait_needed > 0:
+            _LAST_CALL_TS[slot_key] = now + wait_needed
+        else:
+            _LAST_CALL_TS[slot_key] = now
+    if wait_needed > 0:
+        time.sleep(wait_needed)
+
+
+def _normalize_llm_dict(obj: Any) -> dict:
+    if isinstance(obj, list):
+        return {"translations": obj, "items": obj}
+    if isinstance(obj, dict):
+        return obj
+    return {}
+
+
+def _call_groq_once(gkey: str, g_model: str, prompt_text: str, temperature: float) -> Tuple[Optional[dict], int, str]:
+    kid = _key_tag(gkey)
+    _pace_api_slot("groq", kid)
+    with httpx.Client(timeout=90.0) as hclient:
+        gresp = hclient.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {gkey}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": g_model,
+                "messages": [
+                    {"role": "system", "content": "Bạn là chuyên gia biên tập thuyết minh phim. Chỉ trả về JSON hợp lệ theo đúng schema, dịch đủ 100% câu, súc tích sát tình tiết phim."},
+                    {"role": "user", "content": prompt_text},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": temperature,
+            }
+        )
+    if gresp.status_code == 200:
+        _mark_success("groq", kid)
+        content = gresp.json()["choices"][0]["message"]["content"]
+        return _normalize_llm_dict(parse_json_safely(content)), 200, ""
+    return None, gresp.status_code, gresp.text[:180]
+
+
 def generate_json_resilient(
     job_id: str,
     api_key: str,
@@ -806,100 +944,116 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Gọi AI dịch thuật siêu bền bỉ:
-    1. Nếu bật Siêu Tốc & có Groq API Key, ưu tiên Llama 3.3 70B (<2 giây/lô).
-    2. Thử model chính (`gemini-3.5-flash-lite`) tối đa 3 lần (tự chờ 3s, 6s nếu gặp 503 quá tải).
-    3. Nếu vẫn nghẽn 503, tự động chuyển sang chuỗi model Gemini dự phòng (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`).
+    Bộ điều phối AI chống quá tải tuyệt đối (v17.6):
+    - Xoay vòng đa API Key (hỗ trợ nhiều Gemini Key & Groq Key) + theo dõi sức khỏe & thời gian nghỉ (cooldown) từng model.
+    - Tự loại bỏ vĩnh viễn model trả về 404 trong phiên để không tốn thời gian thử lại vô ích.
+    - Điều tiết nhịp gọi (Adaptive Pacer) + backoff ngẫu nhiên giúp chạy phim dài 30–120 phút mượt mà không sập quá tải.
     """
-    if prefer_groq_turbo and groq_api_key and groq_api_key.strip():
-        try:
-            with httpx.Client(timeout=90.0) as hclient:
-                gresp = hclient.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {groq_api_key.strip()}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": "llama-3.3-70b-versatile",
-                        "messages": [
-                            {"role": "system", "content": "Bạn chỉ trả về JSON hợp lệ theo đúng schema được yêu cầu."},
-                            {"role": "user", "content": prompt_text},
-                        ],
-                        "response_format": {"type": "json_object"},
-                        "temperature": temperature,
-                    }
-                )
-            if gresp.status_code == 200:
-                content = gresp.json()["choices"][0]["message"]["content"]
-                return parse_json_safely(content)
-        except Exception:
-            pass
+    gemini_keys = _split_api_keys(api_key)
+    groq_keys = _split_api_keys(groq_api_key)
 
-    client = genai.Client(api_key=api_key)
-    candidates = []
-    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
+    gemini_models = []
+    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview"]:
         m = (m or "").strip()
-        if m and m not in candidates:
-            candidates.append(m)
+        if m and m not in gemini_models:
+            gemini_models.append(m)
+    groq_models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
-    last_err = None
-    for m_idx, model_id in enumerate(candidates):
-        max_tries = 3 if m_idx == 0 else 2
-        for attempt in range(max_tries):
-            try:
-                if attempt > 0 or m_idx > 0:
-                    add_log(job_id, f"Đang thử dịch với {model_id} (lần {attempt + 1})...")
-                resp = client.models.generate_content(
-                    model=model_id,
-                    contents=prompt_text,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=temperature,
-                    )
-                )
-                return parse_json_safely(resp.text)
-            except Exception as ex:
-                last_err = ex
-                err_str = str(ex)
-                is_overload = any(k in err_str for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded", "high demand"))
-                is_not_found = ("404" in err_str or "NOT_FOUND" in err_str)
-                if is_not_found:
-                    break
-                if is_overload and attempt < max_tries - 1:
-                    wait_s = 3 * (attempt + 1)
-                    add_log(job_id, f"Server {model_id} đang quá tải tạm thời, tự động thử lại sau {wait_s}s...")
-                    jobs[job_id]["message"] = f"Máy chủ AI đang đông, tự thử lại sau {wait_s}s..."
-                    time.sleep(wait_s)
-                    continue
-                break
+    with LLM_CONCURRENCY_SEM:
+        last_err = ""
+        # Tối đa 2 vòng quét toàn bộ hệ sinh thái model & key (vòng 2 chỉ chạy sau khi giãn nhịp thông minh)
+        for wave in range(2):
+            # 1. Nếu bật Siêu tốc & có Groq Key, thử Groq trước (siêu nhanh < 1.5s/lô)
+            if prefer_groq_turbo and groq_keys:
+                for g_model in groq_models:
+                    for gkey in groq_keys:
+                        gid = _key_tag(gkey)
+                        if not _is_model_ready("groq", gid, g_model):
+                            continue
+                        try:
+                            res_d, st_code, err_txt = _call_groq_once(gkey, g_model, prompt_text, temperature)
+                            if res_d is not None:
+                                return res_d
+                            last_err = f"Groq {st_code}: {err_txt}"
+                            if st_code == 404:
+                                _DEAD_MODELS.add(f"groq:{g_model}")
+                            elif st_code in (429, 503, 502):
+                                _mark_cooldown("groq", gid, g_model, 45.0 if st_code == 429 else 25.0)
+                        except Exception as gx:
+                            last_err = str(gx)[:140]
+                            _mark_cooldown("groq", gid, g_model, 15.0)
 
-    # Dự phòng cuối cùng: nếu có Groq API Key thì dịch siêu tốc bằng Llama 3.3 70B Versatile
-    if groq_api_key and groq_api_key.strip():
-        add_log(job_id, "Gemini đang nghẽn cao điểm, tự động chuyển sang Groq Llama-3.3-70B để dịch ngay...")
-        jobs[job_id]["message"] = "Đang dịch dự phòng siêu tốc qua Groq Llama-3.3-70B..."
-        with httpx.Client(timeout=120.0) as hclient:
-            gresp = hclient.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {groq_api_key.strip()}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": "llama-3.3-70b-versatile",
-                    "messages": [
-                        {"role": "system", "content": "Bạn chỉ trả về JSON hợp lệ theo đúng schema được yêu cầu."},
-                        {"role": "user", "content": prompt_text},
-                    ],
-                    "response_format": {"type": "json_object"},
-                    "temperature": temperature,
-                }
-            )
-        if gresp.status_code == 200:
-            content = gresp.json()["choices"][0]["message"]["content"]
-            return parse_json_safely(content)
+            # 2. Quét toàn bộ các cặp (Model Gemini khỏe mạnh × Gemini API Key)
+            if gemini_keys:
+                for model_id in gemini_models:
+                    if f"gemini:{model_id}" in _DEAD_MODELS:
+                        continue
+                    for gkey in gemini_keys:
+                        kid = _key_tag(gkey)
+                        if not _is_model_ready("gemini", kid, model_id):
+                            continue
+                        try:
+                            _pace_api_slot("gemini", kid)
+                            client = genai.Client(api_key=gkey)
+                            resp = client.models.generate_content(
+                                model=model_id,
+                                contents=prompt_text,
+                                config=types.GenerateContentConfig(
+                                    response_mime_type="application/json",
+                                    temperature=temperature,
+                                )
+                            )
+                            _mark_success("gemini", kid)
+                            return _normalize_llm_dict(parse_json_safely(resp.text))
+                        except Exception as ex:
+                            err_str = str(ex)
+                            last_err = err_str[:160]
+                            if "404" in err_str or "NOT_FOUND" in err_str:
+                                _DEAD_MODELS.add(f"gemini:{model_id}")
+                                break
+                            if any(k in err_str for k in ("429", "RESOURCE_EXHAUSTED", "quota")):
+                                _mark_cooldown("gemini", kid, model_id, 55.0)
+                                add_log(job_id, f"🛡️ {model_id} chạm giới hạn tạm thời → tự động chuyển sang model/key dự phòng...")
+                                continue
+                            if any(k in err_str for k in ("503", "UNAVAILABLE", "overloaded", "high demand", "timeout", "DEADLINE")):
+                                _mark_cooldown("gemini", kid, model_id, 30.0)
+                                add_log(job_id, f"🛡️ {model_id} đang đông → tự chuyển sang luồng dự phòng khỏe mạnh...")
+                                continue
+                            time.sleep(0.8)
 
-    raise RuntimeError(f"Máy chủ AI đang quá tải tạm thời ({str(last_err)[:160]}). Hãy thử lại sau 30 giây hoặc dán thêm Groq Key miễn phí.")
+            # 3. Dự phòng chéo sang Groq (khi chưa thử Groq ở bước 1)
+            if (not prefer_groq_turbo) and groq_keys:
+                for g_model in groq_models:
+                    for gkey in groq_keys:
+                        gid = _key_tag(gkey)
+                        if not _is_model_ready("groq", gid, g_model):
+                            continue
+                        try:
+                            add_log(job_id, f"⚡ Chuyển sang luồng dự phòng siêu tốc Groq ({g_model})...")
+                            res_d, st_code, err_txt = _call_groq_once(gkey, g_model, prompt_text, temperature)
+                            if res_d is not None:
+                                return res_d
+                            last_err = f"Groq {st_code}: {err_txt}"
+                            if st_code in (429, 503):
+                                _mark_cooldown("groq", gid, g_model, 45.0)
+                        except Exception as gx:
+                            last_err = str(gx)[:140]
+
+            # Nếu toàn bộ các model đang trong cooldown ở vòng 1, đợi ngắn rồi mở khóa để thử vòng 2
+            if wave == 0:
+                wait_s = round(6.0 + random.uniform(1.0, 3.0), 1)
+                add_log(job_id, f"⏳ Các máy chủ AI đang đông cao điểm, tự động giãn nhịp {wait_s}s để tránh lỗi quá tải...")
+                if job_id in jobs:
+                    jobs[job_id]["message"] = f"🛡️ Đang tự động điều tiết nhịp AI ({wait_s:.0f}s) để chống quá tải..."
+                time.sleep(wait_s)
+                now_t = time.time()
+                for ck in list(_MODEL_COOLDOWN_UNTIL.keys()):
+                    _MODEL_COOLDOWN_UNTIL[ck] = min(_MODEL_COOLDOWN_UNTIL[ck], now_t)
+
+    raise RuntimeError(
+        f"Tất cả model/key AI đều đang tạm chạm hạn mức ({last_err[:110]}). "
+        "Các lô đã dịch đã được lưu đệm — bạn chỉ cần bấm Tạo Thuyết Minh lại (hoặc thêm 1–2 Gemini/Groq Key dự phòng trong Cài đặt) để chạy tiếp ngay!"
+    )
 
 
 def translate_segments_grounded(
@@ -929,8 +1083,8 @@ def translate_segments_grounded(
     # Giữ đoạn thoại gọn (tối đa 7.2s) để giọng đọc luôn bắt sát từng lượt nói của nhân vật
     merged_segments = merge_adjacent_raw_segments(
         raw_segments,
-        max_gap_sec=0.55 if mode == "voiceover" else 0.40,
-        max_merged_sec=7.2 if mode == "voiceover" else 5.8,
+        max_gap_sec=0.45 if mode == "voiceover" else 0.35,
+        max_merged_sec=6.2 if mode == "voiceover" else 5.2,
     )
     add_log(job_id, f"Đã tối ưu nhịp thoại: {len(raw_segments)} mẩu → {len(merged_segments)} câu thuyết minh trọn ý.")
 
@@ -938,7 +1092,7 @@ def translate_segments_grounded(
     lang_label = "Tiếng Việt" if target_lang == "vi" else "Tiếng Anh (English)"
 
     turbo_speed = bool(settings.get("turbo_speed", True))
-    batch_size = 36
+    batch_size = 32
     num_batches = math.ceil(len(merged_segments) / batch_size)
 
     final_script = {
@@ -1047,7 +1201,7 @@ YÊU CẦU BIÊN TẬP THUYẾT MINH CUỐN HÚT & ĐẦY ĐỦ 100%:
 2. Áp dụng phong cách: {style_desc}
 3. Đề xuất nhịp đọc `speed` cho từng câu (0.95 sâu lắng, 1.02 bình thường, 1.12 cao trào).
 4. Tất cả các câu dùng speaker là `"NARRATOR"`.
-5. QUY TẮC BẮT KỊP LỜI THOẠI: Mỗi câu tiếng Việt phải **súc tích, đắt ý, vừa khít `dur_sec` giây** (tối đa `max_words` từ) để giọng đọc bắt kịp khẩu hình và nhịp chuyển cảnh của nhân vật!
+5. QUY TẮC ĐỦ 100% Ý & BẮT KỊP NHỊP: Dịch **đầy đủ 100% nội dung và thông tin** của câu gốc (tuyệt đối KHÔNG được cắt bỏ ý, không nuốt chữ, không tóm tắt làm mất nội dung), diễn đạt tự nhiên, gọn gàng vừa nhịp `dur_sec` giây!
 6. Tạo thêm `viral_hook` (tiêu đề giật tít dưới 12 từ) và `hashtags` (5 hashtag xu hướng).
 
 Chỉ trả về JSON hợp lệ:
@@ -1061,17 +1215,50 @@ Chỉ trả về JSON hợp lệ:
 }}
 """
 
-        parsed = generate_json_resilient(
-            job_id=job_id,
-            api_key=api_key,
-            groq_api_key=groq_api_key,
-            primary_model=model_name,
-            prompt_text=trans_prompt,
-            temperature=0.28,
-            prefer_groq_turbo=turbo_speed,
-        )
+        # Kiểm tra bộ nhớ đệm dịch thuật trên đĩa (chạy lại / tiếp tục phim dài trong 0ms, không tốn quota AI!)
+        b_hash = hashlib.md5(
+            json.dumps({
+                "m": mode, "s": style, "tl": target_lang, "g": glossary,
+                "in": [x["orig"] for x in numbered_input]
+            }, ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        b_cache_path = os.path.join("cache", "trans_cache", f"tr_{b_hash}.json")
+        parsed = None
+        if os.path.exists(b_cache_path):
+            try:
+                with open(b_cache_path, "r", encoding="utf-8") as bcf:
+                    cached_obj = json.load(bcf)
+                if isinstance(cached_obj, dict) and (cached_obj.get("translations") or cached_obj.get("dialogues")):
+                    parsed = cached_obj
+                    add_log(job_id, f"⚡ Lô {b_idx + 1}: Nạp tức thì kịch bản từ bộ nhớ đệm (0ms)!")
+            except Exception:
+                parsed = None
 
-        trans_map = {int(item["id"]): item for item in (parsed.get("translations") or []) if "id" in item}
+        if parsed is None:
+            parsed = generate_json_resilient(
+                job_id=job_id,
+                api_key=api_key,
+                groq_api_key=groq_api_key,
+                primary_model=model_name,
+                prompt_text=trans_prompt,
+                temperature=0.28,
+                prefer_groq_turbo=turbo_speed,
+            )
+        if isinstance(parsed, list):
+            parsed = {"translations": parsed}
+        elif not isinstance(parsed, dict):
+            parsed = {}
+
+        raw_trans_list = parsed.get("translations") or parsed.get("dialogues") or parsed.get("items") or []
+        if not isinstance(raw_trans_list, list):
+            raw_trans_list = []
+        trans_map = {}
+        for item in raw_trans_list:
+            if isinstance(item, dict) and "id" in item:
+                try:
+                    trans_map[int(item["id"])] = item
+                except Exception:
+                    pass
 
         # KIỂM TRA CHỐNG THIẾU LỜI THOẠI (ZERO-MISS VERIFICATION)
         missing_items = []
@@ -1112,11 +1299,28 @@ Trả về JSON duy nhất:
                     temperature=0.2,
                     prefer_groq_turbo=turbo_speed,
                 )
-                for r_item in (retry_parsed.get("translations") or []):
-                    if "id" in r_item and str(r_item.get("text_trans", "")).strip():
-                        trans_map[int(r_item["id"])] = r_item
+                if isinstance(retry_parsed, list):
+                    retry_parsed = {"translations": retry_parsed}
+                elif not isinstance(retry_parsed, dict):
+                    retry_parsed = {}
+                for r_item in (retry_parsed.get("translations") or retry_parsed.get("items") or []):
+                    if isinstance(r_item, dict) and "id" in r_item and str(r_item.get("text_trans", "")).strip():
+                        try:
+                            trans_map[int(r_item["id"])] = r_item
+                        except Exception:
+                            pass
             except Exception as rx:
                 add_log(job_id, f"Cảnh báo dịch bù lô {b_idx + 1}: {str(rx)[:90]}")
+
+        # Lưu đệm lô đã hoàn thiện đủ 100% lời thoại
+        if trans_map:
+            try:
+                cache_to_save = dict(parsed) if isinstance(parsed, dict) else {}
+                cache_to_save["translations"] = list(trans_map.values())
+                with open(b_cache_path, "w", encoding="utf-8") as bcf:
+                    json.dump(cache_to_save, bcf, ensure_ascii=False)
+            except Exception:
+                pass
 
         completed_batches += 1
         jobs[job_id].update({
@@ -1140,8 +1344,20 @@ Trả về JSON duy nhất:
         final_script["viral_hook"] = p0["viral_hook"]
     if p0.get("hashtags"):
         final_script["hashtags"] = p0["hashtags"]
-    if mode == "dubbing":
-        for ck, cv in (p0.get("characters") or {}).items():
+    def _merge_chars_safe(chars_raw: Any):
+        if isinstance(chars_raw, list):
+            pairs = []
+            for idx_c, c_item in enumerate(chars_raw):
+                if isinstance(c_item, dict):
+                    cname = str(c_item.get("id") or c_item.get("speaker") or c_item.get("name") or f"CHAR_{idx_c+1}").strip()
+                    pairs.append((cname, c_item))
+        elif isinstance(chars_raw, dict):
+            pairs = list(chars_raw.items())
+        else:
+            pairs = []
+        for ck, cv in pairs:
+            if not isinstance(cv, dict):
+                cv = {"desc": str(cv)}
             if ck not in final_script["characters"]:
                 v_key = cv.get("voice", "vi_hh3d_nam")
                 if v_key not in VOICE_CATALOG:
@@ -1149,13 +1365,16 @@ Trả về JSON duy nhất:
                 final_script["characters"][ck] = {
                     "desc": cv.get("desc", ck),
                     "voice": v_key,
-                    "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0)), -15, 15))
+                    "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0) or 0), -15, 15))
                 }
+
+    if mode == "dubbing":
+        _merge_chars_safe(p0.get("characters"))
 
     # Chạy SONG SONG toàn bộ các lô còn lại (1..num_batches-1) tối đa 4 luồng!
     if num_batches > 1:
         chars_snap = dict(final_script["characters"])
-        with ThreadPoolExecutor(max_workers=min(4, num_batches - 1)) as pool:
+        with ThreadPoolExecutor(max_workers=min(2, num_batches - 1)) as pool:
             futures = [pool.submit(process_single_batch, bi, chars_snap) for bi in range(1, num_batches)]
             for fut in futures:
                 res_tuple = fut.result()
@@ -1165,20 +1384,13 @@ Trả về JSON duy nhất:
     for b_idx in range(num_batches):
         _, parsed, trans_map, start_i, batch = batch_outputs[b_idx]
         if mode == "dubbing" and b_idx > 0:
-            for ck, cv in (parsed.get("characters") or {}).items():
-                if ck not in final_script["characters"]:
-                    v_key = cv.get("voice", "vi_hh3d_nam")
-                    if v_key not in VOICE_CATALOG:
-                        v_key = "vi_hh3d_nu" if "nu" in str(v_key).lower() or "hoai" in str(v_key).lower() else "vi_hh3d_nam"
-                    final_script["characters"][ck] = {
-                        "desc": cv.get("desc", ck),
-                        "voice": v_key,
-                        "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0)), -15, 15))
-                    }
+            _merge_chars_safe(parsed.get("characters"))
 
         for k, seg in enumerate(batch):
             gid = start_i + k
-            tr = trans_map.get(gid, {})
+            tr = trans_map.get(gid)
+            if not isinstance(tr, dict):
+                tr = {}
             spk = tr.get("speaker") or ("NARRATOR" if mode == "voiceover" else "CHAR_1")
             if spk not in final_script["characters"]:
                 final_script["characters"][spk] = {
@@ -1229,13 +1441,15 @@ def build_smooth_atempo_filters(factor: float) -> List[str]:
     return parts
 
 
-async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct: int = 0) -> str:
-    """Tổng hợp TTS kèm bộ nhớ đệm đĩa (TTS Cache) để xuất lại / câu lặp tức thì trong 0ms."""
+async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct: int = 0, pitch_hz: int = 0) -> str:
+    """Tổng hợp TTS siêu tốc kèm bộ nhớ đệm đĩa (TTS Cache) & chỉnh Pitch bản địa ngay từ Neural TTS."""
     tts_voice, _, _, lang, _ = resolve_voice_preset(voice_key)
-    clamped_rate = int(clamp(rate_pct, -15, 35))
+    clamped_rate = int(clamp(rate_pct, -15, 40))
+    clamped_pitch = int(clamp(pitch_hz, -25, 25))
     rate_str = f"{clamped_rate:+d}%"
+    pitch_str = f"{clamped_pitch:+d}Hz"
 
-    cache_key = hashlib.md5(f"{tts_voice}|{rate_str}|{text}".encode("utf-8")).hexdigest()
+    cache_key = hashlib.md5(f"{tts_voice}|{rate_str}|{pitch_str}|{text}".encode("utf-8")).hexdigest()
     cached_mp3 = os.path.join("cache", "tts_cache", f"{cache_key}.mp3")
     if os.path.exists(cached_mp3) and os.path.getsize(cached_mp3) > 300:
         shutil.copyfile(cached_mp3, raw_path)
@@ -1243,7 +1457,7 @@ async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct:
 
     for _ in range(2):
         try:
-            communicate = edge_tts.Communicate(text, tts_voice, rate=rate_str)
+            communicate = edge_tts.Communicate(text, tts_voice, rate=rate_str, pitch=pitch_str)
             await asyncio.wait_for(communicate.save(raw_path), timeout=12.0)
             if os.path.exists(raw_path) and os.path.getsize(raw_path) > 300:
                 try:
@@ -1252,7 +1466,7 @@ async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct:
                     pass
                 return "edge"
         except Exception:
-            await asyncio.sleep(0.12)
+            await asyncio.sleep(0.10)
 
     tts = gTTS(text=text, lang=lang)
     tts.save(raw_path)
@@ -1303,51 +1517,53 @@ def master_voice_clip_fast_np(
     broadcast_eq: bool = True,
     strict_lip_sync: bool = True,
     global_speed: float = 1.0,
+    pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    HyperSpeed In-Memory Voice Mastering (v14.0):
-    - Giải mã MP3 -> NumPy float32 trực tiếp qua pipe (0 file tạm).
-    - Cắt khoảng lặng đầu/cuối trong 0.1ms bằng NumPy vector.
-    - Chạy ĐÚNG 1 lần FFmpeg pipe xử lý Pitch/Tempo/EQ phòng thu, trả thẳng mảng stereo (N, 2) float32!
+    Turbo 1-Pass In-Memory Voice Mastering (v17.6):
+    - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
+    - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
+      giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
     """
     _, preset_pitch, preset_speed, _, gender = resolve_voice_preset(voice_key)
 
-    # Bước 1: Giải mã nhanh sang mono 44.1kHz float32 trong RAM
-    dec = subprocess.run(
-        ["ffmpeg", "-i", raw_path, "-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "1", "pipe:1"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True
-    )
+    dec_cmd = ["ffmpeg", "-i", raw_path]
+    if broadcast_eq:
+        dec_cmd += [
+            "-af",
+            "highpass=f=85,equalizer=f=2800:width_type=q:width=1.4:g=3.2,"
+            "acompressor=threshold=-20dB:ratio=3:attack=6:release=100:makeup=3.5,alimiter=limit=0.95"
+        ]
+    dec_cmd += ["-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "1", "pipe:1"]
+
+    dec = subprocess.run(dec_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
     mono = np.frombuffer(dec.stdout, dtype=np.float32)
-    if len(mono) < 882:  # < 20ms
+    if len(mono) < 882:
         return np.zeros((0, 2), dtype=np.float32)
 
-    # Bước 2: Cắt khoảng lặng đầu/cuối siêu tốc (-36dBFS ~ 0.0158)
     nz = np.flatnonzero(np.abs(mono) > 0.016)
     if len(nz) > 0:
-        s_idx = max(0, int(nz[0]) - 220)   # giữ 5ms đệm tự nhiên
-        e_idx = min(len(mono), int(nz[-1]) + 440)  # giữ 10ms đuôi tự nhiên
+        s_idx = max(0, int(nz[0]) - 220)
+        e_idx = min(len(mono), int(nz[-1]) + 440)
         mono = mono[s_idx:e_idx]
 
     current_sec = max(0.08, len(mono) / 44100.0)
 
-    total_pitch_pct = clamp(preset_pitch + float(extra_pitch_pct or 0), -20.0, 20.0)
-    if engine_used == "gtts" and gender == "male":
-        total_pitch_pct = clamp(total_pitch_pct - 12.0, -22.0, 10.0)
+    if pitch_handled_natively and engine_used == "edge":
+        total_pitch_pct = 0.0
+    else:
+        total_pitch_pct = clamp(preset_pitch + float(extra_pitch_pct or 0), -20.0, 20.0)
+        if engine_used == "gtts" and gender == "male":
+            total_pitch_pct = clamp(total_pitch_pct - 12.0, -22.0, 10.0)
 
     pitch_factor = 1.0 + (total_pitch_pct / 100.0)
     base_mult = float(base_speed or 1.0) * float(global_speed or 1.0)
     if engine_used != "edge":
         base_mult *= preset_speed
-    desired_speed = clamp(base_mult, 0.96, 1.38)
+    desired_speed = clamp(base_mult, 0.96, 1.40)
 
-    # Tính toán nhịp đọc bám sát thời lượng đoạn thoại gốc (`max_duration_sec`) để không bị trễ nhịp
-    # Lưu ý: nếu `synthesize_raw_tts` đã áp dụng `edge_rate_pct` khi dùng Edge TTS, `current_sec` đã nhanh hơn bản gốc!
-    if engine_used == "edge":
-        effective_base = 1.0
-    else:
-        effective_base = desired_speed
-
-    max_allowed_speed = 1.85 if strict_lip_sync else 1.32
+    effective_base = 1.0 if engine_used == "edge" else desired_speed
+    max_allowed_speed = 1.85 if strict_lip_sync else 1.38
     if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.96):
         target_fit_dur = max(0.25, max_duration_sec * 0.95)
         needed_ratio = current_sec / target_fit_dur
@@ -1365,14 +1581,6 @@ def master_voice_clip_fast_np(
 
     filters.extend(build_smooth_atempo_filters(tempo_comp))
 
-    if broadcast_eq:
-        filters.extend([
-            "highpass=f=85",
-            "equalizer=f=2800:width_type=q:width=1.4:g=3.2",
-            "acompressor=threshold=-20dB:ratio=3:attack=6:release=100:makeup=3.5",
-            "alimiter=limit=0.95"
-        ])
-
     if filters:
         proc = subprocess.run(
             [
@@ -1389,14 +1597,12 @@ def master_voice_clip_fast_np(
     if len(out_mono) == 0:
         return np.zeros((0, 2), dtype=np.float32)
 
-    # Chuẩn hóa âm lượng RMS về -14.2 dBFS trực tiếp trong NumPy
     rms = float(np.sqrt(np.mean(out_mono ** 2)))
     if rms > 1e-4:
         cur_db = 20.0 * math.log10(rms)
         gain_db = clamp(-14.2 - cur_db, -8.0, 12.0)
         out_mono *= float(10.0 ** (gain_db / 20.0))
 
-    # Fade in/out cực ngắn 4ms chống click
     f_len = min(176, len(out_mono) // 4)
     if f_len > 4:
         ramp = np.linspace(0.0, 1.0, f_len, dtype=np.float32)
@@ -1672,19 +1878,19 @@ def render_from_script(
         total_lines = max(len(dialogues), 1)
 
         global_speed = clamp(float(settings.get("global_speed") or 1.12), 0.90, 1.45)
-        add_log(job_id, f"⚡ HyperSpeed TTS 16 luồng + NumPy RAM Mastering cho {len(dialogues)} câu thoại...")
+        add_log(job_id, f"⚡ Turbo TTS 24 luồng + 1-Pass Mastering cho {len(dialogues)} câu thoại...")
         jobs[job_id].update({
             "progress": 64,
             "step": 3,
-            "message": f"⚡ Đang tổng hợp giọng siêu tốc 16 luồng ({len(dialogues)} câu)..."
+            "message": f"⚡ Đang tổng hợp giọng siêu tốc 24 luồng ({len(dialogues)} câu)..."
         })
 
         engines_used = set()
         raw_results: Dict[int, Tuple[np.ndarray, float, float]] = {}
 
         async def synth_parallel():
-            tts_sem = asyncio.Semaphore(16)
-            cpu_sem = asyncio.Semaphore(min(12, max(4, (os.cpu_count() or 4) * 2)))
+            tts_sem = asyncio.Semaphore(24)
+            cpu_sem = asyncio.Semaphore(min(16, max(6, (os.cpu_count() or 4) * 2)))
             completed = 0
 
             async def worker(idx: int, line: dict):
@@ -1711,13 +1917,14 @@ def render_from_script(
                     avail_end = max(end_sec, start_sec + 0.5)
                 avail_dur = max(0.30, avail_end - start_sec)
 
-                _, _, preset_spd, _, _ = resolve_voice_preset(voice_key)
-                edge_rate_pct = int(clamp((preset_spd * global_speed - 1.0) * 100, -5, 32))
+                _, preset_pitch, preset_spd, _, _ = resolve_voice_preset(voice_key)
+                edge_rate_pct = int(clamp((preset_spd * global_speed - 1.0) * 100, -5, 36))
+                native_pitch_hz = int(clamp(round((preset_pitch + float(pitch_pct or 0)) * 1.1), -22, 22))
 
                 raw_mp3 = os.path.join(work_dir, f"raw_{idx}.mp3")
 
                 async with tts_sem:
-                    eng = await synthesize_raw_tts(text, voice_key, raw_mp3, rate_pct=edge_rate_pct)
+                    eng = await synthesize_raw_tts(text, voice_key, raw_mp3, rate_pct=edge_rate_pct, pitch_hz=native_pitch_hz)
                     engines_used.add(eng)
 
                 async with cpu_sem:
@@ -1732,6 +1939,7 @@ def render_from_script(
                         broadcast_eq,
                         strict_lip_sync,
                         1.0 if eng == "edge" else global_speed,
+                        eng == "edge",
                     )
                     raw_results[idx] = (clip_np, start_sec, avail_dur)
 
@@ -1750,14 +1958,27 @@ def render_from_script(
             clip_np, start_sec, avail_dur = raw_results[idx]
             if len(clip_np) == 0:
                 continue
-            max_samples_allowed = int(max(0.25, avail_dur) * sr)
-            if len(clip_np) > max_samples_allowed:
-                # Chỉ cắt phần đuôi thừa cực nhẹ (tối đa 12% cuối nếu vẫn vượt khung) kèm fade-out 15ms để đảm bảo bắt kịp câu kế tiếp
-                trim_cap = max(int(0.88 * len(clip_np)), max_samples_allowed)
-                clip_np = clip_np[:trim_cap].copy()
-                fo = min(660, len(clip_np) // 6)
-                if fo > 4:
-                    clip_np[-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)[:, None]
+            max_samples_allowed = int(max(0.30, avail_dur) * sr)
+            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.35 * sr):
+                # Co giãn tốc độ bằng FFmpeg atempo để giữ NGUYÊN VẸN 100% từng chữ, tuyệt đối không cắt xén đuôi câu!
+                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.42)
+                if ratio_fit > 1.02:
+                    try:
+                        fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
+                        p_fit = subprocess.run(
+                            [
+                                "ffmpeg", "-f", "f32le", "-ar", "44100", "-ac", "2", "-i", "pipe:0",
+                                "-af", fit_filters,
+                                "-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "2", "pipe:1"
+                            ],
+                            input=clip_np.tobytes(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True
+                        )
+                        fitted = np.frombuffer(p_fit.stdout, dtype=np.float32)
+                        n_f = (len(fitted) // 2) * 2
+                        if n_f > 0:
+                            clip_np = fitted[:n_f].reshape(-1, 2).copy()
+                    except Exception:
+                        pass
 
             start_samp = max(0, int(round(start_sec * sr)))
             if placed_clips:
@@ -1766,7 +1987,7 @@ def render_from_script(
                 min_gap = int(0.03 * sr)
                 if start_samp < prev_end + min_gap:
                     # Nếu câu trước hơi dài một chút, chỉ lùi nhẹ tối đa 0.35s để câu sau vẫn bám nhịp gốc
-                    max_shift = int(0.35 * sr)
+                    max_shift = int(0.18 * sr)
                     allowed_start = min(prev_end + min_gap, start_samp + max_shift)
                     start_samp = allowed_start
             placed_clips.append((start_samp, clip_np))
@@ -2167,21 +2388,151 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION SYSTEM (REGISTER / LOGIN / SESSION / CLOUD API SYNC)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v17.6)
 # ==============================================================================
 import secrets
+from fastapi import Request
 
 USERS_DB_FILE = "quangtm_users.json"
 SESSIONS_DB_FILE = "quangtm_sessions.json"
+ADMIN_SETTINGS_FILE = "quangtm_admin_settings.json"
+
+# Tài khoản Admin mặc định cố định (có thể đổi bằng biến môi trường trên Render hoặc đổi mật khẩu trực tiếp trên web)
+DEFAULT_ADMIN_USERNAME = re.sub(r"[^a-zA-Z0-9_.-]", "", os.environ.get("QUANGTM_ADMIN_USER", "dpq12lsne").strip()).lower() or "dpq12lsne"
+DEFAULT_ADMIN_PASSWORD = os.environ.get("QUANGTM_ADMIN_PASS", "0797738108")
+DEFAULT_ADMIN_FULLNAME = os.environ.get("QUANGTM_ADMIN_NAME", "Quản Trị Viên")
+DEFAULT_ADMIN_EMAIL = os.environ.get("QUANGTM_ADMIN_EMAIL", "admin@quangtmstudio.local").strip().lower()
+
+def load_admin_settings() -> Dict[str, Any]:
+    defaults = {"require_approval": True}
+    if not os.path.exists(ADMIN_SETTINGS_FILE):
+        return defaults
+    try:
+        with open(ADMIN_SETTINGS_FILE, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            defaults.update(loaded)
+    except Exception:
+        pass
+    return defaults
+
+def save_admin_settings(data: Dict[str, Any]):
+    with open(ADMIN_SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+SYSTEM_API_CONFIG_FILE = "quangtm_system_api.json"
+
+def load_system_api_config() -> Dict[str, Any]:
+    """Đọc cấu hình API Key & Model dùng chung toàn web (chỉ Admin được chỉnh sửa)."""
+    defaults: Dict[str, Any] = {
+        "gemini_api_key": os.environ.get("GEMINI_API_KEY", "").strip(),
+        "groq_api_key": os.environ.get("GROQ_API_KEY", "").strip(),
+        "gemini_model": "gemini-3.5-flash-lite",
+        "asr_engine": "auto",
+        "whisper_size": "base",
+        "updated_at": "",
+        "updated_by": "",
+    }
+    if os.path.exists(SYSTEM_API_CONFIG_FILE):
+        try:
+            with open(SYSTEM_API_CONFIG_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                defaults.update(loaded)
+        except Exception:
+            pass
+    # Tự động thay thế model 2.0 đã ngừng hoạt động sang gemini-3.5-flash-lite
+    if str(defaults.get("gemini_model") or "").strip() in ("gemini-2.0-flash", "gemini-2.0-flash-lite"):
+        defaults["gemini_model"] = "gemini-3.5-flash-lite"
+    return defaults
+
+def save_system_api_config(data: Dict[str, Any]):
+    with open(SYSTEM_API_CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") -> Tuple[str, str, str, str, str]:
+    cfg = load_system_api_config()
+    g_key = str(cfg.get("gemini_api_key") or "").strip() or str(fallback_gemini or "").strip()
+    q_key = str(cfg.get("groq_api_key") or "").strip() or str(fallback_groq or "").strip()
+    g_mod = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
+    w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
+    return g_key, q_key, g_mod, asr_e, w_sz
+
+
+def _hash_pwd_internal(password: str, salt: str) -> str:
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120000)
+    return dk.hex()
 
 def load_users_db() -> Dict[str, Any]:
-    if not os.path.exists(USERS_DB_FILE):
-        return {}
-    try:
-        with open(USERS_DB_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
+    users: Dict[str, Any] = {}
+    if os.path.exists(USERS_DB_FILE):
+        try:
+            with open(USERS_DB_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                users = loaded
+        except Exception:
+            users = {}
+
+    changed = False
+
+    # Tự động gỡ tài khoản mặc định cũ 'admin' khi nâng cấp sang tài khoản Admin mới
+    if "admin" in users and DEFAULT_ADMIN_USERNAME != "admin":
+        old_adm = users.get("admin")
+        if isinstance(old_adm, dict) and old_adm.get("email") == "admin@quangtmstudio.local":
+            del users["admin"]
+            changed = True
+
+    # Tự động khởi tạo tài khoản Admin mặc định cố định nếu chưa tồn tại
+    if DEFAULT_ADMIN_USERNAME not in users:
+        adm_salt = secrets.token_hex(16)
+        users[DEFAULT_ADMIN_USERNAME] = {
+            "username": DEFAULT_ADMIN_USERNAME,
+            "full_name": DEFAULT_ADMIN_FULLNAME,
+            "email": DEFAULT_ADMIN_EMAIL,
+            "salt": adm_salt,
+            "password_hash": _hash_pwd_internal(DEFAULT_ADMIN_PASSWORD, adm_salt),
+            "role": "Admin",
+            "is_admin": True,
+            "status": "active",
+            "created_at": time.strftime("%d/%m/%Y %H:%M"),
+            "last_login": "",
+            "gemini_api_key": "",
+            "groq_api_key": "",
+            "glossary": "",
+        }
+        changed = True
+
+    for uname, u in users.items():
+        if not isinstance(u, dict):
+            continue
+        if "status" not in u or u["status"] not in ("active", "pending", "locked"):
+            u["status"] = "active"
+            changed = True
+        if "is_admin" not in u:
+            u["is_admin"] = (str(u.get("role", "")).lower() == "admin")
+            changed = True
+        if "last_login" not in u:
+            u["last_login"] = ""
+            changed = True
+
+    # Đảm bảo tài khoản Admin mặc định luôn giữ quyền Admin & trạng thái hoạt động
+    if DEFAULT_ADMIN_USERNAME in users and isinstance(users[DEFAULT_ADMIN_USERNAME], dict):
+        if not users[DEFAULT_ADMIN_USERNAME].get("is_admin"):
+            users[DEFAULT_ADMIN_USERNAME]["is_admin"] = True
+            users[DEFAULT_ADMIN_USERNAME]["role"] = "Admin"
+            changed = True
+        if users[DEFAULT_ADMIN_USERNAME].get("status") != "active":
+            users[DEFAULT_ADMIN_USERNAME]["status"] = "active"
+            changed = True
+
+    if changed:
+        try:
+            save_users_db(users)
+        except Exception:
+            pass
+    return users
 
 def save_users_db(data: Dict[str, Any]):
     with open(USERS_DB_FILE, "w", encoding="utf-8") as f:
@@ -2200,44 +2551,119 @@ def save_sessions_db(data: Dict[str, Any]):
     with open(SESSIONS_DB_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-def verify_session_token(token: str) -> Optional[str]:
-    """Kiểm tra phiên đăng nhập hợp lệ trên máy chủ; trả về username hoặc None nếu chưa đăng nhập."""
+def revoke_user_sessions(username: str) -> int:
+    sessions = load_sessions_db()
+    to_del = [tok for tok, s in sessions.items() if isinstance(s, dict) and s.get("username") == username]
+    for tok in to_del:
+        del sessions[tok]
+    if to_del:
+        save_sessions_db(sessions)
+    return len(to_del)
+
+def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict], str]:
+    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản."""
     tok = str(token or "").strip()
     if not tok:
-        return None
+        return None, None, "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"
     sessions = load_sessions_db()
     sess = sessions.get(tok)
     if not isinstance(sess, dict):
-        return None
+        return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
     uname = str(sess.get("username") or "").strip()
-    if not uname:
-        return None
     users = load_users_db()
-    if uname not in users:
-        return None
+    u = users.get(uname)
+    if not u:
+        return None, None, "Tài khoản không tồn tại hoặc đã bị xóa."
+    st = u.get("status", "active")
+    if st == "locked":
+        revoke_user_sessions(uname)
+        return None, None, "Tài khoản của bạn đã bị Quản trị viên khóa!"
+    if st == "pending":
+        revoke_user_sessions(uname)
+        return None, None, "Tài khoản của bạn đang chờ Quản trị viên duyệt!"
+    return uname, u, ""
+
+def verify_session_token(token: str) -> Optional[str]:
+    uname, _, _ = verify_session_with_status(token)
     return uname
 
-def unauthorized_response():
-    return JSONResponse(
-        {"error": "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"},
-        status_code=401,
-    )
+PUBLIC_API_EXACT = {
+    "/api/auth/register",
+    "/api/auth/login",
+    "/api/auth/me",
+    "/api/auth/logout",
+    "/api/auth/forgot-password",
+    "/api/auth/reset-by-recovery",
+    "/api/auth/registration-policy",
+    "/api/live-stats",
+    "/api/system-info",
+    "/api/anime-posters",
+}
+
+@app.middleware("http")
+async def require_login_api_middleware(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/") or path in PUBLIC_API_EXACT:
+        return await call_next(request)
+
+    tok = (
+        request.headers.get("X-Auth-Token")
+        or request.query_params.get("token")
+        or request.query_params.get("auth_token")
+        or ""
+    ).strip()
+
+    if not tok:
+        ctype = (request.headers.get("content-type") or "").lower()
+        if "application/json" in ctype:
+            try:
+                raw_b = await request.body()
+                if raw_b:
+                    data_j = json.loads(raw_b.decode("utf-8", errors="ignore"))
+                    if isinstance(data_j, dict):
+                        tok = str(data_j.get("auth_token") or data_j.get("token") or "").strip()
+            except Exception:
+                pass
+
+
+    uname, user_obj, err_msg = verify_session_with_status(tok)
+    if not uname or not user_obj:
+        return JSONResponse({"error": err_msg}, status_code=401)
+
+    if path.startswith("/api/admin/") and not user_obj.get("is_admin"):
+        return JSONResponse(
+            {"error": "Bạn không có quyền Quản trị viên (Admin) để truy cập mục này!"},
+            status_code=403,
+        )
+
+    request.state.username = uname
+    request.state.user = user_obj
+    return await call_next(request)
 
 def hash_user_password(password: str, salt: str) -> str:
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120000)
     return dk.hex()
 
 def public_user_dict(u: dict) -> dict:
+    is_adm = bool(u.get("is_admin", False))
     return {
         "username": u.get("username", ""),
         "full_name": u.get("full_name") or u.get("username", ""),
         "email": u.get("email", ""),
-        "role": u.get("role", "Thành viên Studio"),
+        "role": "Admin" if is_adm else (u.get("role") or "Creator Pro"),
+        "is_admin": is_adm,
+        "status": u.get("status", "active"),
         "created_at": u.get("created_at", ""),
-        "gemini_api_key": u.get("gemini_api_key", ""),
-        "groq_api_key": u.get("groq_api_key", ""),
+        "last_login": u.get("last_login", ""),
+        "gemini_api_key": u.get("gemini_api_key", "") if is_adm else "",
+        "groq_api_key": u.get("groq_api_key", "") if is_adm else "",
         "glossary": u.get("glossary", ""),
     }
+
+@app.get("/api/auth/registration-policy")
+async def api_auth_registration_policy():
+    cfg = load_admin_settings()
+    return JSONResponse({"require_approval": bool(cfg.get("require_approval", True))})
 
 @app.post("/api/auth/register")
 async def api_auth_register(payload: Dict[str, Any] = Body(...)):
@@ -2257,6 +2683,15 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
     if email and any(u.get("email") == email for u in users.values()):
         return JSONResponse({"error": "Email này đã được đăng ký tài khoản!"}, status_code=400)
 
+    is_first_user = (len(users) == 0)
+    env_admin = os.environ.get("QUANGTM_ADMIN_USER", "").strip().lower()
+    is_admin = is_first_user or (bool(env_admin) and username == env_admin)
+
+    admin_cfg = load_admin_settings()
+    need_approval = bool(admin_cfg.get("require_approval", True)) and (not is_admin)
+    init_status = "pending" if need_approval else "active"
+
+    now_str = time.strftime("%d/%m/%Y %H:%M")
     salt = secrets.token_hex(16)
     pwd_hash = hash_user_password(password, salt)
     user_rec = {
@@ -2265,14 +2700,23 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
         "email": email,
         "salt": salt,
         "password_hash": pwd_hash,
-        "role": "Creator Pro",
-        "created_at": time.strftime("%d/%m/%Y %H:%M"),
+        "role": "Admin" if is_admin else "Creator Pro",
+        "is_admin": is_admin,
+        "status": init_status,
+        "created_at": now_str,
+        "last_login": "" if need_approval else now_str,
         "gemini_api_key": str(payload.get("gemini_api_key", "")).strip(),
         "groq_api_key": str(payload.get("groq_api_key", "")).strip(),
         "glossary": str(payload.get("glossary", "")),
     }
     users[username] = user_rec
     save_users_db(users)
+
+    if need_approval:
+        return JSONResponse({
+            "pending_approval": True,
+            "message": "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) duyệt trước khi sử dụng.",
+        })
 
     token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
@@ -2302,6 +2746,16 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
     if hash_user_password(password, found_user["salt"]) != found_user["password_hash"]:
         return JSONResponse({"error": "Mật khẩu không chính xác!"}, status_code=401)
 
+    st = found_user.get("status", "active")
+    if st == "locked":
+        return JSONResponse({"error": "Tài khoản của bạn đã bị khóa bởi Quản trị viên!"}, status_code=403)
+    if st == "pending":
+        return JSONResponse({"error": "Tài khoản của bạn đang chờ Quản trị viên duyệt. Vui lòng thử lại sau!"}, status_code=403)
+
+    found_user["last_login"] = time.strftime("%d/%m/%Y %H:%M")
+    users[found_user["username"]] = found_user
+    save_users_db(users)
+
     token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
     sessions[token] = {"username": found_user["username"], "created_at": time.time()}
@@ -2311,28 +2765,15 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
 
 @app.get("/api/auth/me")
 async def api_auth_me(token: str = ""):
-    tok = str(token or "").strip()
-    if not tok:
-        return JSONResponse({"authenticated": False})
-    sessions = load_sessions_db()
-    sess = sessions.get(tok)
-    if not sess:
-        return JSONResponse({"authenticated": False})
-    users = load_users_db()
-    u = users.get(sess.get("username", ""))
-    if not u:
-        return JSONResponse({"authenticated": False})
+    uname, u, err_msg = verify_session_with_status(token)
+    if not uname or not u:
+        return JSONResponse({"authenticated": False, "reason": err_msg})
     return JSONResponse({"authenticated": True, "user": public_user_dict(u)})
 
 @app.post("/api/auth/sync-profile")
-async def api_auth_sync_profile(payload: Dict[str, Any] = Body(...)):
-    tok = str(payload.get("token", "")).strip()
-    sessions = load_sessions_db()
-    sess = sessions.get(tok)
-    if not sess:
-        return JSONResponse({"error": "Phiên đăng nhập hết hạn"}, status_code=401)
+async def api_auth_sync_profile(request: Request, payload: Dict[str, Any] = Body(...)):
+    uname = getattr(request.state, "username", "")
     users = load_users_db()
-    uname = sess.get("username", "")
     if uname not in users:
         return JSONResponse({"error": "Không tìm thấy tài khoản"}, status_code=404)
 
@@ -2340,10 +2781,11 @@ async def api_auth_sync_profile(payload: Dict[str, Any] = Body(...)):
         users[uname]["full_name"] = str(payload["full_name"]).strip()[:50]
     if "email" in payload:
         users[uname]["email"] = str(payload["email"]).strip().lower()[:80]
-    if "gemini_api_key" in payload:
-        users[uname]["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
-    if "groq_api_key" in payload:
-        users[uname]["groq_api_key"] = str(payload["groq_api_key"]).strip()
+    if users[uname].get("is_admin"):
+        if "gemini_api_key" in payload:
+            users[uname]["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
+        if "groq_api_key" in payload:
+            users[uname]["groq_api_key"] = str(payload["groq_api_key"]).strip()
     if "glossary" in payload:
         users[uname]["glossary"] = str(payload["glossary"])
     if payload.get("new_password"):
@@ -2357,6 +2799,120 @@ async def api_auth_sync_profile(payload: Dict[str, Any] = Body(...)):
     save_users_db(users)
     return JSONResponse({"ok": True, "user": public_user_dict(users[uname])})
 
+
+RECOVERY_CODES_FILE = "quangtm_recovery_codes.json"
+
+def load_recovery_codes() -> Dict[str, Any]:
+    if not os.path.exists(RECOVERY_CODES_FILE):
+        return {}
+    try:
+        with open(RECOVERY_CODES_FILE, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def save_recovery_codes(data: Dict[str, Any]):
+    with open(RECOVERY_CODES_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+@app.post("/api/auth/forgot-password")
+async def api_auth_forgot_password(payload: Dict[str, Any] = Body(...)):
+    """Bước 1 Quên mật khẩu: Xác minh tên đăng nhập/email và cấp mã khôi phục tạm thời (10 phút) hoặc hướng dẫn Admin."""
+    login_id = str(payload.get("username", "")).strip().lower()
+    email_verify = str(payload.get("email", "")).strip().lower()
+    if not login_id:
+        return JSONResponse({"error": "Vui lòng nhập tên đăng nhập hoặc email của tài khoản!"}, status_code=400)
+
+    users = load_users_db()
+    found_user = users.get(login_id)
+    if not found_user:
+        for u in users.values():
+            if u.get("email") and u.get("email") == login_id:
+                found_user = u
+                break
+
+    if not found_user:
+        return JSONResponse({"error": "Không tìm thấy tài khoản nào khớp với thông tin bạn nhập!"}, status_code=404)
+
+    uname = found_user["username"]
+    reg_email = str(found_user.get("email") or "").strip().lower()
+
+    # Nếu tài khoản có gắn Email, yêu cầu nhập đúng Email để tự cấp mã OTP 6 số đặt lại mật khẩu ngay
+    if reg_email:
+        if not email_verify:
+            return JSONResponse({
+                "need_email": True,
+                "username": uname,
+                "masked_email": reg_email[:2] + "***@" + reg_email.split("@")[-1] if "@" in reg_email else "***",
+                "message": "Tài khoản này có liên kết Email. Hãy nhập chính xác Email đã đăng ký để nhận mã đặt lại mật khẩu ngay.",
+            })
+        if email_verify != reg_email:
+            return JSONResponse({"error": "Email xác minh không khớp với email đã đăng ký của tài khoản này!"}, status_code=400)
+
+        otp_code = f"{secrets.randbelow(900000) + 100000}"
+        codes = load_recovery_codes()
+        codes[uname] = {"code": otp_code, "expires_at": time.time() + 600}
+        save_recovery_codes(codes)
+        return JSONResponse({
+            "otp_issued": True,
+            "username": uname,
+            "recovery_code": otp_code,
+            "message": f"Xác minh Email thành công! Mã khôi phục 6 số của bạn là {otp_code} (hiệu lực 10 phút).",
+        })
+
+    # Nếu tài khoản chưa từng liên kết Email (ví dụ tài khoản tạo nhanh hoặc Admin mặc định)
+    if uname == DEFAULT_ADMIN_USERNAME:
+        return JSONResponse({
+            "admin_guide": True,
+            "message": (
+                f"Tài khoản Quản trị (@{uname}) được bảo vệ trên máy chủ. "
+                f"Chủ sở hữu hãy kiểm tra cấu hình QUANGTM_ADMIN_PASS / app.py hoặc đặt lại trực tiếp trên máy chủ."
+            ),
+        })
+
+    return JSONResponse({
+        "contact_admin": True,
+        "message": (
+            f"Tài khoản @{uname} chưa liên kết Email khôi phục. "
+            f"Hãy liên hệ Quản trị viên (Admin) vào mục 'Quản Trị Admin' → bấm nút '🔑 Đổi MK' bên cạnh @{uname} để đặt lại mật khẩu mới ngay lập tức!"
+        ),
+    })
+
+@app.post("/api/auth/reset-by-recovery")
+async def api_auth_reset_by_recovery(payload: Dict[str, Any] = Body(...)):
+    """Bước 2 Quên mật khẩu: Nhập mã khôi phục 6 số + mật khẩu mới để cập nhật ngay."""
+    uname = str(payload.get("username", "")).strip().lower()
+    code = str(payload.get("code", "")).strip()
+    new_pw = str(payload.get("new_password", ""))
+
+    if not uname or not code:
+        return JSONResponse({"error": "Vui lòng nhập đầy đủ tên tài khoản và mã khôi phục!"}, status_code=400)
+    if len(new_pw) < 6:
+        return JSONResponse({"error": "Mật khẩu mới phải có ít nhất 6 ký tự!"}, status_code=400)
+
+    codes = load_recovery_codes()
+    rec = codes.get(uname)
+    if not isinstance(rec, dict) or rec.get("code") != code:
+        return JSONResponse({"error": "Mã khôi phục không chính xác!"}, status_code=400)
+    if time.time() > float(rec.get("expires_at", 0)):
+        return JSONResponse({"error": "Mã khôi phục đã hết hạn (quá 10 phút). Vui lòng lấy mã mới!"}, status_code=400)
+
+    users = load_users_db()
+    if uname not in users:
+        return JSONResponse({"error": "Tài khoản không tồn tại!"}, status_code=404)
+
+    new_salt = secrets.token_hex(16)
+    users[uname]["salt"] = new_salt
+    users[uname]["password_hash"] = hash_user_password(new_pw, new_salt)
+    save_users_db(users)
+    revoke_user_sessions(uname)
+
+    del codes[uname]
+    save_recovery_codes(codes)
+    return JSONResponse({"ok": True, "message": "Đặt lại mật khẩu thành công! Hãy đăng nhập bằng mật khẩu mới."})
+
+
 @app.post("/api/auth/logout")
 async def api_auth_logout(payload: Dict[str, Any] = Body(...)):
     tok = str(payload.get("token", "")).strip()
@@ -2366,6 +2922,248 @@ async def api_auth_logout(payload: Dict[str, Any] = Body(...)):
         save_sessions_db(sessions)
     return JSONResponse({"ok": True})
 
+# ==============================================================================
+# ADMIN PANEL API ROUTES (CHỈ DÀNH CHO TÀI KHOẢN ADMIN)
+# ==============================================================================
+
+
+@app.get("/api/system/api-config")
+async def api_get_system_api_config(request: Request):
+    user_obj = getattr(request.state, "user", {}) or {}
+    is_adm = bool(user_obj.get("is_admin", False))
+    cfg = load_system_api_config()
+    g_raw = str(cfg.get("gemini_api_key") or "").strip()
+    q_raw = str(cfg.get("groq_api_key") or "").strip()
+    g_count = len(_split_api_keys(g_raw))
+    q_count = len(_split_api_keys(q_raw))
+    return JSONResponse({
+        "ready": (g_count > 0 or q_count > 0),
+        "gemini_count": g_count,
+        "groq_count": q_count,
+        "gemini_api_key": g_raw if is_adm else "",
+        "groq_api_key": q_raw if is_adm else "",
+        "gemini_model": cfg.get("gemini_model") or "gemini-3.5-flash-lite",
+        "asr_engine": cfg.get("asr_engine") or "auto",
+        "whisper_size": cfg.get("whisper_size") or "base",
+        "updated_at": cfg.get("updated_at") or "",
+    })
+
+@app.post("/api/admin/api-config")
+async def api_save_system_api_config(request: Request, payload: Dict[str, Any] = Body(...)):
+    cfg = load_system_api_config()
+    if "gemini_api_key" in payload:
+        cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
+    if "groq_api_key" in payload:
+        cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
+    if payload.get("gemini_model"):
+        cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
+    if payload.get("asr_engine"):
+        cfg["asr_engine"] = str(payload["asr_engine"]).strip()[:30]
+    if payload.get("whisper_size"):
+        cfg["whisper_size"] = str(payload["whisper_size"]).strip()[:20]
+    cfg["updated_at"] = time.strftime("%d/%m/%Y %H:%M")
+    cfg["updated_by"] = getattr(request.state, "username", "admin")
+    save_system_api_config(cfg)
+    _MODEL_COOLDOWN_UNTIL.clear()
+    _DEAD_MODELS.clear()
+    return JSONResponse({"ok": True})
+
+@app.get("/api/admin/users")
+async def api_admin_list_users(request: Request):
+    users = load_users_db()
+    sessions = load_sessions_db()
+    online_counts: Dict[str, int] = {}
+    for s in sessions.values():
+        if isinstance(s, dict) and s.get("username"):
+            un = s["username"]
+            online_counts[un] = online_counts.get(un, 0) + 1
+
+    rows = []
+    for uname, u in users.items():
+        if not isinstance(u, dict):
+            continue
+        is_adm = bool(u.get("is_admin", False))
+        st = u.get("status", "active")
+        rows.append({
+            "username": uname,
+            "full_name": u.get("full_name") or uname,
+            "email": u.get("email", ""),
+            "is_admin": is_adm,
+            "role": "Admin" if is_adm else (u.get("role") or "Creator Pro"),
+            "status": st,
+            "created_at": u.get("created_at", ""),
+            "last_login": u.get("last_login", ""),
+            "online_sessions": online_counts.get(uname, 0),
+            "has_gemini_key": bool(str(u.get("gemini_api_key", "")).strip()),
+        })
+
+    # Sắp xếp: Chờ duyệt lên đầu -> Admin -> Hoạt động -> Đã khóa
+    order_rank = {"pending": 0, "active": 1, "locked": 2}
+    rows.sort(key=lambda r: (order_rank.get(r["status"], 9), 0 if r["is_admin"] else 1, r["username"]))
+
+    summary = {
+        "total": len(rows),
+        "active": sum(1 for r in rows if r["status"] == "active"),
+        "pending": sum(1 for r in rows if r["status"] == "pending"),
+        "locked": sum(1 for r in rows if r["status"] == "locked"),
+        "admins": sum(1 for r in rows if r["is_admin"]),
+        "online_users": sum(1 for r in rows if r["online_sessions"] > 0),
+    }
+
+    return JSONResponse({
+        "users": rows,
+        "summary": summary,
+        "settings": load_admin_settings(),
+        "current_admin": getattr(request.state, "username", ""),
+    })
+
+@app.post("/api/admin/settings")
+async def api_admin_update_settings(payload: Dict[str, Any] = Body(...)):
+    cfg = load_admin_settings()
+    if "require_approval" in payload:
+        cfg["require_approval"] = bool(payload["require_approval"])
+    save_admin_settings(cfg)
+    return JSONResponse({"ok": True, "settings": cfg})
+
+@app.post("/api/admin/users/create")
+async def api_admin_create_user(payload: Dict[str, Any] = Body(...)):
+    username = re.sub(r"[^a-zA-Z0-9_.-]", "", str(payload.get("username", "")).strip()).lower()
+    full_name = str(payload.get("full_name", "")).strip()[:50]
+    email = str(payload.get("email", "")).strip().lower()[:80]
+    password = str(payload.get("password", ""))
+    is_admin = bool(payload.get("is_admin", False))
+    status = str(payload.get("status", "active")).strip().lower()
+    if status not in ("active", "pending", "locked"):
+        status = "active"
+
+    if len(username) < 3 or len(username) > 28:
+        return JSONResponse({"error": "Tên đăng nhập phải từ 3–28 ký tự."}, status_code=400)
+    if len(password) < 6:
+        return JSONResponse({"error": "Mật khẩu phải từ 6 ký tự trở lên."}, status_code=400)
+
+    users = load_users_db()
+    if username in users:
+        return JSONResponse({"error": f"Tên đăng nhập @{username} đã tồn tại!"}, status_code=400)
+    if email and any(u.get("email") == email for u in users.values()):
+        return JSONResponse({"error": "Email này đã thuộc về tài khoản khác!"}, status_code=400)
+
+    salt = secrets.token_hex(16)
+    users[username] = {
+        "username": username,
+        "full_name": full_name or username,
+        "email": email,
+        "salt": salt,
+        "password_hash": hash_user_password(password, salt),
+        "role": "Admin" if is_admin else "Creator Pro",
+        "is_admin": is_admin,
+        "status": status,
+        "created_at": time.strftime("%d/%m/%Y %H:%M"),
+        "last_login": "",
+        "gemini_api_key": "",
+        "groq_api_key": "",
+        "glossary": "",
+    }
+    save_users_db(users)
+    return JSONResponse({"ok": True, "user": public_user_dict(users[username])})
+
+@app.post("/api/admin/users/{target_username}/status")
+async def api_admin_set_status(request: Request, target_username: str, payload: Dict[str, Any] = Body(...)):
+    actor = getattr(request.state, "username", "")
+    new_status = str(payload.get("status", "")).strip().lower()
+    if new_status not in ("active", "pending", "locked"):
+        return JSONResponse({"error": "Trạng thái không hợp lệ."}, status_code=400)
+
+    users = load_users_db()
+    if target_username not in users:
+        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
+    if target_username == DEFAULT_ADMIN_USERNAME and new_status != "active":
+        return JSONResponse({"error": "Không thể khóa tài khoản Admin mặc định của hệ thống!"}, status_code=400)
+    if target_username == actor and new_status != "active":
+        return JSONResponse({"error": "Không thể tự khóa tài khoản Admin đang đăng nhập!"}, status_code=400)
+
+    users[target_username]["status"] = new_status
+    save_users_db(users)
+    if new_status != "active":
+        revoke_user_sessions(target_username)
+    return JSONResponse({"ok": True, "status": new_status})
+
+@app.post("/api/admin/users/{target_username}/role")
+async def api_admin_set_role(request: Request, target_username: str, payload: Dict[str, Any] = Body(...)):
+    actor = getattr(request.state, "username", "")
+    make_admin = bool(payload.get("is_admin", False))
+    users = load_users_db()
+    if target_username not in users:
+        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
+    if target_username == DEFAULT_ADMIN_USERNAME and not make_admin:
+        return JSONResponse({"error": "Không thể gỡ quyền Admin của tài khoản Admin mặc định!"}, status_code=400)
+    if target_username == actor and not make_admin:
+        return JSONResponse({"error": "Không thể tự gỡ quyền Admin của chính mình!"}, status_code=400)
+
+    if not make_admin:
+        other_admins = [un for un, u in users.items() if un != target_username and u.get("is_admin")]
+        if not other_admins:
+            return JSONResponse({"error": "Hệ thống phải giữ lại ít nhất 1 tài khoản Admin!"}, status_code=400)
+
+    users[target_username]["is_admin"] = make_admin
+    users[target_username]["role"] = "Admin" if make_admin else "Creator Pro"
+    save_users_db(users)
+    return JSONResponse({"ok": True, "is_admin": make_admin})
+
+@app.post("/api/admin/users/{target_username}/reset-password")
+async def api_admin_reset_password(target_username: str, payload: Dict[str, Any] = Body(...)):
+    new_pw = str(payload.get("new_password", ""))
+    revoke_sess = bool(payload.get("revoke_sessions", True))
+    if len(new_pw) < 6:
+        return JSONResponse({"error": "Mật khẩu mới phải có ít nhất 6 ký tự!"}, status_code=400)
+
+    users = load_users_db()
+    if target_username not in users:
+        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
+
+    new_salt = secrets.token_hex(16)
+    users[target_username]["salt"] = new_salt
+    users[target_username]["password_hash"] = hash_user_password(new_pw, new_salt)
+    save_users_db(users)
+    if revoke_sess:
+        revoke_user_sessions(target_username)
+    return JSONResponse({"ok": True})
+
+@app.post("/api/admin/users/{target_username}/force-logout")
+async def api_admin_force_logout(request: Request, target_username: str):
+    actor = getattr(request.state, "username", "")
+    if target_username == actor:
+        return JSONResponse({"error": "Không thể tự buộc đăng xuất chính mình tại đây!"}, status_code=400)
+    revoked = revoke_user_sessions(target_username)
+    return JSONResponse({"ok": True, "revoked": revoked})
+
+@app.delete("/api/admin/users/{target_username}")
+async def api_admin_delete_user(request: Request, target_username: str):
+    actor = getattr(request.state, "username", "")
+    if target_username == DEFAULT_ADMIN_USERNAME:
+        return JSONResponse({"error": "Không thể xóa tài khoản Admin mặc định của hệ thống!"}, status_code=400)
+    if target_username == actor:
+        return JSONResponse({"error": "Không thể tự xóa tài khoản Admin đang đăng nhập!"}, status_code=400)
+    users = load_users_db()
+    if target_username not in users:
+        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
+
+    if users[target_username].get("is_admin"):
+        other_admins = [un for un, u in users.items() if un != target_username and u.get("is_admin")]
+        if not other_admins:
+            return JSONResponse({"error": "Không thể xóa Admin duy nhất của hệ thống!"}, status_code=400)
+
+    del users[target_username]
+    save_users_db(users)
+    revoke_user_sessions(target_username)
+    return JSONResponse({"ok": True})
+
+
+# Khởi tạo ngay tài khoản Admin mặc định khi máy chủ bật lên
+load_users_db()
+
+@app.get("/health")
+async def health_check():
+    return JSONResponse({"status": "ok", "encoder": BEST_H264_LABEL})
 
 @app.get("/")
 async def serve_home():
@@ -2375,6 +3173,175 @@ async def serve_home():
         content=html,
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
+
+
+
+ANIME_POSTER_CACHE_FILE = "cache/anime_posters_cache.json"
+
+def _svg_poster_data_uri(title: str, subtitle: str, c1: str, c2: str, accent: str) -> str:
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">'
+        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="{c1}"/><stop offset="100%" stop-color="{c2}"/></linearGradient></defs>'
+        f'<rect width="300" height="400" fill="url(#g)"/>'
+        f'<circle cx="150" cy="145" r="95" fill="{accent}" fill-opacity="0.22"/>'
+        f'<circle cx="150" cy="145" r="58" fill="none" stroke="{accent}" stroke-width="3" stroke-opacity="0.75"/>'
+        f'<text x="150" y="310" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="18">{title}</text>'
+        f'<text x="150" y="338" text-anchor="middle" fill="{accent}" font-family="sans-serif" font-weight="700" font-size="12">{subtitle}</text>'
+        f'</svg>'
+    )
+    import urllib.parse
+    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
+
+@app.get("/api/anime-posters")
+async def api_get_anime_posters():
+    """Trả về ảnh bìa chính thức thật của từng bộ phim Donghua / Anime để hiển thị đẹp mắt trên trang chủ."""
+    if os.path.exists(ANIME_POSTER_CACHE_FILE):
+        try:
+            with open(ANIME_POSTER_CACHE_FILE, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if isinstance(cached, dict) and cached.get("items") and (time.time() - float(cached.get("ts", 0)) < 86400 * 7):
+                return JSONResponse(cached)
+        except Exception:
+            pass
+
+    catalog_specs = [
+        {
+            "key": "dptk",
+            "title": "Đấu Phá Thương Khung",
+            "short": "ĐẤU PHÁ THƯƠNG KHUNG",
+            "tag": "🔥 HH3D",
+            "genre": "Hành Động • Huyền Huyễn",
+            "score": "9.6",
+            "kw": "Đấu Phá Thương Khung HH3D",
+            "mal_q": "Doupo Cangqiong",
+            "yt_q": "斗破苍穹 年番 官方",
+            "fallback": _svg_poster_data_uri("ĐẤU PHÁ THƯƠNG KHUNG", "VIÊM ĐẾ TIÊU VIÊM", "#0c4a6e", "#1e1b4b", "#38bdf8"),
+        },
+        {
+            "key": "onepiece",
+            "title": "One Piece — Đảo Hải Tặc",
+            "short": "ONE PIECE",
+            "tag": "ANIME",
+            "genre": "Phiêu Lưu • Hành Động",
+            "score": "9.5",
+            "kw": "One Piece Đảo Hải Tặc",
+            "mal_q": "One Piece",
+            "yt_q": "One Piece official anime",
+            "fallback": _svg_poster_data_uri("ONE PIECE", "VUA HẢI TẶC LUFFY", "#78350f", "#1e1b4b", "#fbbf24"),
+        },
+        {
+            "key": "action",
+            "title": "Phim Hành Động — Siêu Anh Hùng",
+            "short": "PHIM HÀNH ĐỘNG",
+            "tag": "ACTION",
+            "genre": "Hành Động • Viễn Tưởng",
+            "score": "9.3",
+            "kw": "Phim Hành Động Viễn Tưởng",
+            "mal_q": "Batman Ninja",
+            "yt_q": "The Batman official movie poster",
+            "fallback": _svg_poster_data_uri("PHIM HÀNH ĐỘNG", "ĐIỆN ẢNH BOM TẤN", "#1e293b", "#090d16", "#818cf8"),
+        },
+        {
+            "key": "pntt",
+            "title": "Phàm Nhân Tu Tiên — Hàn Lập Trúc Cơ",
+            "short": "PHÀM NHÂN TU TIÊN",
+            "tag": "HH3D",
+            "genre": "Tiên Hiệp • Tu Chân",
+            "score": "9.4",
+            "kw": "Phàm Nhân Tu Tiên HH3D",
+            "mal_q": "Fanren Xiu Xian Chuan",
+            "yt_q": "凡人修仙传 动漫",
+            "fallback": _svg_poster_data_uri("PHÀM NHÂN TU TIÊN", "HÀN LẬP TU ĐẠO", "#064e3b", "#0f172a", "#34d399"),
+        },
+        {
+            "key": "tiennghich",
+            "title": "Tiên Nghịch — Vương Lâm Nghịch Thiên",
+            "short": "TIÊN NGHỊCH",
+            "tag": "HH3D",
+            "genre": "Huyền Huyễn • Kịch Tính",
+            "score": "9.3",
+            "kw": "Tiên Nghịch HH3D",
+            "mal_q": "Xian Ni",
+            "yt_q": "仙逆 动画",
+            "fallback": _svg_poster_data_uri("TIÊN NGHỊCH", "VƯƠNG LÂM NGHỊCH THIÊN", "#4c1d95", "#090d16", "#c084fc"),
+        },
+        {
+            "key": "tghm",
+            "title": "Thế Giới Hoàn Mỹ — Thạch Hạo Chí Tôn",
+            "short": "THẾ GIỚI HOÀN MỸ",
+            "tag": "HH3D",
+            "genre": "Phiêu Lưu • Thần Thoại",
+            "score": "9.2",
+            "kw": "Thế Giới Hoàn Mỹ HH3D",
+            "mal_q": "Wanmei Shijie",
+            "yt_q": "完美世界 动画",
+            "fallback": _svg_poster_data_uri("THẾ GIỚI HOÀN MỸ", "HOANG THIÊN ĐẾ", "#7f1d1d", "#0f172a", "#f87171"),
+        },
+        {
+            "key": "mucthanky",
+            "title": "Mục Thần Ký — Tần Mục Khai Thiên",
+            "short": "MỤC THẦN KÝ",
+            "tag": "HH3D",
+            "genre": "Hoạt Hình 3D • Kỳ Ảo",
+            "score": "9.1",
+            "kw": "Mục Thần Ký HH3D",
+            "mal_q": "Mu Shen Ji",
+            "yt_q": "牧神记 动画",
+            "fallback": _svg_poster_data_uri("MỤC THẦN KÝ", "TẦN MỤC KHAI THIÊN", "#1e3a8a", "#090d16", "#60a5fa"),
+        },
+    ]
+
+    def fetch_one_poster(spec: dict) -> dict:
+        img_url = ""
+        try:
+            with httpx.Client(timeout=6.0) as hc:
+                r = hc.get(
+                    "https://api.jikan.moe/v4/anime",
+                    params={"q": spec["mal_q"], "limit": 1},
+                    headers={"User-Agent": "QuangTMStudio/1.0"},
+                )
+                if r.status_code == 200:
+                    arr = r.json().get("data") or []
+                    if arr and isinstance(arr[0], dict):
+                        imgs = (arr[0].get("images") or {}).get("jpg") or {}
+                        img_url = imgs.get("large_image_url") or imgs.get("image_url") or ""
+        except Exception:
+            pass
+
+        if not img_url:
+            try:
+                import yt_dlp
+                with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True, "socket_timeout": 6}) as ydl:
+                    info = ydl.extract_info(f"ytsearch1:{spec['yt_q']}", download=False)
+                    ents = info.get("entries") or []
+                    if ents and isinstance(ents[0], dict):
+                        vid_id = ents[0].get("id") or ""
+                        if vid_id:
+                            img_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+            except Exception:
+                pass
+
+        return {
+            "key": spec["key"],
+            "title": spec["title"],
+            "short": spec["short"],
+            "tag": spec["tag"],
+            "genre": spec["genre"],
+            "score": spec["score"],
+            "kw": spec["kw"],
+            "image": img_url or spec["fallback"],
+            "fallback": spec["fallback"],
+        }
+
+    items = await asyncio.to_thread(lambda: list(ThreadPoolExecutor(max_workers=4).map(fetch_one_poster, catalog_specs)))
+    payload_out = {"ts": time.time(), "items": items}
+    try:
+        with open(ANIME_POSTER_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload_out, f, ensure_ascii=False)
+    except Exception:
+        pass
+    return JSONResponse(payload_out)
 
 
 @app.get("/api/live-stats")
@@ -2407,8 +3374,6 @@ async def get_system_info():
 
 @app.post("/api/preview-voice")
 async def preview_voice(payload: Dict[str, Any] = Body(...)):
-    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
     voice_key = payload.get("voice", "vi_nam_chuan")
     clones = load_cloned_voices()
     if voice_key not in VOICE_CATALOG and voice_key not in clones:
@@ -2440,8 +3405,6 @@ async def preview_voice(payload: Dict[str, Any] = Body(...)):
 
 @app.post("/api/fetch-url")
 async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
-    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
     url = str(payload.get("url", "")).strip()
     quality = str(payload.get("quality", "720p")).strip().lower()
     if not url or not (url.startswith("http://") or url.startswith("https://")):
@@ -2529,7 +3492,7 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
 @app.post("/api/auto-dub")
 async def start_auto_dub(
     background_tasks: BackgroundTasks,
-    api_key: str = Form(...),
+    api_key: str = Form(""),
     groq_api_key: str = Form(""),
     video: Optional[UploadFile] = File(None),
     srt_file: Optional[UploadFile] = File(None),
@@ -2564,10 +3527,17 @@ async def start_auto_dub(
     glossary: str = Form(""),
     trim_start: float = Form(0.0),
     trim_end: float = Form(0.0),
-    auth_token: str = Form(""),
 ):
-    if not verify_session_token(auth_token):
-        return unauthorized_response()
+    sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize = resolve_system_api_keys(api_key, groq_api_key)
+    if not sys_g_key and not sys_q_key:
+        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI. Vui lòng liên hệ Quản trị viên!"}, status_code=400)
+    if not gemini_model or gemini_model.strip() in ("gemini-2.5-flash", "gemini-3.5-flash-lite"):
+        gemini_model = sys_model
+    if not asr_engine or asr_engine == "auto":
+        asr_engine = sys_asr
+    if not whisper_size or whisper_size == "small":
+        whisper_size = sys_wsize
+
     job_id = str(uuid.uuid4())[:8]
     provided_srt = ""
 
@@ -2640,8 +3610,8 @@ async def start_auto_dub(
         full_ai_pipeline,
         job_id,
         input_path,
-        api_key.strip(),
-        groq_api_key.strip(),
+        sys_g_key,
+        sys_q_key,
         settings,
         provided_srt,
     )
@@ -2654,8 +3624,6 @@ async def rerender_job(
     background_tasks: BackgroundTasks,
     payload: Dict[str, Any] = Body(...),
 ):
-    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
     if job_id not in jobs:
         return JSONResponse({"error": "Không tìm thấy dự án"}, status_code=404)
 
@@ -2689,16 +3657,12 @@ async def get_job_status(job_id: str):
 
 
 @app.get("/api/projects")
-async def list_projects(token: str = ""):
-    if not verify_session_token(token):
-        return unauthorized_response()
+async def list_projects():
     return JSONResponse(load_projects_history())
 
 
 @app.delete("/api/projects/{job_id}")
-async def delete_project(job_id: str, token: str = ""):
-    if not verify_session_token(token):
-        return unauthorized_response()
+async def delete_project(job_id: str):
     items = [x for x in load_projects_history() if x.get("job_id") != job_id]
     with open(PROJECTS_DB, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
@@ -2715,11 +3679,8 @@ async def download_srt(job_id: str):
 
 @app.post("/api/retranslate-line")
 async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
-    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
-    api_key = str(payload.get("api_key", "")).strip()
-    groq_key = str(payload.get("groq_api_key", "")).strip()
-    model_name = str(payload.get("model_name", "gemini-3.5-flash-lite")).strip()
+    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
+    model_name = str(payload.get("model_name") or sys_m).strip()
     orig_text = str(payload.get("text_orig", "")).strip()
     cur_trans = str(payload.get("text_trans", "")).strip()
     tone = str(payload.get("tone", "hay hơn, cuốn hút hơn")).strip()
@@ -2744,14 +3705,11 @@ async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
 
 @app.post("/api/social-kit/{job_id}")
 async def generate_social_kit(job_id: str, payload: Dict[str, Any] = Body(...)):
-    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
     if job_id not in jobs or "script" not in jobs[job_id]:
         return JSONResponse({"error": "Chưa có dữ liệu kịch bản"}, status_code=404)
 
-    api_key = str(payload.get("api_key", "")).strip()
-    groq_key = str(payload.get("groq_api_key", "")).strip()
-    model_name = str(payload.get("model_name", "gemini-3.5-flash-lite")).strip()
+    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
+    model_name = str(payload.get("model_name") or sys_m).strip()
     script = jobs[job_id]["script"]
     sample_lines = "\n".join(d.get("text_trans", "") for d in script.get("dialogues", [])[:25])
 
@@ -2871,11 +3829,8 @@ async def api_list_cloned_voices():
 async def api_create_cloned_voice(
     name: str = Form(...),
     sample_audio: UploadFile = File(...),
-    auth_token: str = Form(""),
 ):
-    """Tạo hồ sơ giọng Clone từ file ghi âm / video mẫu    if not verify_session_token(auth_token):
-        return unauthorized_response()
-."""
+    """Tạo hồ sơ giọng Clone từ file ghi âm / video mẫu."""
     clean_name = str(name or "").strip()[:40] or "Giọng Clone Mới"
     cid = "clone_" + str(uuid.uuid4())[:6]
     raw_in = os.path.join("previews", f"{cid}_in{os.path.splitext(sample_audio.filename or '.wav')[1] or '.wav'}")
@@ -2915,9 +3870,7 @@ async def api_create_cloned_voice(
 
 
 @app.delete("/api/clone-voice/{cid}")
-async def api_delete_cloned_voice(cid: str, token: str = ""):
-    if not verify_session_token(token):
-        return unauthorized_response()
+async def api_delete_cloned_voice(cid: str):
     clones = load_cloned_voices()
     if cid in clones:
         del clones[cid]
@@ -2927,9 +3880,7 @@ async def api_delete_cloned_voice(cid: str, token: str = ""):
 
 @app.post("/api/tts-standalone")
 async def api_tts_standalone(payload: Dict[str, Any] = Body(...)):
-    """Chức năng Text to Speech độc lập: biến văn bản thành file MP3/WAV chất lượng phòng thu    if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
-."""
+    """Chức năng Text to Speech độc lập: biến văn bản thành file MP3/WAV chất lượng phòng thu."""
     text = str(payload.get("text", "")).strip()
     if not text:
         return JSONResponse({"error": "Vui lòng nhập nội dung văn bản cần đọc!"}, status_code=400)
@@ -2976,11 +3927,8 @@ async def api_stt_standalone(
     api_key: str = Form(""),
     groq_api_key: str = Form(""),
     whisper_size: str = Form("base"),
-    auth_token: str = Form(""),
 ):
-    """Chức năng Speech to Text độc lập: trích xuất văn bản & phụ đề SRT từ video/audio    if not verify_session_token(auth_token):
-        return unauthorized_response()
-."""
+    """Chức năng Speech to Text độc lập: trích xuất văn bản & phụ đề SRT từ video/audio."""
     uid = str(uuid.uuid4())[:8]
     work_dir = os.path.join("temp", f"stt_{uid}")
     os.makedirs(work_dir, exist_ok=True)
@@ -2989,6 +3937,7 @@ async def api_stt_standalone(
     raw_wav = os.path.join(work_dir, "raw.wav")
     clean_wav = os.path.join(work_dir, "clean16k.wav")
 
+    api_key, groq_api_key, _, _, _ = resolve_system_api_keys(api_key, groq_api_key)
     try:
         with open(in_path, "wb") as f:
             shutil.copyfileobj(media.file, f)
@@ -3051,19 +4000,19 @@ async def api_translate_srt(
     api_key: str = Form(""),
     groq_api_key: str = Form(""),
     model_name: str = Form("gemini-3.5-flash-lite"),
-    auth_token: str = Form(""),
 ):
-    """Chức năng Dịch SRT đa ngôn ngữ giữ nguyên chuẩn từng mốc thời gian    if not verify_session_token(auth_token):
-        return unauthorized_response()
-."""
+    """Chức năng Dịch SRT đa ngôn ngữ giữ nguyên chuẩn từng mốc thời gian."""
     raw_content = srt_raw_text.strip()
     if srt_file is not None and srt_file.filename:
         raw_content = (await srt_file.read()).decode("utf-8", errors="ignore")
 
+    api_key, groq_api_key, sys_m, _, _ = resolve_system_api_keys(api_key, groq_api_key)
+    if not model_name:
+        model_name = sys_m
     if not raw_content:
         return JSONResponse({"error": "Vui lòng tải lên file .SRT hoặc dán nội dung phụ đề vào!"}, status_code=400)
     if not api_key.strip() and not groq_api_key.strip():
-        return JSONResponse({"error": "Vui lòng nhập Gemini API Key hoặc Groq API Key!"}, status_code=400)
+        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI!"}, status_code=400)
 
     segs = parse_srt_text(raw_content)
     if not segs:
@@ -3089,7 +4038,11 @@ Chỉ trả về JSON:
 {{"items": [{{"id": 0, "trans": "Nội dung đã dịch"}}]}}
 """
             res = generate_json_resilient("srt_trans", api_key.strip(), groq_api_key.strip(), model_name, prompt, 0.25)
-            tmap = {int(x["id"]): str(x.get("trans", "")).strip() for x in (res.get("items") or []) if "id" in x}
+            if isinstance(res, list):
+                res = {"items": res}
+            elif not isinstance(res, dict):
+                res = {}
+            tmap = {int(x["id"]): str(x.get("trans", "")).strip() for x in (res.get("items") or res.get("translations") or []) if isinstance(x, dict) and "id" in x}
             for i, s in enumerate(batch):
                 gid = b_start + i
                 translated_all.append({
@@ -3142,7 +4095,6 @@ async def api_reup_video(
     bgm_audio: Optional[UploadFile] = File(None),
     bgm_mix_vol: float = Form(22.0),
     mute_orig_audio: bool = Form(False),
-    auth_token: str = Form(""),
 ):
     """
     Reup Pro Engine v14.1 (Hoàn toàn độc lập, không ảnh hưởng các module khác):
@@ -3150,9 +4102,7 @@ async def api_reup_video(
     - Tùy biến chuyên sâu: Cắt đầu/đuôi bỏ intro-outro, Zoom tùy chỉnh (1.03x-1.18x), Lật gương, Xoay vi mô 1.2°,
       Khử mã hash bằng nhiễu hạt mịn, 4 bộ lọc màu, Làm mờ sub gốc, Banner tiêu đề trên, Watermark 4 góc,
       Chống quét bản quyền âm thanh (Pitch + Tempo + Micro-echo + Trộn nhạc nền MP3) & Tăng tốc GPU phần cứng.
-       if not verify_session_token(auth_token):
-        return unauthorized_response()
- """
+    """
     uid = str(uuid.uuid4())[:8]
     work_dir = os.path.join("temp", f"reup_{uid}")
     os.makedirs(work_dir, exist_ok=True)
@@ -3405,7 +4355,6 @@ async def api_split_cut_video(
     blur_radius_pct: float = Form(0.0),
     mirror_flip: bool = Form(False),
     zoom_crop: bool = Form(False),
-    auth_token: str = Form(""),
 ):
     """
     Trình biên tập & Cắt video trực quan kiểu Studio NLE (như SubAI / CapCut Pro):
@@ -3413,9 +4362,7 @@ async def api_split_cut_video(
     - Cắt & ghép nhiều đoạn đánh dấu trên Timeline (multi_merge)
     - Tự động chia nhỏ thành nhiều phần bằng nhau (auto_parts)
     - Hỗ trợ bộ lọc hình ảnh: Che sub (Blur mờ / Che đen / Khảm), Độ mờ, Dải dự phòng, Lật ngang, Zoom.
-       if not verify_session_token(auth_token):
-        return unauthorized_response()
- """
+    """
     uid = str(uuid.uuid4())[:8]
     work_dir = os.path.join("temp", f"split_{uid}")
     os.makedirs(work_dir, exist_ok=True)
@@ -3604,7 +4551,6 @@ async def api_merge_videos(
     watermark_text: str = Form(""),
     watermark_pos: str = Form("tr"),
     clips_meta_json: str = Form("[]"),          # [{start, end, mute, label}] tương ứng từng file trong `videos`
-    auth_token: str = Form(""),
 ):
     """
     Ghép Video Nhanh Pro v14.2 (Hoàn toàn độc lập, không ảnh hưởng các module khác):
@@ -3612,9 +4558,7 @@ async def api_merge_videos(
     - Hỗ trợ cắt đầu/đuôi & tắt tiếng riêng từng clip, tự động thêm track im lặng cho clip AI không tiếng.
     - Hỗ trợ chuyển cảnh mượt (Crossfade, Fade đen, Trượt ngang, Vuốt sáng), nền mờ 9:16 sang trọng,
       cân bằng âm lượng giữa các đoạn, trộn nhạc nền có Fade-out cuối video, gắn Watermark 4 góc & tạo Mục lục mốc thời gian.
-       if not verify_session_token(auth_token):
-        return unauthorized_response()
- """
+    """
     if len(videos) < 2:
         return JSONResponse({"error": "Vui lòng chọn ít nhất 2 file video để ghép nối!"}, status_code=400)
 
@@ -3927,9 +4871,7 @@ async def api_explore_videos(payload: Dict[str, Any] = Body(...)):
     - Hỗ trợ tự động cập nhật clip mới liên tục (`sort_mode`: newest / trending / recommended + `refresh_tick`).
     - Tìm kiếm trực tiếp nhiều nền tảng (Bilibili, YouTube, Douyin, TikTok, Tencent, iQIYI, Dailymotion, Vimeo...).
     - Trả về `embed_url` để xem trực tiếp trong web + mốc thời gian cập nhật `updated_at`.
-       if not verify_session_token(str((payload or {}).get("auth_token") or "")):
-        return unauthorized_response()
- """
+    """
     query = str(payload.get("query", "")).strip()
     category = str(payload.get("category", "mankich")).strip()
     platform_src = str(payload.get("platform", "auto")).strip().lower()
@@ -4093,16 +5035,13 @@ async def api_capcut_export(
     videos: List[UploadFile] = File(...),
     bgm_audio: Optional[UploadFile] = File(None),
     project_json: str = Form(...),
-    auth_token: str = Form(""),
 ):
     """
     CapCut Pro Timeline Render Engine (v12.0):
     Nhận danh sách clip trên Timeline (sau khi Split / Xóa đoạn thừa / Đổi thứ tự / Chỉnh tốc độ / Cắt ghép),
     áp dụng Tỷ lệ khung hình (16:9 / 9:16 TikTok / 1:1), Bộ lọc màu điện ảnh, Che sub gốc, Text Overlay,
     Âm lượng gốc + Nhạc nền MP3 và xuất ra 1 file MP4 hoàn chỉnh siêu tốc.
-       if not verify_session_token(auth_token):
-        return unauthorized_response()
- """
+    """
     try:
         proj = json.loads(project_json)
     except Exception:
@@ -4299,3 +5238,9 @@ async def api_capcut_export(
         return JSONResponse({"error": f"Lỗi xuất video CapCut Studio: {str(e)}"}, status_code=500)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", "7860"))
+    uvicorn.run("app:app", host="0.0.0.0", port=port)
