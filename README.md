@@ -1,11 +1,11 @@
-# QuangTMStudio v19.5 PRO MAX — Ultra-Fast Processing & Zero-Overlap Lip-Sync Engine
+# QuangTMStudio v19.6 PRO MAX (Đủ 8 Tệp Dự Án)
 
-## Các lỗi đã kiểm tra, sửa triệt để & tối ưu trong v19.5 PRO MAX
-1. **Chống đè tiếng & Bắt nhịp chuẩn xác từng câu thoại (Zero-Overlap + Adaptive Drift Catch-Up):**
-   - Sửa lỗi chồng giọng (`overlap`) khi câu thuyết minh trước kéo dài hơn mốc bắt đầu câu sau: hệ thống luôn giữ khoảng nghỉ tối thiểu `40ms` giữa 2 câu và tự động điều tiết tốc độ câu tiếp theo để bắt kịp ngay lại khung hình gốc mà không bị trễ dây chuyền.
-   - Kết hợp `base_speed` cảm xúc từng câu vào điều tốc Neural TTS bản địa ngay từ bước tổng hợp giọng, giảm số lần gọi FFmpeg xử lý lại và giữ giọng đọc tự nhiên, tròn vành rõ chữ (giới hạn ngưỡng tối đa `1.46x`, không bao giờ bị biến dạng giọng).
-   - Tinh chỉnh định mức độ dài câu dịch Tiếng Việt (`~2.95 từ/giây`) để câu thoại vừa đủ ý, mượt mà, khớp đúng thời lượng từng cảnh phim.
-2. **Tăng tốc xử lý video tối đa:**
-   - Tăng luồng nhận diện giọng nói Groq Whisper lên `6 luồng song song`, kết hợp `24 luồng TTS song song`, hòa âm NumPy Vector `< 0.1s` và xuất `Stream Copy 2 giây`.
-3. **Sửa lỗi đồng bộ hàng đợi & khôi phục phiên chạy ngầm:**
-   - Sửa lỗi không tự nối lại thanh tiến độ khi tải lại trang lúc video đang ở trạng thái chờ hàng đợi (`queued`), đồng bộ tham số `auto_highlight` cho chế độ hàng đợi nhiều video và đồng bộ thanh giám sát khi bấm Xuất lại video (`rerender`).
+## Danh sách 8 tệp trong gói
+1. `app.py` — Backend FastAPI, bộ điều phối AI, tải video đa luồng chống treo `0.0 MB • 4%`, cookie đa nền tảng chuẩn Netscape và hàng đợi chạy ngầm.
+2. `index.html` — Giao diện Studio Thuyết Minh Tiếng Việt, Kho Phim 16 Trang, Hậu Kỳ & Reup 9:16, Kết Quả Đã Tạo và Quản Trị Admin.
+3. `requirements.txt` — Danh sách thư viện Python cần thiết.
+4. `render.yaml` — Cấu hình triển khai dịch vụ web trên Render.
+5. `Dockerfile` — Đóng gói môi trường chạy kèm `ffmpeg`, `aria2` và `uvicorn`.
+6. `.dockerignore` — Loại trừ tệp tạm/dữ liệu runtime khi build Docker image.
+7. `.gitignore` — Loại trừ cache, tệp tải lên/xuất ra và dữ liệu phiên khi đẩy Git.
+8. `README.md` — Tài liệu hướng dẫn và ghi chú phiên bản v19.6 PRO MAX.

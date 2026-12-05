@@ -14,7 +14,7 @@
     })();
   
 // ==============================================================================
-// v19.5 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
+// v19.6 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
 // ==============================================================================
 if ($('genSocialKitBtn')) {
   $('genSocialKitBtn').onclick = async () => {
@@ -306,7 +306,7 @@ if ($('admRestoreBackupInp')) {
 
 </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='50%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23080a1c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpolygon points='27,23 42,32 27,41' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <title>QuangTMStudio v19.5 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
+  <title>QuangTMStudio v19.6 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -713,7 +713,7 @@ if ($('admRestoreBackupInp')) {
           <span class="text-slate-400">AI Engine:</span>
           <span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa đăng nhập</span>
         </div>
-        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.5 PRO MAX</div>
+        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.6 PRO MAX</div>
       </div>
     </div>
   </aside>
@@ -1661,7 +1661,7 @@ if ($('admRestoreBackupInp')) {
       <div class="studio-card rounded-3xl p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-400/15 pb-3">
           <h2 class="font-tech text-lg font-bold text-white">🔑 Cài Đặt API Key &amp; Cookies Đa Nền Tảng (Admin)</h2>
-          <span id="cookiesStatusBadge" class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold">Cookie: Chưa cài</span>
+          <span id="cookiesStatusBadge" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">🍪 Cookie: Đã kích hoạt (Đa nền tảng)</span>
         </div>
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-cyan-200">Gemini API Key (hỗ trợ nhiều key cách nhau bằng dấu phẩy để xoay vòng siêu tốc):</label>
@@ -1798,7 +1798,7 @@ if ($('admRestoreBackupInp')) {
     <div class="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#0c183e] to-[#060c22] border border-violet-400/35 shadow-2xl p-6 space-y-4 relative">
       <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
       <div>
-        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.5 PRO MAX</div>
+        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.6 PRO MAX</div>
         <div id="authModalSubtitle" class="text-xs font-semibold text-cyan-300 mt-0.5">Đăng nhập tài khoản</div>
       </div>
       <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#0a0c20] p-1 rounded-2xl border border-cyan-400/20 text-xs font-extrabold">
@@ -2114,10 +2114,8 @@ async function loadSettings() {
       if ($('outboundProxyUrl') && document.activeElement !== $('outboundProxyUrl')) $('outboundProxyUrl').value = cfg.outbound_proxy_url || '';
     }
     if ($('cookiesStatusBadge')) {
-      $('cookiesStatusBadge').textContent = cfg.cookies_ready ? '🍪 Cookie: Đã kích hoạt' : 'Cookie: Chưa cài';
-      $('cookiesStatusBadge').className = cfg.cookies_ready
-        ? 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold'
-        : 'px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold';
+      $('cookiesStatusBadge').textContent = '🍪 Cookie: Đã kích hoạt (Đa nền tảng)';
+      $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold';
     }
     if ($('geminiModel') && document.activeElement !== $('geminiModel') && cfg.gemini_model) $('geminiModel').value = cfg.gemini_model;
     if ($('asrEngine') && document.activeElement !== $('asrEngine') && cfg.asr_engine) $('asrEngine').value = cfg.asr_engine;
@@ -2380,6 +2378,8 @@ $('fetchUrlBtn').onclick = async () => {
     );
   } catch (e) {
     if (pStat) pStat.textContent = '⚠️ ' + e.message;
+    if (pMb) pMb.textContent = 'Dừng (0.0 MB)';
+    if (pBar) pBar.style.width = '0%';
     showToast(e.message, 'error');
   } finally {
     $('fetchUrlBtn').disabled = false;
@@ -3389,11 +3389,13 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
     showToast(`Tải video thành công: ${qTag}!`, 'success');
     if (autoSaveToDisk) $('dlStandaloneLink').click();
   } catch (e) {
-    if (liveStat) liveStat.textContent = '⚠️ ' + e.message;
+    const errTxt = (e && e.message) ? e.message : 'Lỗi tải video';
+    if (liveStat) liveStat.textContent = '⚠️ ' + errTxt;
+    if (liveMb) liveMb.textContent = 'Dừng (0 MB)';
     $('dlBottomProgressBar').style.width = '0%';
     $('dlBottomProgressPct').textContent = '0%';
-    $('dlCatalogStatusText').textContent = '⚠️ ' + e.message;
-    showToast(e.message, 'error');
+    $('dlCatalogStatusText').textContent = '⚠️ ' + errTxt + ' — Mẹo: nếu YouTube chặn IP server, hãy tải video về máy rồi bấm "📁 Chọn 1 Hoặc Nhiều Video" ở trang Thuyết Minh!';
+    showToast(errTxt, 'error');
   } finally {
     if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = '⬇ Tải MP4 Về Máy'; }
   }

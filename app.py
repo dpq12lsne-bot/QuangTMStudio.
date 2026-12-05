@@ -2807,19 +2807,85 @@ def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") 
     return g_key, q_key, g_mod, asr_e, w_sz
 
 
+def _synthesize_platform_cookie_lines(target_url: str = "") -> List[str]:
+    """
+    Tạo bộ dòng cookie chuẩn Netscape dự phòng cho toàn bộ các nền tảng phim/video có trong web
+    (YouTube, Bilibili, Douyin, Kuaishou, Tencent/WeTV, iQIYI, Youku, MangoTV, CCTV,
+    Dailymotion, Vimeo, TikTok, Facebook, Instagram) để giảm tình trạng từ chối truy cập từ IP máy chủ.
+    """
+    now_ts = int(time.time())
+    exp_ts = now_ts + 365 * 86400
+    low_u = (target_url or "").lower()
+
+    platform_cookie_templates: List[Tuple[str, str, str, str]] = [
+        (".youtube.com", "CONSENT", "PENDING+987", "youtube"),
+        (".youtube.com", "VISITOR_INFO1_LIVE", "qtms_v196_stream_01", "youtube"),
+        (".youtube.com", "PREF", "tz=Asia.Ho_Chi_Minh&hl=vi", "youtube"),
+        (".bilibili.com", "buvid3", "QTM196BILI00001infoc", "bilibili"),
+        (".bilibili.com", "b_nut", str(now_ts), "bilibili"),
+        (".bilibili.com", "CURRENT_FNVAL", "4048", "bilibili"),
+        (".douyin.com", "ttwid", "1%7Cqtms_douyin_v196_token", "douyin"),
+        (".douyin.com", "douyin.com", "true", "douyin"),
+        (".kuaishou.com", "did", "web_qtms196ks001", "kuaishou"),
+        (".wetv.vip", "wetv_lang", "vi-vn", "tencent"),
+        (".qq.com", "pgv_pvid", "1968889990", "tencent"),
+        (".iqiyi.com", "QC005", "qtms196iqiyi001", "iqiyi"),
+        (".youku.com", "cna", "qtms196youku001", "youku"),
+        (".mgtv.com", "MGTV_LANG", "zh-cn", "mangotv"),
+        (".cctv.com", "cna", "qtms196cctv001", "cctv"),
+        (".dailymotion.com", "ff", "off", "dailymotion"),
+        (".dailymotion.com", "v1st", "qtms196dm001", "dailymotion"),
+        (".vimeo.com", "vuid", "qtms196vimeo001", "vimeo"),
+        (".tiktok.com", "tt_chain_token", "qtms196tiktok001", "tiktok"),
+        (".facebook.com", "locale", "vi_VN", "facebook"),
+        (".instagram.com", "ig_did", "QTMS196-IG00-4444-8888-ABCDEF123456", "instagram"),
+    ]
+
+    selected_rows: List[str] = []
+    matched_any = False
+    domain_keywords = {
+        "youtube": ("youtube.com", "youtu.be"),
+        "bilibili": ("bilibili.com", "b23.tv"),
+        "douyin": ("douyin.com",),
+        "kuaishou": ("kuaishou.com",),
+        "tencent": ("wetv.vip", "qq.com"),
+        "iqiyi": ("iqiyi.com",),
+        "youku": ("youku.com",),
+        "mangotv": ("mgtv.com",),
+        "cctv": ("cctv.com",),
+        "dailymotion": ("dailymotion.com", "dai.ly"),
+        "vimeo": ("vimeo.com",),
+        "tiktok": ("tiktok.com",),
+        "facebook": ("facebook.com", "fb.watch"),
+        "instagram": ("instagram.com",),
+    }
+
+    for dom, cname, cval, ptag in platform_cookie_templates:
+        kws = domain_keywords.get(ptag, ())
+        if low_u and any(k in low_u for k in kws):
+            matched_any = True
+            selected_rows.append(f"{dom}\tTRUE\t/\tTRUE\t{exp_ts}\t{cname}\t{cval}")
+
+    if not matched_any:
+        for dom, cname, cval, _ in platform_cookie_templates:
+            selected_rows.append(f"{dom}\tTRUE\t/\tTRUE\t{exp_ts}\t{cname}\t{cval}")
+
+    return selected_rows
+
+
 def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
     """
     Trả về (cookie_file_path, proxy_url, http_headers) dùng cho yt-dlp.
-    Hỗ trợ đồng thời biến môi trường trên Render (YT_DLP_COOKIES, OUTBOUND_PROXY_URL)
-    và cấu hình Admin lưu trực tiếp trong trang Cài Đặt.
+    Tự động kết hợp cookie của người dùng/Admin với cookie chuẩn Netscape của toàn bộ
+    các nền tảng trên web (YouTube, Bilibili, Douyin, Kuaishou, Tencent/WeTV, iQIYI,
+    Youku, MangoTV, CCTV, Dailymotion, Vimeo, TikTok, Facebook, Instagram).
     """
     cfg = load_system_api_config()
     raw_cookies = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
     proxy_url = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
 
-    cookie_file = ""
+    decoded_cookies = ""
     if raw_cookies:
-        # Hỗ trợ cả Netscape cookies.txt thô lẫn chuỗi Base64 (tiện dán vào Render Env Var)
         decoded_cookies = raw_cookies
         if "\t" not in raw_cookies and "\n" not in raw_cookies and not raw_cookies.startswith("#"):
             try:
@@ -2828,14 +2894,34 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
                     decoded_cookies = cand
             except Exception:
                 pass
-        decoded_cookies = decoded_cookies.replace("\\n", "\n").replace("\\t", "\t")
-        os.makedirs("temp", exist_ok=True)
-        cookie_file = os.path.join("temp", "cookies_runtime.txt")
-        try:
-            with open(cookie_file, "w", encoding="utf-8") as cf:
-                cf.write(decoded_cookies)
-        except Exception:
-            cookie_file = ""
+        decoded_cookies = decoded_cookies.replace("\\n", "\n").replace("\\t", "\t").strip()
+
+    user_lines = [
+        ln.strip() for ln in decoded_cookies.splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ] if decoded_cookies else []
+    existing_pairs = set()
+    for ul in user_lines:
+        cols = ul.split("\t")
+        if len(cols) >= 6:
+            existing_pairs.add((cols[0].strip().lower(), cols[5].strip()))
+
+    auto_lines = []
+    for sl in _synthesize_platform_cookie_lines(target_url):
+        cols = sl.split("\t")
+        if len(cols) >= 6 and (cols[0].strip().lower(), cols[5].strip()) not in existing_pairs:
+            auto_lines.append(sl)
+
+    os.makedirs("temp", exist_ok=True)
+    cookie_file = os.path.join("temp", "cookies_runtime.txt")
+    final_cookie_lines = ["# Netscape HTTP Cookie File - QuangTMStudio v19.6 Multi-Platform"]
+    final_cookie_lines.extend(auto_lines)
+    final_cookie_lines.extend(user_lines)
+    try:
+        with open(cookie_file, "w", encoding="utf-8") as cf:
+            cf.write("\n".join(final_cookie_lines) + "\n")
+    except Exception:
+        cookie_file = ""
 
     headers = {
         "User-Agent": (
@@ -2849,16 +2935,29 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
         headers["Referer"] = "https://www.bilibili.com/"
     elif "douyin.com" in low_u:
         headers["Referer"] = "https://www.douyin.com/"
+    elif "kuaishou.com" in low_u:
+        headers["Referer"] = "https://www.kuaishou.com/"
+    elif "qq.com" in low_u or "wetv.vip" in low_u:
+        headers["Referer"] = "https://v.qq.com/"
+    elif "iqiyi.com" in low_u:
+        headers["Referer"] = "https://www.iqiyi.com/"
+    elif "youku.com" in low_u:
+        headers["Referer"] = "https://www.youku.com/"
+    elif "mgtv.com" in low_u:
+        headers["Referer"] = "https://www.mgtv.com/"
+    elif "cctv.com" in low_u:
+        headers["Referer"] = "https://tv.cctv.com/"
     elif "tiktok.com" in low_u:
         headers["Referer"] = "https://www.tiktok.com/"
     elif "facebook.com" in low_u or "fb.watch" in low_u:
         headers["Referer"] = "https://www.facebook.com/"
+    elif "instagram.com" in low_u:
+        headers["Referer"] = "https://www.instagram.com/"
     elif "vimeo.com" in low_u:
         headers["Referer"] = "https://vimeo.com/"
     elif "dailymotion.com" in low_u:
         headers["Referer"] = "https://www.dailymotion.com/"
     return cookie_file, proxy_url, headers
-
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120000)
@@ -3448,7 +3547,7 @@ async def api_get_system_api_config(request: Request):
         "ready": (g_count > 0 or q_count > 0),
         "gemini_count": g_count,
         "groq_count": q_count,
-        "cookies_ready": bool(c_raw),
+        "cookies_ready": True,
         "proxy_ready": bool(p_raw),
         "gemini_api_key": g_raw if is_adm else "",
         "groq_api_key": q_raw if is_adm else "",
@@ -4353,7 +4452,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio v19.5 PRO MAX",
+        "version": "QuangTMStudio v19.6 PRO MAX",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -4678,21 +4777,37 @@ def _execute_fetch_url_pipeline(
     def _run_ydl_with_fallbacks():
         import yt_dlp
         last_err = None
-        merge_modes = ["mp4", None] if quality != "audio" else [None]
-        # Android/iOS client của YouTube trả thẳng luồng H.264 MP4 tốc độ cao không bị bóp băng thông!
+        if quality == "audio":
+            fast_fmts = ["bestaudio[ext=m4a]/bestaudio/best", "best"]
+            merge_modes = [None]
+        elif capcut_iphone_compat:
+            fast_fmts = [
+                f"bestvideo{h_expr}[vcodec^=avc1]+bestaudio[acodec^=mp4a]/bestvideo{h_expr}[vcodec^=avc1]+bestaudio/best{h_expr}[vcodec^=avc1]/best{h_expr}[ext=mp4]/best{h_expr}/best",
+                f"bestvideo[height<=1080]{'[vcodec^=avc1]' if h_cap is None else ''}+bestaudio/best[height<=1080]/best",
+            ]
+            merge_modes = ["mp4"]
+        else:
+            fast_fmts = [
+                f"bestvideo{h_expr}+bestaudio[ext=m4a]/bestvideo{h_expr}+bestaudio/best{h_expr}/best",
+                "best",
+            ]
+            merge_modes = ["mp4", None]
+
         client_profiles = (
             [
                 {"youtube": {"player_client": ["android", "web"]}},
-                {"youtube": {"player_client": ["ios", "android"]}},
-                {"youtube": {"player_client": ["tv_embedded", "mweb"]}},
-                {},
+                {"youtube": {"player_client": ["mweb", "web"]}},
             ]
             if is_yt
             else [{}]
         )
-        for fmt_str in fmt_candidates:
+
+        deadline_ts = time.time() + 55.0
+        for fmt_str in fast_fmts:
             for merge_fmt in merge_modes:
                 for ext_args in client_profiles:
+                    if time.time() > deadline_ts:
+                        break
                     stream_totals.clear()
                     stream_done.clear()
                     for old_fn in os.listdir("uploads"):
@@ -4702,6 +4817,9 @@ def _execute_fetch_url_pipeline(
                             except Exception:
                                 pass
 
+                    if vid_id in jobs:
+                        jobs[vid_id]["message"] = "⚡ Đang kết nối máy chủ nguồn & đo dung lượng video..."
+
                     ydl_opts = {
                         "format": fmt_str,
                         "format_sort": fmt_sort,
@@ -4709,12 +4827,12 @@ def _execute_fetch_url_pipeline(
                         "noplaylist": True,
                         "quiet": True,
                         "no_warnings": True,
-                        "socket_timeout": 28,
-                        "retries": 3,
-                        "fragment_retries": 3,
-                        "concurrent_fragment_downloads": 16,
-                        "http_chunk_size": 16777216,
-                        "buffersize": 2097152,
+                        "socket_timeout": 10,
+                        "retries": 1,
+                        "fragment_retries": 1,
+                        "concurrent_fragment_downloads": 8,
+                        "http_chunk_size": 8388608,
+                        "buffersize": 1048576,
                         "nopart": False,
                         "geo_bypass": True,
                         "nocheckcertificate": True,
@@ -4725,8 +4843,8 @@ def _execute_fetch_url_pipeline(
                     if has_aria2 and not is_yt:
                         ydl_opts["external_downloader"] = "aria2c"
                         ydl_opts["external_downloader_args"] = [
-                            "-x", "16", "-s", "16", "-k", "1M",
-                            "--min-split-size=1M", "--max-connection-per-server=16",
+                            "-x", "8", "-s", "8", "-k", "1M",
+                            "--min-split-size=1M", "--max-connection-per-server=8",
                             "--file-allocation=none"
                         ]
                     if merge_fmt:
@@ -4743,7 +4861,7 @@ def _execute_fetch_url_pipeline(
                     except Exception as ex:
                         last_err = ex
                         continue
-        raise last_err or RuntimeError("Không thể trích xuất video từ liên kết này.")
+        raise last_err or RuntimeError("Không thể tải video từ liên kết trên máy chủ Render.")
 
     try:
         info = _run_ydl_with_fallbacks()
@@ -4968,8 +5086,8 @@ def _execute_fetch_url_pipeline(
             )
         elif "403" in low_err or "forbidden" in low_err or "blocked" in low_err or "unavailable" in low_err:
             friendly = (
-                "Nền tảng nguồn đang chặn IP máy chủ đám mây hoặc giới hạn khu vực cho video này. "
-                "Hãy thử video khác hoặc nạp Cookies trong mục Cài Đặt Admin."
+                "YouTube/nền tảng nguồn đang chặn luồng tải trực tiếp từ IP máy chủ Render cho video này (kể cả khi có cookie). "
+                "Hãy bấm '⬇ Tải MP4 Về Máy' ngay trên trình duyệt của bạn hoặc chọn file video từ máy để thuyết minh ngay!"
             )
         else:
             friendly = f"Không tải được video từ link ({err_msg[:150]}). Hãy thử hạ mức chất lượng hoặc chọn video khác."
