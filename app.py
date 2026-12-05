@@ -2807,78 +2807,8 @@ def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") 
     return g_key, q_key, g_mod, asr_e, w_sz
 
 
-def _synthesize_platform_cookie_lines(target_url: str = "") -> List[str]:
-    """
-    Tạo bộ dòng cookie chuẩn Netscape dự phòng cho toàn bộ các nền tảng phim/video có trong web
-    (YouTube, Bilibili, Douyin, Kuaishou, Tencent/WeTV, iQIYI, Youku, MangoTV, CCTV,
-    Dailymotion, Vimeo, TikTok, Facebook, Instagram) để giảm tình trạng từ chối truy cập từ IP máy chủ.
-    """
-    now_ts = int(time.time())
-    exp_ts = now_ts + 365 * 86400
-    low_u = (target_url or "").lower()
-
-    platform_cookie_templates: List[Tuple[str, str, str, str]] = [
-        (".youtube.com", "CONSENT", "PENDING+987", "youtube"),
-        (".youtube.com", "VISITOR_INFO1_LIVE", "qtms_v196_stream_01", "youtube"),
-        (".youtube.com", "PREF", "tz=Asia.Ho_Chi_Minh&hl=vi", "youtube"),
-        (".bilibili.com", "buvid3", "QTM196BILI00001infoc", "bilibili"),
-        (".bilibili.com", "b_nut", str(now_ts), "bilibili"),
-        (".bilibili.com", "CURRENT_FNVAL", "4048", "bilibili"),
-        (".douyin.com", "ttwid", "1%7Cqtms_douyin_v196_token", "douyin"),
-        (".douyin.com", "douyin.com", "true", "douyin"),
-        (".kuaishou.com", "did", "web_qtms196ks001", "kuaishou"),
-        (".wetv.vip", "wetv_lang", "vi-vn", "tencent"),
-        (".qq.com", "pgv_pvid", "1968889990", "tencent"),
-        (".iqiyi.com", "QC005", "qtms196iqiyi001", "iqiyi"),
-        (".youku.com", "cna", "qtms196youku001", "youku"),
-        (".mgtv.com", "MGTV_LANG", "zh-cn", "mangotv"),
-        (".cctv.com", "cna", "qtms196cctv001", "cctv"),
-        (".dailymotion.com", "ff", "off", "dailymotion"),
-        (".dailymotion.com", "v1st", "qtms196dm001", "dailymotion"),
-        (".vimeo.com", "vuid", "qtms196vimeo001", "vimeo"),
-        (".tiktok.com", "tt_chain_token", "qtms196tiktok001", "tiktok"),
-        (".facebook.com", "locale", "vi_VN", "facebook"),
-        (".instagram.com", "ig_did", "QTMS196-IG00-4444-8888-ABCDEF123456", "instagram"),
-    ]
-
-    selected_rows: List[str] = []
-    matched_any = False
-    domain_keywords = {
-        "youtube": ("youtube.com", "youtu.be"),
-        "bilibili": ("bilibili.com", "b23.tv"),
-        "douyin": ("douyin.com",),
-        "kuaishou": ("kuaishou.com",),
-        "tencent": ("wetv.vip", "qq.com"),
-        "iqiyi": ("iqiyi.com",),
-        "youku": ("youku.com",),
-        "mangotv": ("mgtv.com",),
-        "cctv": ("cctv.com",),
-        "dailymotion": ("dailymotion.com", "dai.ly"),
-        "vimeo": ("vimeo.com",),
-        "tiktok": ("tiktok.com",),
-        "facebook": ("facebook.com", "fb.watch"),
-        "instagram": ("instagram.com",),
-    }
-
-    for dom, cname, cval, ptag in platform_cookie_templates:
-        kws = domain_keywords.get(ptag, ())
-        if low_u and any(k in low_u for k in kws):
-            matched_any = True
-            selected_rows.append(f"{dom}\tTRUE\t/\tTRUE\t{exp_ts}\t{cname}\t{cval}")
-
-    if not matched_any:
-        for dom, cname, cval, _ in platform_cookie_templates:
-            selected_rows.append(f"{dom}\tTRUE\t/\tTRUE\t{exp_ts}\t{cname}\t{cval}")
-
-    return selected_rows
-
-
 def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
-    """
-    Trả về (cookie_file_path, proxy_url, http_headers) cho yt-dlp.
-    Chỉ sử dụng Cookies thật do Admin cung cấp; không tự tạo cookie giả
-    vì cookie giả không xác thực được tài khoản YouTube.
-    """
+    """Prepare genuine admin-provided Netscape cookies, proxy and request headers."""
     cfg = load_system_api_config()
     raw_cookies = (
         str(cfg.get("yt_dlp_cookies") or "").strip()
@@ -2891,34 +2821,41 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
 
     cookie_file = ""
     if raw_cookies:
-        decoded_cookies = raw_cookies
-        # Cho phép dán nội dung Netscape hoặc giá trị Base64 của nội dung đó.
-        if "\\t" not in raw_cookies and "\\n" not in raw_cookies and not raw_cookies.startswith("#"):
+        decoded = raw_cookies
+
+        # Accept plain Netscape text or a Base64-encoded Netscape file.
+        if not decoded.startswith("#") and "youtube.com" not in decoded:
             try:
-                candidate = base64.b64decode(raw_cookies, validate=True).decode("utf-8")
-                if "youtube.com" in candidate or "Netscape" in candidate or "\\t" in candidate:
-                    decoded_cookies = candidate
+                candidate = base64.b64decode(decoded, validate=True).decode("utf-8-sig")
+                if "youtube.com" in candidate or "Netscape" in candidate:
+                    decoded = candidate
             except Exception:
                 pass
 
-        decoded_cookies = decoded_cookies.replace("\\\\n", "\\n").replace("\\\\t", "\\t").strip()
-        # Từ chối dữ liệu không giống định dạng Netscape để tránh yt-dlp đọc sai.
+        # Normalize escaped line/tab sequences only when they are literally present.
+        decoded = decoded.replace("\r\n", "\n").replace("\r", "\n")
+        if "\\n" in decoded:
+            decoded = decoded.replace("\\r\\n", "\n").replace("\\n", "\n")
+        if "\\t" in decoded:
+            decoded = decoded.replace("\\t", "\t")
+
         valid_rows = []
-        for line in decoded_cookies.splitlines():
+        for line in decoded.splitlines():
             if not line.strip():
                 continue
             if line.lstrip().startswith("#"):
                 valid_rows.append(line)
                 continue
-            cols = line.split("\\t")
-            if len(cols) >= 7:
+            # Netscape cookies have seven tab-separated columns.
+            cols = line.split("\t")
+            if len(cols) >= 7 and cols[0].strip() and cols[5].strip():
                 valid_rows.append(line)
 
         if any(not row.lstrip().startswith("#") for row in valid_rows):
             os.makedirs("temp", exist_ok=True)
             cookie_file = os.path.join("temp", "cookies_runtime.txt")
-            with open(cookie_file, "w", encoding="utf-8") as cf:
-                cf.write("\\n".join(valid_rows) + "\\n")
+            with open(cookie_file, "w", encoding="utf-8", newline="\n") as cf:
+                cf.write("\n".join(valid_rows) + "\n")
 
     headers = {
         "User-Agent": (
@@ -2942,6 +2879,7 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
         headers["Referer"] = "https://www.youku.com/"
     elif "youtube.com" in low_u or "youtu.be" in low_u:
         headers["Referer"] = "https://www.youtube.com/"
+
     return cookie_file, proxy_url, headers
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
