@@ -26,7 +26,7 @@ RUN pip install --no-cache-dir --upgrade pip yt-dlp && \
 COPY --chown=user:user app.py /app/app.py
 COPY --chown=user:user index.html /app/index.html
 
-RUN mkdir -p uploads outputs cache/tts_cache cache/trans_cache temp previews && \
+RUN mkdir -p uploads outputs cache/tts_cache cache/trans_cache cache/jobs_store temp previews && \
     chown -R user:user /app && \
     chmod -R 775 /app
 
