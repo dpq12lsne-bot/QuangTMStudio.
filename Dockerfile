@@ -14,13 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
 
-# Tao user UID 1000 de tuong thich 100% voi Hugging Face Spaces va bao mat Docker
+# Tao user UID 1000 de tuong thich 100% voi cloud Docker va bao mat
 RUN useradd -m -u 1000 user
 
 WORKDIR /app
 
 COPY --chown=user:user requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip && \
+RUN pip install --no-cache-dir --upgrade pip yt-dlp && \
     pip install --no-cache-dir -r /app/requirements.txt
 
 COPY --chown=user:user app.py /app/app.py
