@@ -2875,53 +2875,50 @@ def _synthesize_platform_cookie_lines(target_url: str = "") -> List[str]:
 
 def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
     """
-    Trả về (cookie_file_path, proxy_url, http_headers) dùng cho yt-dlp.
-    Tự động kết hợp cookie của người dùng/Admin với cookie chuẩn Netscape của toàn bộ
-    các nền tảng trên web (YouTube, Bilibili, Douyin, Kuaishou, Tencent/WeTV, iQIYI,
-    Youku, MangoTV, CCTV, Dailymotion, Vimeo, TikTok, Facebook, Instagram).
+    Trả về (cookie_file_path, proxy_url, http_headers) cho yt-dlp.
+    Chỉ sử dụng Cookies thật do Admin cung cấp; không tự tạo cookie giả
+    vì cookie giả không xác thực được tài khoản YouTube.
     """
     cfg = load_system_api_config()
-    raw_cookies = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
-    proxy_url = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
+    raw_cookies = (
+        str(cfg.get("yt_dlp_cookies") or "").strip()
+        or os.environ.get("YT_DLP_COOKIES", "").strip()
+    )
+    proxy_url = (
+        str(cfg.get("outbound_proxy_url") or "").strip()
+        or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
+    )
 
-    decoded_cookies = ""
+    cookie_file = ""
     if raw_cookies:
         decoded_cookies = raw_cookies
-        if "\t" not in raw_cookies and "\n" not in raw_cookies and not raw_cookies.startswith("#"):
+        # Cho phép dán nội dung Netscape hoặc giá trị Base64 của nội dung đó.
+        if "\\t" not in raw_cookies and "\\n" not in raw_cookies and not raw_cookies.startswith("#"):
             try:
-                cand = base64.b64decode(raw_cookies).decode("utf-8", errors="ignore")
-                if "\t" in cand or "Netscape" in cand or "." in cand:
-                    decoded_cookies = cand
+                candidate = base64.b64decode(raw_cookies, validate=True).decode("utf-8")
+                if "youtube.com" in candidate or "Netscape" in candidate or "\\t" in candidate:
+                    decoded_cookies = candidate
             except Exception:
                 pass
-        decoded_cookies = decoded_cookies.replace("\\n", "\n").replace("\\t", "\t").strip()
 
-    user_lines = [
-        ln.strip() for ln in decoded_cookies.splitlines()
-        if ln.strip() and not ln.strip().startswith("#")
-    ] if decoded_cookies else []
-    existing_pairs = set()
-    for ul in user_lines:
-        cols = ul.split("\t")
-        if len(cols) >= 6:
-            existing_pairs.add((cols[0].strip().lower(), cols[5].strip()))
+        decoded_cookies = decoded_cookies.replace("\\\\n", "\\n").replace("\\\\t", "\\t").strip()
+        # Từ chối dữ liệu không giống định dạng Netscape để tránh yt-dlp đọc sai.
+        valid_rows = []
+        for line in decoded_cookies.splitlines():
+            if not line.strip():
+                continue
+            if line.lstrip().startswith("#"):
+                valid_rows.append(line)
+                continue
+            cols = line.split("\\t")
+            if len(cols) >= 7:
+                valid_rows.append(line)
 
-    auto_lines = []
-    for sl in _synthesize_platform_cookie_lines(target_url):
-        cols = sl.split("\t")
-        if len(cols) >= 6 and (cols[0].strip().lower(), cols[5].strip()) not in existing_pairs:
-            auto_lines.append(sl)
-
-    os.makedirs("temp", exist_ok=True)
-    cookie_file = os.path.join("temp", "cookies_runtime.txt")
-    final_cookie_lines = ["# Netscape HTTP Cookie File - QuangTMStudio v19.6 Multi-Platform"]
-    final_cookie_lines.extend(auto_lines)
-    final_cookie_lines.extend(user_lines)
-    try:
-        with open(cookie_file, "w", encoding="utf-8") as cf:
-            cf.write("\n".join(final_cookie_lines) + "\n")
-    except Exception:
-        cookie_file = ""
+        if any(not row.lstrip().startswith("#") for row in valid_rows):
+            os.makedirs("temp", exist_ok=True)
+            cookie_file = os.path.join("temp", "cookies_runtime.txt")
+            with open(cookie_file, "w", encoding="utf-8") as cf:
+                cf.write("\\n".join(valid_rows) + "\\n")
 
     headers = {
         "User-Agent": (
@@ -2943,20 +2940,8 @@ def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str
         headers["Referer"] = "https://www.iqiyi.com/"
     elif "youku.com" in low_u:
         headers["Referer"] = "https://www.youku.com/"
-    elif "mgtv.com" in low_u:
-        headers["Referer"] = "https://www.mgtv.com/"
-    elif "cctv.com" in low_u:
-        headers["Referer"] = "https://tv.cctv.com/"
-    elif "tiktok.com" in low_u:
-        headers["Referer"] = "https://www.tiktok.com/"
-    elif "facebook.com" in low_u or "fb.watch" in low_u:
-        headers["Referer"] = "https://www.facebook.com/"
-    elif "instagram.com" in low_u:
-        headers["Referer"] = "https://www.instagram.com/"
-    elif "vimeo.com" in low_u:
-        headers["Referer"] = "https://vimeo.com/"
-    elif "dailymotion.com" in low_u:
-        headers["Referer"] = "https://www.dailymotion.com/"
+    elif "youtube.com" in low_u or "youtu.be" in low_u:
+        headers["Referer"] = "https://www.youtube.com/"
     return cookie_file, proxy_url, headers
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
@@ -3547,7 +3532,7 @@ async def api_get_system_api_config(request: Request):
         "ready": (g_count > 0 or q_count > 0),
         "gemini_count": g_count,
         "groq_count": q_count,
-        "cookies_ready": True,
+        "cookies_ready": bool(c_raw),
         "proxy_ready": bool(p_raw),
         "gemini_api_key": g_raw if is_adm else "",
         "groq_api_key": q_raw if is_adm else "",
