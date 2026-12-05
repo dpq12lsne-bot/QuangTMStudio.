@@ -12,9 +12,301 @@
         }
       } catch (e) {}
     })();
-  </script>
+  
+// ==============================================================================
+// v19.5 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
+// ==============================================================================
+if ($('genSocialKitBtn')) {
+  $('genSocialKitBtn').onclick = async () => {
+    if (!currentJobId) return showToast('Chưa có dự án nào được chọn!', 'error');
+    const btn = $('genSocialKitBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang viết Caption & SEO...';
+    try {
+      const r = await fetch(`/api/social-kit/${encodeURIComponent(currentJobId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_key: $('apiKey') ? $('apiKey').value.trim() : '',
+          groq_api_key: $('groqApiKey') ? $('groqApiKey').value.trim() : '',
+          model_name: $('geminiModel') ? $('geminiModel').value.trim() : 'gemini-3.5-flash-lite'
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Không thể tạo nội dung SEO');
+      if ($('skTiktok')) $('skTiktok').value = d.tiktok_caption || '';
+      if ($('skFacebook')) $('skFacebook').value = d.facebook_post || '';
+      if ($('skYtTitle')) $('skYtTitle').value = d.youtube_title || '';
+      if ($('skChapters')) $('skChapters').value = d.chapters || '';
+      if ($('socialKitResultBox')) $('socialKitResultBox').classList.remove('hidden');
+      showToast('✨ Đã tạo xong trọn bộ Caption TikTok/FB & Tiêu đề YouTube SEO!', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+document.querySelectorAll('[data-copy-target]').forEach(btn => {
+  btn.onclick = () => {
+    const el = $(btn.dataset.copyTarget);
+    if (!el) return;
+    navigator.clipboard.writeText(el.value || '');
+    showToast('📋 Đã sao chép vào bộ nhớ tạm!', 'success');
+  };
+});
+
+if ($('extractHighlightBtn')) {
+  $('extractHighlightBtn').onclick = async () => {
+    if (!currentJobId) return showToast('Chưa có video nào để cắt Highlight!', 'error');
+    const btn = $('extractHighlightBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang tìm cảnh cao trào...';
+    try {
+      const r = await fetch(`/api/highlight/${encodeURIComponent(currentJobId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration_sec: 40 })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lỗi cắt đoạn Highlight');
+      if ($('highlightInfoLabel')) {
+        $('highlightInfoLabel').textContent = `🔥 Highlight Cao Trào (${d.start_sec}s → ${d.end_sec}s • ${d.size_mb} MB)`;
+      }
+      if ($('downloadHighlightBtn')) $('downloadHighlightBtn').href = d.highlight_url;
+      if ($('highlightPreviewVideo')) {
+        $('highlightPreviewVideo').src = d.highlight_url;
+        $('highlightPreviewVideo').play().catch(() => {});
+      }
+      if ($('highlightResultBox')) $('highlightResultBox').classList.remove('hidden');
+      showToast(`🔥 Đã cắt xong đoạn Highlight ${d.duration}s siêu kịch tính!`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+// Reup & Post-Production Studio
+if ($('reupVideoFileInp')) {
+  $('reupVideoFileInp').onchange = () => {
+    const f = $('reupVideoFileInp').files[0];
+    if (!f) return;
+    if ($('reupFileName')) $('reupFileName').textContent = f.name;
+    if ($('reupPreviewPlayer')) $('reupPreviewPlayer').src = URL.createObjectURL(f);
+  };
+}
+
+document.querySelectorAll('[data-reup-preset]').forEach(btn => {
+  btn.onclick = () => {
+    const p = btn.dataset.reupPreset;
+    if (p === 'reels916') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
+      if ($('reupSpeedShift')) $('reupSpeedShift').value = '1.03';
+      showToast('📱 Đã áp dụng cấu hình chuẩn Reels / TikTok 9:16!', 'info');
+    } else if (p === 'cn_clean') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
+      if ($('reupBlurHeight')) $('reupBlurHeight').value = '17';
+      if ($('reupMirrorFlip')) $('reupMirrorFlip').checked = true;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      showToast('🇨🇳 Đã áp dụng cấu hình Che Sub Trung + Đổi Hash!', 'info');
+    } else if (p === 'safe_fast') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = 'original';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = false;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
+      showToast('🛡️ Đã áp dụng cấu hình Lách Bản Quyền Nhẹ!', 'info');
+    }
+  };
+});
+
+let lastReupOutputUrl = '';
+if ($('runReupStudioBtn')) {
+  $('runReupStudioBtn').onclick = async () => {
+    if (!requireLoginOrPrompt('login')) return;
+    const f = $('reupVideoFileInp') && $('reupVideoFileInp').files[0];
+    const u = ($('reupVideoUrlInp') ? $('reupVideoUrlInp').value : '').trim();
+    if (!f && !u) return showToast('Vui lòng chọn tệp video hoặc dán link cần hậu kỳ!', 'error');
+
+    const btn = $('runReupStudioBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang render hậu kỳ & chống bản quyền...';
+    if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = 'Đang xử lý FFmpeg...';
+
+    const fd = new FormData();
+    if (f) fd.append('video', f);
+    if (u) fd.append('video_url_input', u);
+    fd.append('aspect_mode', $('reupAspectMode') ? $('reupAspectMode').value : '9:16');
+    fd.append('trim_head_sec', $('reupTrimHead') ? $('reupTrimHead').value : '0');
+    fd.append('trim_tail_sec', $('reupTrimTail') ? $('reupTrimTail').value : '0');
+    fd.append('speed_shift', $('reupSpeedShift') ? $('reupSpeedShift').value : '1.03');
+    fd.append('blur_orig_sub', String(!!($('reupBlurSub') && $('reupBlurSub').checked)));
+    fd.append('blur_sub_height_pct', $('reupBlurHeight') ? $('reupBlurHeight').value : '15');
+    fd.append('mirror_flip', String(!!($('reupMirrorFlip') && $('reupMirrorFlip').checked)));
+    fd.append('zoom_crop', String(!!($('reupZoomCrop') && $('reupZoomCrop').checked)));
+    fd.append('color_boost', String(!!($('reupColorBoost') && $('reupColorBoost').checked)));
+    fd.append('film_grain', String(!!($('reupFilmGrain') && $('reupFilmGrain').checked)));
+    fd.append('audio_echo_anti_id', String(!!($('reupAudioAntiId') && $('reupAudioAntiId').checked)));
+    fd.append('top_banner_text', $('reupTopBanner') ? $('reupTopBanner').value.trim() : '');
+    fd.append('watermark_text', $('reupWatermark') ? $('reupWatermark').value.trim() : '');
+    fd.append('mute_orig_audio', String(!!($('reupMuteOrig') && $('reupMuteOrig').checked)));
+    const bgmF = $('reupBgmInp') && $('reupBgmInp').files[0];
+    if (bgmF) fd.append('bgm_audio', bgmF);
+
+    try {
+      const r = await fetch('/api/reup-video', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lỗi xử lý hậu kỳ video');
+      lastReupOutputUrl = d.video_url;
+      if ($('reupPreviewPlayer')) {
+        $('reupPreviewPlayer').src = d.video_url;
+        $('reupPreviewPlayer').play().catch(() => {});
+      }
+      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = `✅ ${d.duration}s • ${d.size_mb} MB`;
+      if ($('reupAppliedTags')) {
+        $('reupAppliedTags').innerHTML = (d.applied_tags || []).map(t =>
+          `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold">✓ ${escapeHtmlSafe(t)}</span>`
+        ).join('');
+      }
+      if ($('reupDownloadBtn')) $('reupDownloadBtn').href = d.video_url;
+      if ($('reupExportActions')) $('reupExportActions').classList.remove('hidden');
+      showToast(`✅ Xuất video hậu kỳ thành công (${d.size_mb} MB)!`, 'success');
+      refreshRealtimeStats();
+    } catch (e) {
+      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = '⚠️ Lỗi';
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+if ($('reupSendToDubBtn')) {
+  $('reupSendToDubBtn').onclick = () => {
+    if (!lastReupOutputUrl) return;
+    const fullUrl = window.location.origin + lastReupOutputUrl;
+    switchNav('review');
+    if ($('videoUrlInput')) $('videoUrlInput').value = fullUrl;
+    showToast('🎙️ Đã chuyển link video hậu kỳ sang Phòng Thu — bấm Tải để nạp vào!', 'info');
+  };
+}
+
+// Admin Storage Manager & Full Backup / Restore
+async function loadAdminStorageStats() {
+  if (!(currentAuthUser && currentAuthUser.is_admin)) return;
+  try {
+    const r = await fetch('/api/admin/storage-stats');
+    if (!r.ok) return;
+    const d = await r.json();
+    const used = Number(d.used_mb || 0);
+    const free = Number(d.disk_free_mb || 0);
+    const total = Number(d.disk_total_mb || 0);
+    if ($('admStorageSummaryTxt')) {
+      $('admStorageSummaryTxt').textContent = `Dự án đang dùng: ${used.toFixed(1)} MB (${d.total_files || 0} tệp) • Ổ đĩa trống: ${free.toFixed(0)} MB`;
+    }
+    if ($('admStorageBar')) {
+      const pct = total > 0 ? Math.min(100, Math.max(4, Math.round(((total - free) / total) * 100))) : Math.min(100, Math.max(5, Math.round(used / 5)));
+      $('admStorageBar').style.width = `${pct}%`;
+    }
+    if ($('admStorageBreakdown') && d.breakdown) {
+      $('admStorageBreakdown').innerHTML = Object.entries(d.breakdown).map(([k, v]) =>
+        `<div class="bg-[#050819] border border-violet-500/20 rounded-lg p-1.5 text-center"><div class="text-slate-400">${k}</div><div class="text-white font-bold">${v.mb} MB</div></div>`
+      ).join('');
+    }
+  } catch (e) {}
+}
+
+async function runAdminStorageCleanup(mode) {
+  try {
+    const r = await fetch('/api/admin/storage-cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Dọn rác thất bại');
+    showToast(`🧹 Đã dọn ${d.deleted_files} tệp rác • Giải phóng ${d.freed_mb} MB!`, 'success');
+    loadAdminStorageStats();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+if ($('admRefreshStorageBtn')) $('admRefreshStorageBtn').onclick = loadAdminStorageStats;
+if ($('admCleanTempBtn')) $('admCleanTempBtn').onclick = () => runAdminStorageCleanup('temp_cache');
+if ($('admCleanDeepBtn')) $('admCleanDeepBtn').onclick = () => {
+  if (confirm('Dọn sâu sẽ xóa cả các tệp tạm và video dư không nằm trong danh sách Kết Quả Đã Tạo. Tiếp tục?')) {
+    runAdminStorageCleanup('deep');
+  }
+};
+
+if ($('admExportBackupBtn')) {
+  $('admExportBackupBtn').onclick = async () => {
+    try {
+      const r = await fetch('/api/admin/backup-export');
+      if (!r.ok) throw new Error('Không thể xuất sao lưu');
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `QuangTMStudio_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ Đã tải xuống tệp sao lưu toàn bộ hệ thống (.JSON)!', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+}
+
+if ($('admRestoreBackupInp')) {
+  $('admRestoreBackupInp').onchange = async () => {
+    const f = $('admRestoreBackupInp').files[0];
+    if (!f) return;
+    try {
+      const rawTxt = await f.text();
+      const parsed = JSON.parse(rawTxt);
+      const r = await fetch('/api/admin/backup-restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backup: parsed })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Khôi phục thất bại');
+      showToast(`✅ Đã khôi phục thành công: ${d.summary}!`, 'success');
+      loadAdminUsers();
+      loadSettings();
+      loadProjects();
+    } catch (e) {
+      showToast('Lỗi tệp sao lưu: ' + e.message, 'error');
+    } finally {
+      $('admRestoreBackupInp').value = '';
+    }
+  };
+}
+
+</script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='50%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23080a1c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpolygon points='27,23 42,32 27,41' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <title>QuangTMStudio v19.1 PRO — AI Video Studio &amp; Thuyết Minh 4K</title>
+  <title>QuangTMStudio v19.5 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -180,6 +472,7 @@
     html.light-theme #authModalBackdrop > div,
     html.light-theme #adminResetPwBackdrop > div,
     html.light-theme #adminCreateUserBackdrop > div,
+    html.light-theme #globalSearchDropdown,
     html.light-theme #userDropdownMenu {
       background: #ffffff !important;
       background-image: none !important;
@@ -362,6 +655,10 @@
           <span class="flex items-center gap-2.5"><span>🔍</span> <span>Kho Phim 16 Trang</span></span>
           <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[8.5px] font-extrabold">LIVE</span>
         </button>
+        <button data-nav="reup" class="nav-btn text-slate-300 hover:text-white hover:bg-violet-500/15 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
+          <span class="flex items-center gap-2.5"><span>✂️</span> <span>Hậu Kỳ &amp; Reup 9:16</span></span>
+          <span class="px-1.5 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/45 text-fuchsia-200 text-[8.5px] font-extrabold">PRO</span>
+        </button>
         <button data-nav="projects" class="nav-btn text-slate-300 hover:text-white hover:bg-violet-500/15 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border border-transparent transition whitespace-nowrap text-left">
           <span class="flex items-center gap-2.5"><span>🗂️</span> <span>Kết Quả Đã Tạo</span></span>
           <span id="projectsNewDot" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[8.5px] font-extrabold">MỚI</span>
@@ -416,7 +713,7 @@
           <span class="text-slate-400">AI Engine:</span>
           <span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa đăng nhập</span>
         </div>
-        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.1 PRO</div>
+        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.5 PRO MAX</div>
       </div>
     </div>
   </aside>
@@ -425,15 +722,37 @@
   <div class="flex-1 flex flex-col min-w-0 lg:ml-[248px]">
 
     <!-- TOP HEADER (COSMIC PRO NAV BAR) -->
-    <header class="h-16 px-4 sm:px-6 border-b border-violet-500/20 bg-[#080a1d]/85 backdrop-blur-2xl flex items-center justify-between gap-3 sticky top-0 z-40">
-      <div class="flex items-center gap-2 min-w-0">
-        <span id="headerActiveTitle" class="font-tech text-xs sm:text-sm font-bold text-white truncate xl:hidden">🎙️ Thuyết Minh Tiếng Việt</span>
-        <!-- Centered / Desktop Top Pills matching Screenshot -->
-        <div class="hidden xl:flex items-center gap-1.5 bg-[#0d102b]/90 border border-violet-500/20 rounded-full p-1 text-xs">
-          <button type="button" data-top-nav="review" class="top-nav-pill top-pill-active px-3.5 py-1.5 rounded-full border border-transparent font-bold transition flex items-center gap-1.5">🏠 Trang chủ</button>
-          <button type="button" data-top-nav="projects" class="top-nav-pill text-slate-300 hover:text-white px-3.5 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1.5">📚 Thư viện</button>
-          <button type="button" data-top-nav="movies" class="top-nav-pill text-slate-300 hover:text-white px-3.5 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1.5">🎬 Kho Phim</button>
-          <button type="button" data-top-nav="glossary" class="top-nav-pill text-slate-300 hover:text-white px-3.5 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1.5">📖 Từ điển</button>
+    <header class="h-16 px-3 sm:px-5 border-b border-violet-500/20 bg-[#080a1d]/85 backdrop-blur-2xl flex items-center justify-between gap-2.5 sticky top-0 z-40">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <span id="headerActiveTitle" class="font-tech text-xs sm:text-sm font-bold text-white truncate md:hidden">🎙️ Thuyết Minh Tiếng Việt</span>
+        <!-- Centered / Desktop Top Pills -->
+        <div class="hidden 2xl:flex items-center gap-1 bg-[#0d102b]/90 border border-violet-500/20 rounded-full p-1 text-xs shrink-0">
+          <button type="button" data-top-nav="review" class="top-nav-pill top-pill-active px-3 py-1.5 rounded-full border border-transparent font-bold transition flex items-center gap-1">🏠 Trang chủ</button>
+          <button type="button" data-top-nav="projects" class="top-nav-pill text-slate-300 hover:text-white px-3 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1">📚 Thư viện</button>
+          <button type="button" data-top-nav="movies" class="top-nav-pill text-slate-300 hover:text-white px-3 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1">🎬 Kho Phim</button>
+          <button type="button" data-top-nav="reup" class="top-nav-pill text-slate-300 hover:text-white px-3 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1">✂️ Hậu Kỳ 9:16</button>
+          <button type="button" data-top-nav="glossary" class="top-nav-pill text-slate-300 hover:text-white px-3 py-1.5 rounded-full border border-transparent font-semibold transition flex items-center gap-1">📖 Từ điển</button>
+        </div>
+
+        <!-- GLOBAL TOP QUICK SEARCH BAR (MOVIES + PROJECTS + DIRECT LINK) -->
+        <div id="globalQuickSearchWrap" class="relative flex-1 max-w-md min-w-[150px] sm:min-w-[230px]">
+          <div class="flex items-center bg-[#0d102b]/95 border border-violet-400/30 focus-within:border-cyan-400 rounded-full px-3 py-1.5 transition shadow-inner">
+            <span class="text-cyan-300 text-xs mr-2 shrink-0">🔍</span>
+            <input id="globalTopSearchInput" type="text" autocomplete="off" placeholder="Tìm nhanh phim, dự án hoặc dán link..." class="w-full min-w-0 bg-transparent text-xs text-white focus:outline-none" />
+            <kbd class="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono text-slate-400 bg-white/5 border border-violet-400/20 rounded ml-1 shrink-0">Ctrl K</kbd>
+            <button type="button" id="globalTopSearchClearBtn" class="hidden text-slate-400 hover:text-white text-xs font-bold ml-1.5 shrink-0">✕</button>
+          </div>
+          <!-- Live Search Dropdown Popover -->
+          <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 sm:w-[440px] mt-2 rounded-2xl bg-[#0b0e28] border border-violet-400/45 shadow-2xl p-3 space-y-2.5 z-[110] text-xs max-h-[75vh] overflow-y-auto">
+            <div class="flex items-center justify-between gap-2 border-b border-violet-500/20 pb-2">
+              <span id="globalSearchStatusLbl" class="text-[11px] font-bold text-cyan-300 truncate">Gõ tên phim hoặc dự án để tìm ngay...</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="globalSearchJumpMoviesBtn" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 font-extrabold text-[10px] transition">🎬 Tìm ở Kho Phim</button>
+                <button type="button" id="globalSearchJumpProjectsBtn" class="px-2.5 py-1 rounded-lg bg-violet-500/25 hover:bg-violet-500 text-violet-100 hover:text-white font-extrabold text-[10px] transition">🗂️ Lọc Dự Án</button>
+              </div>
+            </div>
+            <div id="globalSearchResultsBody" class="space-y-2"></div>
+          </div>
         </div>
       </div>
 
@@ -594,7 +913,10 @@
               </div>
 
               <div class="space-y-1.5">
-                <div class="text-[10.5px] text-slate-400 font-medium">Hoặc dán link YouTube, Bilibili, Douyin, Dailymotion...</div>
+                <div class="flex items-center justify-between gap-2 text-[10.5px]">
+                  <span class="text-slate-400 font-medium">Hoặc dán link YouTube, Bilibili, Douyin, Dailymotion...</span>
+                  <span id="studioUrlSizeBadge" class="hidden font-mono text-[10px] text-amber-300 font-bold"></span>
+                </div>
                 <div class="flex gap-1.5">
                   <input id="videoUrlInput" type="url" placeholder="Dán link video tại đây..." class="flex-1 min-w-0 bg-[#0b0d24] border border-violet-400/30 focus:border-cyan-400 rounded-xl px-3 py-2 text-[11px] text-white focus:outline-none transition" />
                   <select id="studioUrlQualitySelect" title="Chất lượng tải video" class="bg-[#0b0d24] border border-amber-400/35 rounded-xl px-2 py-2 text-[11px] text-amber-300 font-bold shrink-0 focus:outline-none">
@@ -605,6 +927,16 @@
                     <option value="720p">📺 720p</option>
                   </select>
                   <button type="button" id="fetchUrlBtn" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:brightness-110 text-white font-extrabold text-[11px] transition shrink-0">Tải</button>
+                </div>
+                <!-- LIVE TURBO FETCH MB & % PROGRESS -->
+                <div id="studioFetchProgressWrap" class="hidden rounded-xl bg-[#090c22] border border-cyan-400/40 p-2.5 space-y-1.5 text-[10.5px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="studioFetchStatusTxt" class="text-cyan-300 font-bold truncate">⚡ Đang chuẩn bị tải 16 luồng...</span>
+                    <span id="studioFetchMbBadge" class="font-mono font-extrabold text-emerald-300 shrink-0">0.0 / -- MB (0%)</span>
+                  </div>
+                  <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-violet-500/25">
+                    <div id="studioFetchProgressBar" class="bg-gradient-to-r from-cyan-400 via-indigo-400 to-emerald-400 h-2 rounded-full transition-all duration-200" style="width: 4%"></div>
+                  </div>
                 </div>
               </div>
 
@@ -708,6 +1040,24 @@
                 <label class="flex items-center gap-1.5 cursor-pointer text-slate-200" title="Tắt để dùng phụ đề mềm bật/tắt mượt mà &amp; xuất trong 2 giây"><input id="burnSubtitles" type="checkbox" class="accent-violet-400" /> Gắn cứng sub MP4</label>
                 <label class="flex items-center gap-1.5 cursor-pointer text-pink-300"><input id="verticalShorts" type="checkbox" class="accent-pink-400" /> Khung dọc 9:16</label>
               </div>
+              <div id="hardsubStyleBar" class="hidden grid grid-cols-3 gap-2 text-[11px] bg-[#090b20] border border-violet-400/25 rounded-xl p-2.5">
+                <div>
+                  <label class="block text-[9.5px] text-slate-400 mb-0.5">Màu chữ Hardsub:</label>
+                  <select id="subStyleSelect" class="w-full bg-[#0d102c] border border-violet-400/25 rounded-lg px-2 py-1 text-[11px] text-white">
+                    <option value="white" selected>⚪ Trắng viền đen</option>
+                    <option value="yellow">🟡 Vàng điện ảnh</option>
+                    <option value="box">⬛ Nền hộp mờ</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[9.5px] text-slate-400 mb-0.5">Cỡ chữ: <strong id="subSizeVal" class="text-cyan-300 font-mono">20px</strong></label>
+                  <input id="subSizeRange" type="range" min="14" max="32" value="20" class="w-full h-1.5 bg-slate-800 rounded-lg accent-cyan-400 mt-1.5" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] text-slate-400 mb-0.5">Vị trí đáy: <strong id="subMarginVal" class="text-cyan-300 font-mono">24px</strong></label>
+                  <input id="subMarginRange" type="range" min="12" max="110" value="24" class="w-full h-1.5 bg-slate-800 rounded-lg accent-cyan-400 mt-1.5" />
+                </div>
+              </div>
               <div id="renderModeSpeedHint" class="text-[10px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-400/20 rounded-xl px-3 py-1.5">
                 ⚡ Chế độ xuất <strong>Stream Copy (2 giây)</strong>: giữ 100% độ nét gốc &amp; không tốn CPU render hình.
               </div>
@@ -805,11 +1155,49 @@
               </div>
             </div>
 
-            <div id="exportBar" class="hidden flex flex-wrap gap-2">
-              <a id="downloadVideoBtn" href="#" download class="flex-1 text-center py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20">⬇ Tải Video MP4 (Tiếng Việt)</a>
-              <a id="downloadOrigBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-amber-300 font-bold text-xs transition">🎞️ Gốc</a>
-              <a id="downloadAudioBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-slate-200 font-bold text-xs transition">🎵 MP3</a>
-              <a id="downloadSrtBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-slate-200 font-bold text-xs transition">📄 SRT</a>
+            <div id="exportBar" class="hidden space-y-2.5">
+              <div class="flex flex-wrap gap-2">
+                <a id="downloadVideoBtn" href="#" download class="flex-1 text-center py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20">⬇ Tải Video MP4 (Tiếng Việt)</a>
+                <a id="downloadOrigBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-amber-300 font-bold text-xs transition">🎞️ Gốc</a>
+                <a id="downloadAudioBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-slate-200 font-bold text-xs transition">🎵 MP3</a>
+                <a id="downloadSrtBtn" href="#" download class="px-3.5 py-2.5 rounded-xl bg-[#14173a] hover:bg-violet-500/30 text-slate-200 font-bold text-xs transition">📄 SRT</a>
+              </div>
+              <!-- 1-CLICK SOCIAL CONTENT & AUTO HIGHLIGHT REELS/SHORTS -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <button type="button" id="genSocialKitBtn" class="py-2 px-3 rounded-xl bg-gradient-to-r from-pink-500/25 to-violet-500/25 hover:from-pink-500/40 hover:to-violet-500/40 border border-pink-400/40 text-pink-200 font-extrabold transition">✨ Tạo Caption TikTok/FB &amp; SEO YouTube</button>
+                <button type="button" id="extractHighlightBtn" class="py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 hover:from-amber-500/40 hover:to-orange-500/40 border border-amber-400/40 text-amber-200 font-extrabold transition">🔥 Cắt Đoạn Highlight Cao Trào (40s)</button>
+              </div>
+              <div id="highlightResultBox" class="hidden rounded-2xl bg-[#090d26] border border-amber-400/40 p-3 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span id="highlightInfoLabel" class="font-bold text-amber-300">🔥 Video Highlight Cao Trào</span>
+                  <a id="downloadHighlightBtn" href="#" download class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px]">⬇ Tải Clip Highlight MP4</a>
+                </div>
+                <video id="highlightPreviewVideo" controls class="w-full max-h-52 rounded-xl bg-black"></video>
+              </div>
+              <div id="socialKitResultBox" class="hidden rounded-2xl bg-[#090d26] border border-pink-400/40 p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-tech font-bold text-pink-300">📣 Bộ Nội Dung Đăng Kênh Chuẩn Viral &amp; SEO</span>
+                  <button type="button" onclick="document.getElementById('socialKitResultBox').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">✕</button>
+                </div>
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[10.5px] text-cyan-300 font-bold"><span>🎵 Caption TikTok / Reels:</span><button type="button" data-copy-target="skTiktok" class="hover:underline">📋 Chép</button></div>
+                  <textarea id="skTiktok" rows="2" class="w-full bg-[#050819] border border-violet-400/25 rounded-xl p-2 text-xs text-white"></textarea>
+                </div>
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[10.5px] text-sky-300 font-bold"><span>📘 Bài đăng Facebook Fanpage:</span><button type="button" data-copy-target="skFacebook" class="hover:underline">📋 Chép</button></div>
+                  <textarea id="skFacebook" rows="2" class="w-full bg-[#050819] border border-violet-400/25 rounded-xl p-2 text-xs text-white"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-[10.5px] text-rose-300 font-bold"><span>▶️ Tiêu đề YouTube SEO:</span><button type="button" data-copy-target="skYtTitle" class="hover:underline">📋 Chép</button></div>
+                    <input id="skYtTitle" type="text" class="w-full bg-[#050819] border border-violet-400/25 rounded-xl px-2.5 py-1.5 text-xs text-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-[10.5px] text-emerald-300 font-bold"><span>⏱️ Mốc thời gian (Chapters):</span><button type="button" data-copy-target="skChapters" class="hover:underline">📋 Chép</button></div>
+                    <textarea id="skChapters" rows="2" class="w-full bg-[#050819] border border-violet-400/25 rounded-xl p-2 text-[11px] font-mono text-emerald-200"></textarea>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -978,7 +1366,21 @@
             <input id="dlCompatH264Check" type="checkbox" checked class="accent-emerald-400 w-3.5 h-3.5" />
             <span>📱 Ưu tiên chuẩn H.264 MP4 + AAC (Mở mượt 100% trên iPhone &amp; CapCut, không lỗi đen màn hình)</span>
           </label>
-          <span class="text-[10px] text-slate-400">Bỏ tick nếu muốn tải 4K/8K gốc VP9/AV1 cho PC</span>
+          <span id="dlEstimatedSizeHint" class="text-[10.5px] font-mono text-amber-300 font-bold">Bỏ tick nếu muốn tải 4K/8K gốc VP9/AV1 cho PC</span>
+        </div>
+
+        <!-- LIVE TURBO MOVIE DOWNLOAD MB & % BAR -->
+        <div id="dlLiveFetchProgressBox" class="hidden rounded-2xl bg-[#08102b] border border-emerald-400/50 p-3.5 space-y-2 text-xs shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="dlLiveFetchStatusText" class="text-cyan-300 font-bold truncate">⚡ Đang kết nối 16 luồng tải siêu tốc...</span>
+            <div class="flex items-center gap-2 shrink-0 font-mono">
+              <span id="dlLiveFetchMbText" class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-extrabold text-[11px]">0.0 / -- MB</span>
+              <span id="dlLiveFetchPctText" class="text-amber-300 font-extrabold text-xs">0%</span>
+            </div>
+          </div>
+          <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-800">
+            <div id="dlLiveFetchBar" class="bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 h-2.5 rounded-full transition-all duration-200" style="width: 4%"></div>
+          </div>
         </div>
 
         <!-- In-Web Movie Player -->
@@ -1040,6 +1442,129 @@
           </div>
         </div>
 
+      </div>
+    </section>
+
+
+    <!-- ================================================================ -->
+    <!-- VIEW 2B: HẬU KỲ, CẮT VIDEO & REUP 9:16 PRO STUDIO (v19.4)         -->
+    <!-- ================================================================ -->
+    <section id="view-reup" class="module-view hidden p-4 sm:p-6 max-w-[1520px] w-full mx-auto space-y-4">
+      <div class="studio-card rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-violet-500/20 pb-3.5">
+          <div>
+            <h2 class="font-tech text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+              <span>✂️ Hậu Kỳ, Cắt Video &amp; Reup 9:16 Chống Bản Quyền</span>
+              <span class="px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-extrabold">GPU TURBO</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Chỉnh khung dọc 9:16 nền mờ TikTok/Reels, che phụ đề gốc, cắt bỏ intro/outro, lật gương, đổi mã hash &amp; trộn nhạc nền ngay trên web</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <button type="button" data-reup-preset="reels916" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-extrabold shadow">📱 Chuẩn Reels / TikTok 9:16</button>
+            <button type="button" data-reup-preset="cn_clean" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold">🇨🇳 Che Sub Trung + Đổi Hash</button>
+            <button type="button" data-reup-preset="safe_fast" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold">🛡️ Lách Bản Quyền Nhẹ</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left Controls (7 cols) -->
+          <div class="lg:col-span-7 space-y-4 text-xs">
+            <div class="studio-subcard rounded-2xl p-4 space-y-3">
+              <div class="font-bold text-cyan-300">1. Chọn Video Nguồn (File máy hoặc dán link)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-violet-400/40 hover:border-cyan-400 bg-[#090c22] cursor-pointer font-bold text-white transition">
+                  <span>📁</span>
+                  <span id="reupFileName" class="truncate">Chọn tệp video MP4/MOV...</span>
+                  <input id="reupVideoFileInp" type="file" accept="video/*" class="hidden" />
+                </label>
+                <input id="reupVideoUrlInp" type="url" placeholder="Hoặc dán link YouTube, Douyin, Bilibili..." class="bg-[#090c22] border border-violet-400/30 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-white focus:outline-none" />
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Tỷ lệ khung hình:</label>
+                  <select id="reupAspectMode" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-2.5 py-2 text-white font-bold">
+                    <option value="9:16" selected>📱 9:16 Dọc (Nền mờ)</option>
+                    <option value="original">🎞️ Giữ khung gốc</option>
+                    <option value="16:9">🖥️ 16:9 Ngang HD</option>
+                    <option value="1:1">🟦 1:1 Vuông</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Cắt bỏ đầu (giây):</label>
+                  <input id="reupTrimHead" type="number" min="0" step="0.5" value="0" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Cắt bỏ đuôi (giây):</label>
+                  <input id="reupTrimTail" type="number" min="0" step="0.5" value="0" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Tốc độ phát:</label>
+                  <select id="reupSpeedShift" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-2.5 py-2 text-cyan-300 font-mono font-bold">
+                    <option value="1.00">1.00x Gốc</option>
+                    <option value="1.03" selected>1.03x Tự nhiên</option>
+                    <option value="1.06">1.06x Nhanh nhẹ</option>
+                    <option value="1.10">1.10x Review</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="studio-subcard rounded-2xl p-4 space-y-3">
+              <div class="font-bold text-violet-300">2. Bộ Lọc Hình Ảnh, Che Phụ Đề Gốc &amp; Chống Quét Bản Quyền</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+                <label class="flex items-center gap-2 cursor-pointer text-emerald-300 font-bold"><input id="reupBlurSub" type="checkbox" checked class="accent-emerald-400" /> 🌫️ Che mờ sub gốc</label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="reupMirrorFlip" type="checkbox" class="accent-violet-400" /> ↔️ Lật gương ngang</label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="reupZoomCrop" type="checkbox" checked class="accent-violet-400" /> 🔍 Zoom nhẹ 1.06x</label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="reupColorBoost" type="checkbox" checked class="accent-violet-400" /> 🎨 Tăng nét &amp; màu phim</label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-200"><input id="reupFilmGrain" type="checkbox" checked class="accent-violet-400" /> ✨ Khử hash hạt mịn</label>
+                <label class="flex items-center gap-2 cursor-pointer text-cyan-300"><input id="reupAudioAntiId" type="checkbox" checked class="accent-cyan-400" /> 🔊 Đổi tần số âm Anti-ID</label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Độ cao vùng che sub (%):</label>
+                  <input id="reupBlurHeight" type="number" min="8" max="28" value="15" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-3 py-1.5 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Banner tiêu đề trên cùng:</label>
+                  <input id="reupTopBanner" type="text" placeholder="VD: Tập 12 - Phế Vật Thức Tỉnh" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-3 py-1.5 text-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Chữ ký Watermark kênh:</label>
+                  <input id="reupWatermark" type="text" placeholder="VD: @SinhVienXayKenh" class="w-full bg-[#090c22] border border-violet-400/25 rounded-xl px-3 py-1.5 text-white" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-violet-500/15">
+                <label class="flex items-center gap-2 cursor-pointer text-amber-200 font-semibold">
+                  <span>🎵 Trộn thêm nhạc nền MP3 (tùy chọn):</span>
+                  <input id="reupBgmInp" type="file" accept="audio/*" class="text-[11px] text-slate-300" />
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-rose-300 font-bold">
+                  <input id="reupMuteOrig" type="checkbox" class="accent-rose-400" /> Tắt tiếng gốc
+                </label>
+              </div>
+            </div>
+
+            <button type="button" id="runReupStudioBtn" class="w-full py-3.5 rounded-2xl pro-btn-gradient text-white font-extrabold text-xs sm:text-sm shadow-xl transition">
+              🚀 Xuất Video Hậu Kỳ &amp; Reup 9:16 Ngay →
+            </button>
+          </div>
+
+          <!-- Right Preview & Result (5 cols) -->
+          <div class="lg:col-span-5 studio-subcard rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-tech font-bold text-white text-sm">📺 Xem Trước &amp; Tải Video Hậu Kỳ</span>
+              <span id="reupResultMetaBadge" class="text-[10.5px] font-mono text-emerald-300 font-bold">Sẵn sàng</span>
+            </div>
+            <div class="rounded-2xl overflow-hidden bg-black border border-violet-400/30 aspect-video flex items-center justify-center">
+              <video id="reupPreviewPlayer" controls class="w-full h-full object-contain"></video>
+            </div>
+            <div id="reupAppliedTags" class="flex flex-wrap gap-1"></div>
+            <div id="reupExportActions" class="hidden flex flex-wrap gap-2 pt-1">
+              <a id="reupDownloadBtn" href="#" download class="flex-1 text-center py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-extrabold text-xs">⬇ Tải Video Hậu Kỳ MP4</a>
+              <button type="button" id="reupSendToDubBtn" class="px-4 py-2.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/45 border border-violet-400/40 text-violet-100 font-extrabold text-xs">🎙️ Đưa Sang Thuyết Minh</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1233,6 +1758,37 @@
             <tbody id="admUsersTableBody" class="divide-y divide-cyan-400/10"></tbody>
           </table>
         </div>
+
+        <!-- STORAGE MANAGER & SYSTEM BACKUP / RESTORE (v19.4) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-violet-400/20">
+          <div class="studio-subcard rounded-2xl p-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-tech font-bold text-cyan-300 text-sm">💾 Quản Lý Dung Lượng &amp; Dọn Rác Render</span>
+              <button type="button" id="admRefreshStorageBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[11px]">↻ Đo lại</button>
+            </div>
+            <div id="admStorageSummaryTxt" class="text-[11px] text-slate-300 font-mono">Đang tính toán dung lượng thư mục...</div>
+            <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-violet-500/25">
+              <div id="admStorageBar" class="bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 h-2.5 rounded-full transition-all" style="width: 15%"></div>
+            </div>
+            <div id="admStorageBreakdown" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-[10px] font-mono text-slate-300"></div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="admCleanTempBtn" class="flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 font-extrabold transition">🧹 Dọn Tệp Tạm &amp; Cache (Giữ Dự Án)</button>
+              <button type="button" id="admCleanDeepBtn" class="py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold transition">🔥 Dọn Sâu</button>
+            </div>
+          </div>
+
+          <div class="studio-subcard rounded-2xl p-4 space-y-3 text-xs">
+            <div class="font-tech font-bold text-emerald-300 text-sm">🛡️ Sao Lưu &amp; Khôi Phục Toàn Bộ Hệ Thống</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">Tải về 1 tệp JSON chứa toàn bộ <strong>Tài khoản thành viên, Cài đặt Admin, API Keys, Cookies và Lịch sử dự án</strong> để khôi phục nhanh sau mỗi lần cập nhật Render.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" id="admExportBackupBtn" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-extrabold transition">⬇ Tải Tệp Sao Lưu (.JSON)</button>
+              <label class="cursor-pointer py-2.5 px-4 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/45 text-violet-100 font-extrabold transition">
+                📤 Khôi Phục Từ File JSON
+                <input id="admRestoreBackupInp" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -1242,7 +1798,7 @@
     <div class="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#0c183e] to-[#060c22] border border-violet-400/35 shadow-2xl p-6 space-y-4 relative">
       <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
       <div>
-        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.1 PRO</div>
+        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.5 PRO MAX</div>
         <div id="authModalSubtitle" class="text-xs font-semibold text-cyan-300 mt-0.5">Đăng nhập tài khoản</div>
       </div>
       <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#0a0c20] p-1 rounded-2xl border border-cyan-400/20 text-xs font-extrabold">
@@ -1350,6 +1906,7 @@
 const NAV_TITLES = {
   review: '🎙️ Thuyết Minh Tiếng Việt',
   movies: '🇨🇳 Kho Phim Nước Ngoài — 16 Trang Riêng Biệt',
+  reup: '✂️ Hậu Kỳ, Cắt Video & Reup 9:16 Chống Bản Quyền',
   projects: '🕘 Kết Quả Đã Tạo',
   glossary: '📖 Từ Điển Tên Nhân Vật',
   settings: '🔑 Cài Đặt API & Cookies',
@@ -1617,8 +2174,15 @@ function updateRenderSpeedHint() {
   }
 }
 ['blurOrigSub', 'burnSubtitles', 'verticalShorts'].forEach(id => {
-  if ($(id)) $(id).onchange = updateRenderSpeedHint;
+  if ($(id)) $(id).onchange = () => {
+    updateRenderSpeedHint();
+    if ($('hardsubStyleBar') && $('burnSubtitles')) {
+      $('hardsubStyleBar').classList.toggle('hidden', !$('burnSubtitles').checked);
+    }
+  };
 });
+if ($('subSizeRange')) $('subSizeRange').oninput = () => { if ($('subSizeVal')) $('subSizeVal').textContent = $('subSizeRange').value + 'px'; };
+if ($('subMarginRange')) $('subMarginRange').oninput = () => { if ($('subMarginVal')) $('subMarginVal').textContent = $('subMarginRange').value + 'px'; };
 if ($('watermarkText')) $('watermarkText').oninput = updateRenderSpeedHint;
 updateRenderSpeedHint();
 
@@ -1673,6 +2237,83 @@ async function auditionVoice(voice, pitchPct, btnEl, text = '') {
 }
 $('auditionVoBtn').onclick = () => auditionVoice($('voGender').value, 0, $('auditionVoBtn'));
 
+async function runTurboUrlDownloadWithProgress(targetUrl, quality, compatH264, onTick) {
+  const startR = await fetch('/api/fetch-url/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: targetUrl, quality, capcut_iphone_compat: compatH264 })
+  });
+  const startD = await startR.json();
+  if (!startR.ok) throw new Error(startD.error || 'Không thể khởi tạo tải video');
+  const fJobId = startD.fetch_job_id;
+
+  return await new Promise((resolve, reject) => {
+    let errCnt = 0;
+    const iv = setInterval(async () => {
+      try {
+        const sr = await fetch(`/api/status/${encodeURIComponent(fJobId)}`);
+        if (!sr.ok) {
+          errCnt++;
+          if (errCnt > 25) {
+            clearInterval(iv);
+            reject(new Error('Mất kết nối trong lúc tải video.'));
+          }
+          return;
+        }
+        errCnt = 0;
+        const st = await sr.json();
+        if (typeof onTick === 'function') onTick(st);
+        if (st.status === 'done') {
+          clearInterval(iv);
+          resolve(st);
+        } else if (st.status === 'error') {
+          clearInterval(iv);
+          reject(new Error(st.message || 'Lỗi tải video từ liên kết'));
+        }
+      } catch (e) {
+        errCnt++;
+        if (errCnt > 25) {
+          clearInterval(iv);
+          reject(new Error('Lỗi mạng khi theo dõi tiến trình tải.'));
+        }
+      }
+    }, 320);
+  });
+}
+
+let _studioPreflightTimer = null;
+function scheduleStudioUrlEstimate() {
+  if (_studioPreflightTimer) clearTimeout(_studioPreflightTimer);
+  const url = ($('videoUrlInput') ? $('videoUrlInput').value : '').trim();
+  const badge = $('studioUrlSizeBadge');
+  if (!badge) return;
+  if (!url.startsWith('http') || !isUserLoggedIn()) {
+    badge.classList.add('hidden');
+    return;
+  }
+  _studioPreflightTimer = setTimeout(async () => {
+    try {
+      badge.classList.remove('hidden');
+      badge.textContent = '⏳ Đang đo dung lượng...';
+      const q = $('studioUrlQualitySelect') ? $('studioUrlQualitySelect').value : '4k';
+      const r = await fetch('/api/fetch-url/estimate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, quality: q, capcut_iphone_compat: isCompatH264Enabled() })
+      });
+      if (!r.ok) { badge.classList.add('hidden'); return; }
+      const d = await r.json();
+      if (d.total_mb > 0) {
+        badge.textContent = `📦 Dung lượng video: ~${d.total_mb} MB${d.resolution_label ? ' • ' + d.resolution_label : ''}`;
+      } else {
+        badge.classList.add('hidden');
+      }
+    } catch (e) { badge.classList.add('hidden'); }
+  }, 600);
+}
+if ($('videoUrlInput')) $('videoUrlInput').addEventListener('input', scheduleStudioUrlEstimate);
+if ($('studioUrlQualitySelect')) $('studioUrlQualitySelect').addEventListener('change', scheduleStudioUrlEstimate);
+
 $('fetchUrlBtn').onclick = async () => {
   if (!requireLoginOrPrompt('login')) return;
   const url = $('videoUrlInput').value.trim();
@@ -1680,26 +2321,48 @@ $('fetchUrlBtn').onclick = async () => {
   const quality = $('studioUrlQualitySelect') ? $('studioUrlQualitySelect').value : '4k';
   const origLbl = $('fetchUrlBtn').textContent;
   $('fetchUrlBtn').disabled = true;
-  $('fetchUrlBtn').textContent = '⏳ Tải...';
+  $('fetchUrlBtn').textContent = '⏳ Đang tải';
+
+  const pWrap = $('studioFetchProgressWrap');
+  const pBar = $('studioFetchProgressBar');
+  const pStat = $('studioFetchStatusTxt');
+  const pMb = $('studioFetchMbBadge');
+  if (pWrap) pWrap.classList.remove('hidden');
+  if (pBar) pBar.style.width = '5%';
+  if (pStat) pStat.textContent = '⚡ Đang kết nối 16 luồng tải siêu tốc...';
+  if (pMb) pMb.textContent = '0.0 / -- MB (0%)';
+
   try {
-    const r = await fetch('/api/fetch-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, quality, capcut_iphone_compat: isCompatH264Enabled() })
+    const d = await runTurboUrlDownloadWithProgress(url, quality, isCompatH264Enabled(), (st) => {
+      const pct = Number(st.progress || 5);
+      const rawPct = Number(st.raw_percent || pct);
+      const dlMb = Number(st.downloaded_mb || 0);
+      const totMb = Number(st.total_mb || 0);
+      if (pBar) pBar.style.width = `${pct}%`;
+      if (pStat) pStat.textContent = st.message || '⚡ Đang tải video...';
+      if (pMb) {
+        pMb.textContent = totMb > 0
+          ? `${dlMb.toFixed(1)} / ${totMb.toFixed(1)} MB (${rawPct.toFixed(0)}%)`
+          : `${dlMb.toFixed(1)} MB (${pct}%)`;
+      }
     });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Lỗi tải link');
+
+    if (pBar) pBar.style.width = '100%';
+    if (pMb && d.size_mb) pMb.textContent = `${Number(d.size_mb).toFixed(2)} / ${Number(d.size_mb).toFixed(2)} MB (100%)`;
+    if (pStat) pStat.textContent = `✅ Đã tải hoàn tất (${d.size_mb || 0} MB)`;
+
     currentFetchedId = d.fetched_id;
     originalUrl = d.video_url;
+    const metaLabel = `${d.resolution_label || ''}${d.size_mb ? ' • ' + d.size_mb + ' MB' : ''}`.replace(/^ • /, '');
     if (stagingQueue.length >= 1) {
-      addFetchedToStagingQueue(d, true);
+      addFetchedToStagingQueue({ ...d, resolution_label: metaLabel }, true);
     } else {
       stagingQueue = [{
         uid: 'u_' + d.fetched_id,
         type: 'fetched',
         fetched_id: d.fetched_id,
         title: d.title || d.fetched_id,
-        meta: d.resolution_label || '',
+        meta: metaLabel,
       }];
       renderStagingQueue();
     }
@@ -1707,7 +2370,7 @@ $('fetchUrlBtn').onclick = async () => {
     dubbedUrl = null;
     $('videoSwitchTabs').classList.add('hidden');
     setVideoCompareMode('original');
-    const qInfo = d.resolution_label ? ` [${d.resolution_label}${d.size_mb ? ' • ' + d.size_mb + ' MB' : ''}]` : '';
+    const qInfo = metaLabel ? ` [${metaLabel}]` : '';
     $('loadedTitle').textContent = d.title + qInfo;
     showToast(
       stagingQueue.length > 1
@@ -1716,6 +2379,7 @@ $('fetchUrlBtn').onclick = async () => {
       'success'
     );
   } catch (e) {
+    if (pStat) pStat.textContent = '⚠️ ' + e.message;
     showToast(e.message, 'error');
   } finally {
     $('fetchUrlBtn').disabled = false;
@@ -1886,6 +2550,9 @@ function getStudioSettings() {
     duck_vol: 14,
     broadcast_eq: true,
     burn_subtitles: $('burnSubtitles').checked,
+    sub_style: $('subStyleSelect') ? $('subStyleSelect').value : 'white',
+    sub_size: $('subSizeRange') ? Number($('subSizeRange').value) : 20,
+    sub_margin: $('subMarginRange') ? Number($('subMarginRange').value) : 24,
     blur_orig_sub: $('blurOrigSub').checked,
     vertical_shorts: $('verticalShorts').checked,
     strict_lip_sync: $('strictLipSyncCheck') ? $('strictLipSyncCheck').checked : true,
@@ -2354,9 +3021,10 @@ async function recoverBackgroundJobIfAny() {
       const r = await fetch(`/api/status/${encodeURIComponent(saved.job_id)}`);
       if (r.ok) {
         const d = await r.json();
-        if (d.status === 'processing') {
+        if (d.status === 'processing' || d.status === 'queued') {
           showToast(`🔄 Đã nối lại tác vụ chạy ngầm: ${d.title || saved.title} (${d.progress || 0}%)`, 'info');
           pollJob(saved.job_id);
+          ensureServerQueuePolling();
           return;
         } else if (d.status === 'done' || d.status === 'review') {
           clearActiveBgJob();
@@ -2595,6 +3263,7 @@ async function doRerender() {
   if (r.ok) {
     saveActiveBgJob(currentJobId, ($('loadedTitle') ? $('loadedTitle').textContent : '') || currentJobId);
     pollJob(currentJobId);
+    ensureServerQueuePolling();
   } else isJobRunning = false;
 }
 $('rerenderBtn').onclick = doRerender;
@@ -2607,6 +3276,7 @@ let lastDownloadedVideoInfo = null, selectedPreviewItem = null;
 let currentMovieCat = 'cn_all', currentMovieQuery = '', currentMoviePage = 1;
 let movieRefreshTick = 0, movieCountdown = 60, movieTimer = null;
 const seenUrlsByPlatformPage = {}; // platform -> { page: [urls] }
+let latestMoviesCatalogCache = [];
 
 function getExcludedUrlsForPage(platform, page) {
   const pMap = seenUrlsByPlatformPage[platform] || {};
@@ -2648,24 +3318,50 @@ function openMoviePreview(item) {
 async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = false, autoSaveToDisk = true) {
   if (!requireLoginOrPrompt('login')) return;
   if (!targetUrl || !targetUrl.startsWith('http')) return showToast('Đường link video không hợp lệ!', 'error');
-  const quality = $('dlQualitySelect').value || '720p';
+  const quality = $('dlQualitySelect').value || '4k';
   const dlBtn = $('dlDownloadSelectedBtn');
   if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Đang tải...'; }
-  $('dlBottomProgressBar').style.width = '35%';
-  $('dlBottomProgressPct').textContent = '35%';
-  $('dlCatalogStatusText').textContent = `⏳ Đang tải video: ${customTitle || targetUrl}...`;
+
+  const liveBox = $('dlLiveFetchProgressBox');
+  const liveStat = $('dlLiveFetchStatusText');
+  const liveMb = $('dlLiveFetchMbText');
+  const livePct = $('dlLiveFetchPctText');
+  const liveBar = $('dlLiveFetchBar');
+  if (liveBox) liveBox.classList.remove('hidden');
+  if (liveBar) liveBar.style.width = '5%';
+  if (livePct) livePct.textContent = '5%';
+  if (liveMb) liveMb.textContent = '0.0 / -- MB';
+  if (liveStat) liveStat.textContent = `⚡ Đang kết nối 16 luồng tải: ${customTitle || targetUrl}...`;
+  $('dlBottomProgressBar').style.width = '5%';
+  $('dlBottomProgressPct').textContent = '5%';
+  $('dlCatalogStatusText').textContent = `⚡ Đang tải siêu tốc: ${customTitle || targetUrl}...`;
+
   try {
-    const r = await fetch('/api/fetch-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: targetUrl, quality, capcut_iphone_compat: isCompatH264Enabled() })
+    const d = await runTurboUrlDownloadWithProgress(targetUrl, quality, isCompatH264Enabled(), (st) => {
+      const pct = Number(st.progress || 5);
+      const rawPct = Number(st.raw_percent || pct);
+      const dlMb = Number(st.downloaded_mb || 0);
+      const totMb = Number(st.total_mb || 0);
+      const mbStr = totMb > 0 ? `${dlMb.toFixed(1)} / ${totMb.toFixed(1)} MB` : `${dlMb.toFixed(1)} MB`;
+      const pctStr = totMb > 0 ? `${rawPct.toFixed(0)}%` : `${pct}%`;
+      if (liveBar) liveBar.style.width = `${pct}%`;
+      if (livePct) livePct.textContent = pctStr;
+      if (liveMb) liveMb.textContent = mbStr;
+      if (liveStat) liveStat.textContent = st.message || `⚡ Đang tải: ${mbStr} (${pctStr})`;
+      $('dlBottomProgressBar').style.width = `${pct}%`;
+      $('dlBottomProgressPct').textContent = pctStr;
+      $('dlCatalogStatusText').textContent = `${st.message || 'Đang tải...'} • ${mbStr}`;
     });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Không thể tải video này');
+
     lastDownloadedVideoInfo = d;
+    const finalMb = Number(d.size_mb || 0);
+    if (liveBar) liveBar.style.width = '100%';
+    if (livePct) livePct.textContent = '100%';
+    if (liveMb) liveMb.textContent = `${finalMb.toFixed(2)} / ${finalMb.toFixed(2)} MB`;
+    if (liveStat) liveStat.textContent = `✅ Tải hoàn tất: ${d.title} (${finalMb.toFixed(2)} MB)`;
     $('dlBottomProgressBar').style.width = '100%';
     $('dlBottomProgressPct').textContent = '100%';
-    const qTag = d.resolution_label ? `${d.resolution_label}${d.size_mb ? ' • ' + d.size_mb + ' MB' : ''}` : 'HD';
+    const qTag = d.resolution_label ? `${d.resolution_label}${d.size_mb ? ' • ' + d.size_mb + ' MB' : ''}` : (finalMb ? `${finalMb} MB` : 'HD');
     const fileExt = (d.video_url || '').toLowerCase().endsWith('.mp3') ? 'mp3' : ((d.video_url || '').toLowerCase().endsWith('.webm') ? 'webm' : 'mp4');
     $('dlCatalogStatusText').textContent = `✅ Đã tải xong (${qTag}): ${d.title}`;
     if (sendToStudio === 'queue') {
@@ -2693,6 +3389,7 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
     showToast(`Tải video thành công: ${qTag}!`, 'success');
     if (autoSaveToDisk) $('dlStandaloneLink').click();
   } catch (e) {
+    if (liveStat) liveStat.textContent = '⚠️ ' + e.message;
     $('dlBottomProgressBar').style.width = '0%';
     $('dlBottomProgressPct').textContent = '0%';
     $('dlCatalogStatusText').textContent = '⚠️ ' + e.message;
@@ -2780,6 +3477,7 @@ async function loadContinuousMovies(platform = 'cn_all', query = '', page = 1, i
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Lỗi tải phim');
     const items = data.items || [];
+    if (items.length) { const seenU = new Set(latestMoviesCatalogCache.map(x => x.url)); items.forEach(x => { if (x && x.url && !seenU.has(x.url)) { seenU.add(x.url); latestMoviesCatalogCache.unshift(x); } }); latestMoviesCatalogCache = latestMoviesCatalogCache.slice(0, 120); }
     if (!seenUrlsByPlatformPage[platform]) seenUrlsByPlatformPage[platform] = {};
     seenUrlsByPlatformPage[platform][page] = items.map(x => x.url).filter(Boolean);
 
@@ -2942,7 +3640,40 @@ if ($('dlSearchCatalogBtn')) $('dlSearchCatalogBtn').onclick = () => {
   if (v.startsWith('http')) downloadMovieUrl(v, '', false, true);
   else { movieRefreshTick = 0; loadContinuousMovies(currentMovieCat, v, 1, false); resetMovieCountdown(); }
 };
-if ($('dlStandaloneUrl')) $('dlStandaloneUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dlSearchCatalogBtn').click(); } };
+let _movieHubPreflightTimer = null;
+function scheduleMovieHubUrlEstimate() {
+  if (_movieHubPreflightTimer) clearTimeout(_movieHubPreflightTimer);
+  const val = ($('dlStandaloneUrl') ? $('dlStandaloneUrl').value : '').trim();
+  const hint = $('dlEstimatedSizeHint');
+  if (!hint) return;
+  if (!val.startsWith('http') || !isUserLoggedIn()) {
+    hint.textContent = 'Bỏ tick nếu muốn tải 4K/8K gốc VP9/AV1 cho PC';
+    return;
+  }
+  _movieHubPreflightTimer = setTimeout(async () => {
+    try {
+      hint.textContent = '⏳ Đang đo dung lượng video...';
+      const q = $('dlQualitySelect') ? $('dlQualitySelect').value : '4k';
+      const r = await fetch('/api/fetch-url/estimate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: val, quality: q, capcut_iphone_compat: isCompatH264Enabled() })
+      });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d.total_mb > 0) {
+        hint.textContent = `📦 Dung lượng dự kiến: ~${d.total_mb} MB${d.resolution_label ? ' • ' + d.resolution_label : ''}`;
+      } else {
+        hint.textContent = 'Bỏ tick nếu muốn tải 4K/8K gốc VP9/AV1 cho PC';
+      }
+    } catch (e) {}
+  }, 550);
+}
+if ($('dlStandaloneUrl')) {
+  $('dlStandaloneUrl').addEventListener('input', scheduleMovieHubUrlEstimate);
+  $('dlStandaloneUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('dlSearchCatalogBtn').click(); } };
+}
+if ($('dlQualitySelect')) $('dlQualitySelect').addEventListener('change', scheduleMovieHubUrlEstimate);
 
 let projectsHistoryCache = [];
 let activeProjectsCache = [];
@@ -3779,6 +4510,7 @@ async function loadAdminUsers() {
     }
     if ($('admRequireApprovalToggle') && d.settings) $('admRequireApprovalToggle').checked = !!d.settings.require_approval;
     renderAdminUsersTable();
+    loadAdminStorageStats();
   } catch (e) {}
 }
 async function handleAdminAction(act, uname) {
@@ -3849,6 +4581,247 @@ if ($('adminCreateUserForm')) $('adminCreateUserForm').onsubmit = async e => {
   showToast('Đã tạo tài khoản thành công!', 'success');
   loadAdminUsers();
 };
+
+// ==============================================================================
+// GLOBAL TOP QUICK SEARCH (SEARCH MOVIES, SAVED PROJECTS & DIRECT URLS ANYWHERE)
+// ==============================================================================
+let _globalSearchDebounce = null;
+let _globalRemoteMovies = [];
+
+function hideGlobalSearchDropdown() {
+  if ($('globalSearchDropdown')) $('globalSearchDropdown').classList.add('hidden');
+}
+
+function renderGlobalSearchResults(rawQ) {
+  const drop = $('globalSearchDropdown');
+  const body = $('globalSearchResultsBody');
+  const lbl = $('globalSearchStatusLbl');
+  if (!drop || !body) return;
+
+  const q = String(rawQ || '').trim();
+  if (!q) {
+    hideGlobalSearchDropdown();
+    return;
+  }
+  drop.classList.remove('hidden');
+
+  if (q.startsWith('http://') || q.startsWith('https://')) {
+    if (lbl) lbl.textContent = '🔗 Phát hiện đường link video trực tiếp';
+    body.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-[#070b20] border border-cyan-400/35 space-y-2">
+        <div class="text-[11px] text-slate-200 truncate font-mono">${escapeHtmlSafe(q)}</div>
+        <div class="flex gap-1.5">
+          <button type="button" data-gs-url-act="studio" class="flex-1 py-1.5 rounded-lg pro-btn-gradient text-white font-extrabold text-[11px]">🎙️ Nạp Vào Phòng Thu</button>
+          <button type="button" data-gs-url-act="movie" class="flex-1 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px]">⬇ Tải &amp; Xem Ngay</button>
+        </div>
+      </div>
+    `;
+    const btnSt = body.querySelector('[data-gs-url-act="studio"]');
+    if (btnSt) btnSt.onclick = () => {
+      hideGlobalSearchDropdown();
+      switchNav('review');
+      if ($('videoUrlInput')) $('videoUrlInput').value = q;
+      if ($('fetchUrlBtn')) $('fetchUrlBtn').click();
+    };
+    const btnMv = body.querySelector('[data-gs-url-act="movie"]');
+    if (btnMv) btnMv.onclick = () => {
+      hideGlobalSearchDropdown();
+      switchNav('movies');
+      if ($('dlStandaloneUrl')) $('dlStandaloneUrl').value = q;
+      downloadMovieUrl(q, '', false, true);
+    };
+    return;
+  }
+
+  const qNorm = normalizeViText(q);
+  const matchedProjs = (projectsHistoryCache || []).filter(p =>
+    normalizeViText(`${p.title || ''} ${p.genre || ''} ${p.job_id || ''}`).includes(qNorm)
+  ).slice(0, 4);
+
+  const combinedMovies = [];
+  const seenM = new Set();
+  [..._globalRemoteMovies, ...latestMoviesCatalogCache].forEach(m => {
+    if (!m || !m.url || seenM.has(m.url)) return;
+    if (normalizeViText(`${m.title || ''} ${m.platform_badge || ''} ${m.channel || ''}`).includes(qNorm) || _globalRemoteMovies.includes(m)) {
+      seenM.add(m.url);
+      combinedMovies.push(m);
+    }
+  });
+  const topMovies = combinedMovies.slice(0, 5);
+
+  if (lbl) {
+    lbl.textContent = `Kết quả cho "${q}" (${matchedProjs.length} dự án • ${topMovies.length} phim)`;
+  }
+
+  let html = '';
+  if (matchedProjs.length) {
+    html += `<div class="text-[10px] font-extrabold uppercase tracking-wider text-violet-300 px-1">🗂️ Kết Quả Đã Tạo (${matchedProjs.length})</div>`;
+    html += matchedProjs.map(p => `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#070b20] hover:bg-violet-500/15 border border-violet-500/20 transition">
+        <div class="min-w-0 flex-1 cursor-pointer" data-gs-proj="${escapeHtmlSafe(p.job_id)}">
+          <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(p.title || p.job_id)}</div>
+          <div class="text-[10px] text-slate-400 truncate">${escapeHtmlSafe(p.genre || 'Phim Tiếng Việt')} • ${escapeHtmlSafe(p.created_at || '')}</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-gs-proj="${escapeHtmlSafe(p.job_id)}" class="px-2 py-1 rounded-lg bg-violet-500/25 text-violet-200 font-bold text-[10px]">Mở</button>
+          <a href="${p.video_url}" download class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">⬇ MP4</a>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (topMovies.length) {
+    html += `<div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 px-1 pt-1">🎬 Kho Phim Nước Ngoài (${topMovies.length})</div>`;
+    html += topMovies.map((m, idx) => `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#070b20] hover:bg-emerald-500/10 border border-emerald-500/20 transition">
+        <img src="${m.thumbnail}" alt="" class="w-14 h-9 rounded-lg object-cover bg-slate-900 shrink-0 cursor-pointer" data-gs-mplay="${idx}" />
+        <div class="min-w-0 flex-1 cursor-pointer" data-gs-mplay="${idx}">
+          <div class="text-xs font-bold text-white truncate">${escapeHtmlSafe(m.title)}</div>
+          <div class="text-[10px] text-cyan-300 truncate">${escapeHtmlSafe(m.platform_badge || m.channel)} • ${m.duration_label || 'HD'}</div>
+        </div>
+        <button type="button" data-gs-mdub="${idx}" title="Thuyết minh Tiếng Việt ngay" class="px-2 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 font-extrabold text-[10px] shrink-0 transition">🎙️ VN</button>
+      </div>
+    `).join('');
+  }
+
+  if (!html) {
+    html = `<div class="py-4 text-center text-[11px] text-slate-400">Đang tìm "${escapeHtmlSafe(q)}" trên 16 trang phim... Bấm <strong>Tìm ở Kho Phim</strong> để xem toàn bộ.</div>`;
+  }
+
+  body.innerHTML = html;
+
+  body.querySelectorAll('[data-gs-proj]').forEach(el => {
+    el.onclick = () => {
+      const jid = el.dataset.gsProj;
+      hideGlobalSearchDropdown();
+      projSearchQuery = q;
+      if ($('projSearchInput')) $('projSearchInput').value = q;
+      if ($('projClearSearchBtn')) $('projClearSearchBtn').classList.remove('hidden');
+      switchNav('projects');
+    };
+  });
+  body.querySelectorAll('[data-gs-mplay]').forEach(el => {
+    el.onclick = () => {
+      const it = topMovies[Number(el.dataset.gsMplay)];
+      if (!it) return;
+      hideGlobalSearchDropdown();
+      switchNav('movies');
+      if ($('dlStandaloneUrl')) $('dlStandaloneUrl').value = it.url;
+      openMoviePreview(it);
+    };
+  });
+  body.querySelectorAll('[data-gs-mdub]').forEach(el => {
+    el.onclick = () => {
+      const it = topMovies[Number(el.dataset.gsMdub)];
+      if (!it) return;
+      hideGlobalSearchDropdown();
+      downloadMovieUrl(it.url, it.title, true, false);
+    };
+  });
+}
+
+if ($('globalTopSearchInput')) {
+  $('globalTopSearchInput').oninput = () => {
+    const q = $('globalTopSearchInput').value;
+    if ($('globalTopSearchClearBtn')) $('globalTopSearchClearBtn').classList.toggle('hidden', !q.trim());
+    if (!projectsHistoryCache.length && isUserLoggedIn()) {
+      loadProjects().catch(() => {});
+    }
+    renderGlobalSearchResults(q);
+
+    if (_globalSearchDebounce) clearTimeout(_globalSearchDebounce);
+    const trimmed = q.trim();
+    if (trimmed.length >= 2 && !trimmed.startsWith('http')) {
+      _globalSearchDebounce = setTimeout(async () => {
+        try {
+          const r = await fetch('/api/live-feed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ platform: 'cn_all', category: 'cn_all', query: trimmed, page: 1, sort_mode: 'newest', tick: 0, exclude_urls: [] })
+          });
+          if (!r.ok) return;
+          const d = await r.json();
+          _globalRemoteMovies = d.items || [];
+          if ($('globalTopSearchInput').value.trim() === trimmed) {
+            renderGlobalSearchResults(trimmed);
+          }
+        } catch (e) {}
+      }, 320);
+    }
+  };
+
+  $('globalTopSearchInput').onfocus = () => {
+    if ($('globalTopSearchInput').value.trim()) {
+      renderGlobalSearchResults($('globalTopSearchInput').value);
+    }
+  };
+
+  $('globalTopSearchInput').onkeydown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const q = $('globalTopSearchInput').value.trim();
+      if (!q) return;
+      hideGlobalSearchDropdown();
+      if (q.startsWith('http://') || q.startsWith('https://')) {
+        switchNav('review');
+        if ($('videoUrlInput')) $('videoUrlInput').value = q;
+        if ($('fetchUrlBtn')) $('fetchUrlBtn').click();
+      } else {
+        switchNav('movies');
+        if ($('dlStandaloneUrl')) $('dlStandaloneUrl').value = q;
+        loadContinuousMovies(currentMovieCat, q, 1, false);
+      }
+    } else if (e.key === 'Escape') {
+      hideGlobalSearchDropdown();
+    }
+  };
+}
+
+if ($('globalTopSearchClearBtn')) {
+  $('globalTopSearchClearBtn').onclick = () => {
+    if ($('globalTopSearchInput')) $('globalTopSearchInput').value = '';
+    $('globalTopSearchClearBtn').classList.add('hidden');
+    _globalRemoteMovies = [];
+    hideGlobalSearchDropdown();
+  };
+}
+
+if ($('globalSearchJumpMoviesBtn')) {
+  $('globalSearchJumpMoviesBtn').onclick = () => {
+    const q = ($('globalTopSearchInput') ? $('globalTopSearchInput').value : '').trim();
+    hideGlobalSearchDropdown();
+    switchNav('movies');
+    if ($('dlStandaloneUrl')) $('dlStandaloneUrl').value = q;
+    loadContinuousMovies(currentMovieCat, q, 1, false);
+  };
+}
+
+if ($('globalSearchJumpProjectsBtn')) {
+  $('globalSearchJumpProjectsBtn').onclick = () => {
+    const q = ($('globalTopSearchInput') ? $('globalTopSearchInput').value : '').trim();
+    hideGlobalSearchDropdown();
+    projSearchQuery = q;
+    if ($('projSearchInput')) $('projSearchInput').value = q;
+    if ($('projClearSearchBtn')) $('projClearSearchBtn').classList.toggle('hidden', !q);
+    switchNav('projects');
+  };
+}
+
+document.addEventListener('click', e => {
+  const wrap = $('globalQuickSearchWrap');
+  if (wrap && !wrap.contains(e.target)) hideGlobalSearchDropdown();
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if ($('globalTopSearchInput')) {
+      $('globalTopSearchInput').focus();
+      $('globalTopSearchInput').select();
+    }
+  }
+});
+
 </script>
 </body>
 </html>

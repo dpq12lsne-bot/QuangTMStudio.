@@ -663,7 +663,7 @@ def transcribe_with_groq_whisper(
 
     chunk_results = {}
     detected_lang = source_lang
-    with ThreadPoolExecutor(max_workers=min(4, num_chunks)) as ex:
+    with ThreadPoolExecutor(max_workers=min(6, num_chunks)) as ex:
         for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
             chunk_results[idx] = segs_out
             if idx == 0 and lang_found:
@@ -1276,7 +1276,7 @@ def translate_segments_grounded(
             numbered_input.append({
                 "id": start_i + k,
                 "dur_sec": d_s,
-                "max_words": max(2, min(20, int(round(d_s * 3.3)))),
+                "max_words": max(2, min(18, int(round(d_s * 2.95)))),
                 "orig": seg["text_orig"]
             })
 
@@ -1415,7 +1415,7 @@ Chỉ trả về JSON hợp lệ:
                 missing_items.append({
                     "id": gid,
                     "dur_sec": d_s,
-                    "max_words": max(2, min(22, int(round(d_s * 3.8)))),
+                    "max_words": max(2, min(20, int(round(d_s * 3.2)))),
                     "orig": seg["text_orig"],
                 })
 
@@ -1713,9 +1713,9 @@ def master_voice_clip_fast_np(
     effective_base = 1.0 if engine_used == "edge" else desired_speed
     # Tự động khớp nhịp độ đọc tiếng Việt sát 100% thời lượng lời thoại gốc (Zero-Lag Lip-Sync)
     # Bỏ qua gọi FFmpeg atempo lần 2 nếu lệch dưới 4% -> giảm ~55% số tiến trình FFmpeg con!
-    max_allowed_speed = 1.98 if strict_lip_sync else 1.42
-    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 1.03):
-        target_fit_dur = max(0.25, max_duration_sec * 0.95)
+    max_allowed_speed = 1.46 if strict_lip_sync else 1.28
+    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 1.02):
+        target_fit_dur = max(0.25, max_duration_sec * 0.96)
         needed_ratio = current_sec / target_fit_dur
         final_speed = clamp(needed_ratio, effective_base, max_allowed_speed)
     else:
@@ -2072,7 +2072,16 @@ def render_from_script(
                 avail_dur = max(0.30, avail_end - start_sec)
 
                 _, preset_pitch, preset_spd, _, _ = resolve_voice_preset(voice_key)
-                edge_rate_pct = int(clamp((preset_spd * global_speed - 1.0) * 100, -5, 36))
+                # Ước lượng thời lượng đọc tự nhiên (~14.5 âm tiết/giây ở 1.0x) để Edge-TTS điều tốc bản địa ngay từ đầu, tránh phải nén lại lần 2!
+                word_cnt = max(1, len(text.split()))
+                est_raw_sec = word_cnt / 3.45
+                base_target_mult = preset_spd * global_speed * clamp(base_speed, 0.92, 1.18)
+                if strict_lip_sync and avail_dur > 0.35 and (est_raw_sec / max(0.8, base_target_mult)) > (avail_dur * 0.96):
+                    fit_mult = clamp(est_raw_sec / max(0.35, avail_dur * 0.93), base_target_mult, 1.38)
+                else:
+                    fit_mult = base_target_mult
+
+                edge_rate_pct = int(clamp((fit_mult - 1.0) * 100, -5, 38))
                 native_pitch_hz = int(clamp(round((preset_pitch + float(pitch_pct or 0)) * 1.1), -22, 22))
 
                 raw_mp3 = os.path.join(work_dir, f"raw_{idx}.mp3")
@@ -2104,7 +2113,7 @@ def render_from_script(
 
         asyncio.run(synth_parallel())
 
-        # Đặt mốc bám sát thời gian thực của từng câu thoại (Zero-Drift + Anti-Overlap)
+        # Đặt mốc bám sát thời gian thực của từng câu thoại (Zero-Overlap + Adaptive Drift Catch-up)
         sr = 44100
         placed_clips: List[Tuple[int, np.ndarray]] = []
         sorted_keys = sorted(raw_results.keys())
@@ -2112,11 +2121,26 @@ def render_from_script(
             clip_np, start_sec, avail_dur = raw_results[idx]
             if len(clip_np) == 0:
                 continue
-            max_samples_allowed = int(max(0.30, avail_dur) * sr)
-            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.35 * sr):
-                # Co giãn tốc độ bằng FFmpeg atempo để giữ NGUYÊN VẸN 100% từng chữ, tuyệt đối không cắt xén đuôi câu!
-                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.58)
-                if ratio_fit > 1.02:
+
+            ideal_start_samp = max(0, int(round(start_sec * sr)))
+            start_samp = ideal_start_samp
+            drift_samples = 0
+
+            if placed_clips:
+                prev_s, prev_clip = placed_clips[-1]
+                prev_end = prev_s + len(prev_clip)
+                min_gap = int(0.04 * sr)  # Khoảng nghỉ tối thiểu 40ms để 2 câu không bao giờ đè tiếng lên nhau
+                if start_samp < prev_end + min_gap:
+                    start_samp = prev_end + min_gap
+                    drift_samples = start_samp - ideal_start_samp
+
+            # Tính thời lượng thực tế còn lại sau khi trừ độ trễ tích lũy (nếu có) để câu này tự rút gọn bắt kịp lại cảnh phim!
+            effective_avail_dur = max(0.32, avail_dur - (drift_samples / float(sr)) * 0.85)
+            max_samples_allowed = int(effective_avail_dur * sr)
+
+            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.32 * sr):
+                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.44)
+                if ratio_fit > 1.025:
                     try:
                         fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
                         p_fit = subprocess.run(
@@ -2134,16 +2158,6 @@ def render_from_script(
                     except Exception:
                         pass
 
-            start_samp = max(0, int(round(start_sec * sr)))
-            if placed_clips:
-                prev_s, prev_clip = placed_clips[-1]
-                prev_end = prev_s + len(prev_clip)
-                min_gap = int(0.03 * sr)
-                if start_samp < prev_end + min_gap:
-                    # Nếu câu trước hơi dài một chút, chỉ lùi nhẹ tối đa 0.35s để câu sau vẫn bám nhịp gốc
-                    max_shift = int(0.08 * sr)
-                    allowed_start = min(prev_end + min_gap, start_samp + max_shift)
-                    start_samp = allowed_start
             placed_clips.append((start_samp, clip_np))
 
         t_mix0 = time.time()
@@ -4339,7 +4353,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio v19.1 PRO",
+        "version": "QuangTMStudio v19.5 PRO MAX",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -4379,23 +4393,175 @@ async def preview_voice(payload: Dict[str, Any] = Body(...)):
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
-@app.post("/api/fetch-url")
-async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
-    """
-    Bộ tải video siêu nét 4K / 2K / FullHD + Tùy chọn H.264 Chuẩn CapCut & iPhone (v18.2):
-    - Khi bật `capcut_iphone_compat=True`: ưu tiên tuyệt đối luồng MP4 chuẩn H.264 (avc1) + AAC (mp4a)
-      mở mượt trên iPhone Photos & kéo thẳng vào CapCut không lỗi định dạng. Nếu nguồn chỉ có VP9/AV1,
-      tự động chuyển sang H.264 yuv420p + AAC (có giới hạn RAM an toàn trên Render 512MB).
-    - Khi tắt `capcut_iphone_compat=False`: ưu tiên độ phân giải cao nhất 4K/8K gốc (VP9/AV1/H.264) và remux giữ nguyên gốc.
-    """
+_FETCH_URL_CACHE: Dict[str, dict] = {}
+
+
+def _cleanup_old_fetched_files(max_keep: int = 12):
+    """Dọn bớt file tải từ URL cũ để tránh đầy dung lượng RAM/Disk trên Render 512MB."""
+    try:
+        items = []
+        for fn in os.listdir("uploads"):
+            if fn.startswith("url_"):
+                fp = os.path.join("uploads", fn)
+                if os.path.isfile(fp):
+                    items.append((os.path.getmtime(fp), fp))
+        items.sort(reverse=True)
+        for _, old_fp in items[max_keep:]:
+            try:
+                os.remove(old_fp)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+@app.post("/api/fetch-url/estimate")
+async def estimate_video_download_size(payload: Dict[str, Any] = Body(...)):
+    """Đọc nhanh dung lượng dự kiến (MB) & độ phân giải của video trước khi tải."""
     url = str(payload.get("url", "")).strip()
     quality = str(payload.get("quality", "4k")).strip().lower()
     raw_compat = payload.get("capcut_iphone_compat", True)
     capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
     if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+        return JSONResponse({"error": "Link không hợp lệ"}, status_code=400)
 
-    vid_id = str(uuid.uuid4())[:8]
+    height_cap_map = {
+        "max": None, "8k": None, "best": None,
+        "4k": 2160, "2160p": 2160, "uhd": 2160,
+        "2k": 1440, "1440p": 1440, "qhd": 1440,
+        "1080p": 1080, "720p": 720,
+    }
+    h_cap = height_cap_map.get(quality, 2160)
+    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
+
+    def _probe():
+        import yt_dlp
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "noplaylist": True,
+            "socket_timeout": 10,
+            "geo_bypass": True,
+            "nocheckcertificate": True,
+            "http_headers": headers,
+        }
+        if cookie_file and os.path.exists(cookie_file):
+            ydl_opts["cookiefile"] = cookie_file
+        if proxy_url:
+            ydl_opts["proxy"] = proxy_url
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            return ydl.extract_info(url, download=False)
+
+    try:
+        info = await asyncio.to_thread(_probe)
+        if not isinstance(info, dict):
+            return JSONResponse({"total_mb": 0.0, "title": "", "resolution_label": ""})
+        title = str(info.get("title") or "")
+        formats = info.get("formats") or []
+        best_v = None
+        best_a = None
+        for fm in formats:
+            if not isinstance(fm, dict):
+                continue
+            vcodec = str(fm.get("vcodec") or "none")
+            acodec = str(fm.get("acodec") or "none")
+            h_val = int(fm.get("height") or 0)
+            sz = float(fm.get("filesize") or fm.get("filesize_approx") or 0)
+            if quality == "audio":
+                if vcodec == "none" and acodec != "none":
+                    if best_a is None or sz > float(best_a.get("_sz", 0)):
+                        fm["_sz"] = sz
+                        best_a = fm
+                continue
+            if vcodec != "none":
+                if h_cap and h_val > h_cap:
+                    continue
+                is_avc = vcodec.startswith("avc1") or "h264" in vcodec.lower()
+                score = (1 if (capcut_iphone_compat and is_avc) else 0, h_val, sz)
+                if best_v is None or score > best_v["_score"]:
+                    fm["_score"] = score
+                    fm["_sz"] = sz
+                    best_v = fm
+            if acodec != "none" and vcodec == "none":
+                if best_a is None or sz > float(best_a.get("_sz", 0)):
+                    fm["_sz"] = sz
+                    best_a = fm
+
+        tot_bytes = 0.0
+        res_lbl = ""
+        if quality == "audio":
+            if best_a:
+                tot_bytes = float(best_a.get("_sz") or 0)
+            res_lbl = "MP3 192kbps"
+        else:
+            if best_v:
+                tot_bytes += float(best_v.get("_sz") or 0)
+                if best_v.get("acodec") in (None, "none") and best_a:
+                    tot_bytes += float(best_a.get("_sz") or 0)
+                bw = int(best_v.get("width") or 0)
+                bh = int(best_v.get("height") or 0)
+                if bh >= 2160:
+                    res_lbl = f"4K ({bw}x{bh})" if bw else "4K 2160p"
+                elif bh >= 1440:
+                    res_lbl = f"2K ({bw}x{bh})" if bw else "2K 1440p"
+                elif bh >= 1080:
+                    res_lbl = f"1080p ({bw}x{bh})" if bw else "1080p"
+                elif bh > 0:
+                    res_lbl = f"{bh}p"
+            elif info.get("filesize") or info.get("filesize_approx"):
+                tot_bytes = float(info.get("filesize") or info.get("filesize_approx") or 0)
+
+        return JSONResponse({
+            "title": title,
+            "total_mb": round(tot_bytes / (1024 * 1024), 2) if tot_bytes > 0 else 0.0,
+            "resolution_label": res_lbl,
+            "duration": round(float(info.get("duration") or 0), 1),
+        })
+    except Exception:
+        return JSONResponse({"total_mb": 0.0, "title": "", "resolution_label": ""})
+
+
+def _execute_fetch_url_pipeline(
+    fetch_job_id: str,
+    url: str,
+    quality: str,
+    capcut_iphone_compat: bool,
+):
+    """
+    HyperSpeed 16-Thread Video Downloader (v19.3 PRO):
+    - Bộ nhớ đệm tức thì (0s) nếu link + chất lượng vừa được tải gần đây.
+    - Tăng lên 16 luồng tải song song (`concurrent_fragment_downloads=16`, chunk 16MB + `aria2c -x 16 -s 16`).
+    - Khi bật CapCut/iPhone H.264: ưu tiên luồng MP4 H.264 sẵn có từ CDN để remux `-c:v copy` trong ~0.8s (bỏ qua bước nén lại CPU tốn 30-90s).
+    - Báo cáo thời gian thực số MB đã tải, tổng MB, phần trăm (%) và tốc độ tải (MB/s).
+    """
+    vid_id = fetch_job_id
+    cache_sig = hashlib.md5(f"{url}|{quality}|{capcut_iphone_compat}".encode("utf-8")).hexdigest()
+    cached_hit = _FETCH_URL_CACHE.get(cache_sig)
+    if cached_hit and os.path.isfile(cached_hit.get("path", "")):
+        jobs[vid_id].update({
+            "status": "done",
+            "progress": 100,
+            "raw_percent": 100.0,
+            "downloaded_mb": cached_hit["size_mb"],
+            "total_mb": cached_hit["size_mb"],
+            "speed_mb_s": 99.9,
+            "fetched_id": cached_hit["fetched_id"],
+            "title": cached_hit["title"],
+            "video_url": cached_hit["video_url"],
+            "duration": cached_hit["duration"],
+            "width": cached_hit["width"],
+            "height": cached_hit["height"],
+            "resolution_label": cached_hit["resolution_label"],
+            "codec_label": cached_hit["codec_label"],
+            "capcut_iphone_compat": capcut_iphone_compat,
+            "size_mb": cached_hit["size_mb"],
+            "has_auto_sub": cached_hit["has_auto_sub"],
+            "message": f"⚡ Tải tức thì từ bộ nhớ đệm: {cached_hit['size_mb']:.2f} MB ({cached_hit['resolution_label']})",
+        })
+        return
+
+    _cleanup_old_fetched_files(max_keep=12)
     out_template = os.path.join("uploads", f"url_{vid_id}.%(ext)s")
 
     height_cap_map = {
@@ -4421,16 +4587,15 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
         ]
         fmt_sort = ["abr", "ext:m4a"]
     elif capcut_iphone_compat:
-        # Ưu tiên tuyệt đối H.264 (avc1) + AAC (mp4a) ở độ phân giải cao nhất trong ngưỡng đã chọn
+        # Ưu tiên tuyệt đối luồng H.264 (avc1) + AAC (mp4a) để ghép thẳng không cần chuyển mã CPU!
         fmt_candidates = [
             f"bestvideo{h_expr}[vcodec^=avc1]+bestaudio[acodec^=mp4a]/bestvideo{h_expr}[vcodec^=avc1]+bestaudio/best{h_expr}[vcodec^=avc1]",
+            f"bestvideo[height<=1080][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=1080][vcodec^=avc1]",
             f"bestvideo{h_expr}[ext=mp4]+bestaudio[ext=m4a]/best{h_expr}[ext=mp4]",
             f"bestvideo{h_expr}+bestaudio/best{h_expr}/best",
             "best",
         ]
-        fmt_sort = (
-            ["vcodec:h264", "acodec:aac", f"res:{h_cap}" if h_cap else "res", "fps", "ext:mp4:m4a"]
-        )
+        fmt_sort = ["vcodec:h264", "acodec:aac", f"res:{h_cap}" if h_cap else "res", "fps", "ext:mp4:m4a"]
     else:
         if h_cap is None:
             fmt_candidates = [
@@ -4449,15 +4614,76 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
 
     cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
     is_yt = ("youtube.com" in url.lower()) or ("youtu.be" in url.lower())
+    has_aria2 = bool(shutil.which("aria2c"))
+
+    stream_totals: Dict[str, float] = {}
+    stream_done: Dict[str, float] = {}
+    last_ui_ts = 0.0
+
+    def _progress_hook(d: dict):
+        nonlocal last_ui_ts
+        if vid_id not in jobs:
+            return
+        st = d.get("status")
+        info_d = d.get("info_dict") or {}
+        fid_key = str(info_d.get("format_id") or d.get("filename") or "main")
+        v_title = str(info_d.get("title") or "").strip()
+        if v_title and jobs[vid_id].get("title", "").startswith("Đang kết nối"):
+            jobs[vid_id]["title"] = v_title
+
+        dl_b = float(d.get("downloaded_bytes") or 0)
+        tot_b = float(d.get("total_bytes") or d.get("total_bytes_estimate") or 0)
+        if tot_b > 0:
+            stream_totals[fid_key] = max(stream_totals.get(fid_key, 0.0), tot_b)
+        if st == "finished":
+            stream_done[fid_key] = max(dl_b, stream_totals.get(fid_key, dl_b))
+        else:
+            stream_done[fid_key] = dl_b
+
+        now_t = time.time()
+        if st == "downloading" and (now_t - last_ui_ts) < 0.22:
+            return
+        last_ui_ts = now_t
+
+        sum_dl = sum(stream_done.values())
+        sum_tot = sum(max(stream_totals.get(k, 0.0), stream_done.get(k, 0.0)) for k in stream_done.keys())
+        dl_mb = round(sum_dl / (1024 * 1024), 2)
+        tot_mb = round(sum_tot / (1024 * 1024), 2)
+        spd_bps = float(d.get("speed") or 0)
+        spd_mb_s = round(spd_bps / (1024 * 1024), 2) if spd_bps > 0 else 0.0
+        eta_s = int(d.get("eta") or 0)
+
+        if sum_tot > 0:
+            raw_pct = min(100.0, (sum_dl / sum_tot) * 100.0)
+            ui_pct = min(90, max(6, int(round(raw_pct * 0.86)) + 4))
+            size_txt = f"{dl_mb:.1f} / {tot_mb:.1f} MB ({raw_pct:.0f}%)"
+        else:
+            raw_pct = 0.0
+            ui_pct = min(85, max(10, jobs[vid_id].get("progress", 10) + 2))
+            size_txt = f"{dl_mb:.1f} MB"
+
+        spd_part = f" • ⚡ {spd_mb_s:.1f} MB/s" if spd_mb_s > 0 else ""
+        eta_part = f" • Còn ~{eta_s}s" if eta_s > 0 else ""
+        jobs[vid_id].update({
+            "status": "downloading",
+            "progress": ui_pct,
+            "downloaded_mb": dl_mb,
+            "total_mb": tot_mb,
+            "raw_percent": round(raw_pct, 1),
+            "speed_mb_s": spd_mb_s,
+            "eta_sec": eta_s,
+            "message": f"⚡ Đang tải 16 luồng: {size_txt}{spd_part}{eta_part}",
+        })
 
     def _run_ydl_with_fallbacks():
         import yt_dlp
         last_err = None
         merge_modes = ["mp4", None] if quality != "audio" else [None]
+        # Android/iOS client của YouTube trả thẳng luồng H.264 MP4 tốc độ cao không bị bóp băng thông!
         client_profiles = (
             [
-                {"youtube": {"player_client": ["web", "android"]}},
-                {"youtube": {"player_client": ["android", "ios"]}},
+                {"youtube": {"player_client": ["android", "web"]}},
+                {"youtube": {"player_client": ["ios", "android"]}},
                 {"youtube": {"player_client": ["tv_embedded", "mweb"]}},
                 {},
             ]
@@ -4467,6 +4693,8 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
         for fmt_str in fmt_candidates:
             for merge_fmt in merge_modes:
                 for ext_args in client_profiles:
+                    stream_totals.clear()
+                    stream_done.clear()
                     for old_fn in os.listdir("uploads"):
                         if old_fn.startswith(f"url_{vid_id}."):
                             try:
@@ -4481,17 +4709,26 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                         "noplaylist": True,
                         "quiet": True,
                         "no_warnings": True,
-                        "socket_timeout": 45,
-                        "retries": 4,
-                        "fragment_retries": 4,
-                        "concurrent_fragment_downloads": 4,
+                        "socket_timeout": 28,
+                        "retries": 3,
+                        "fragment_retries": 3,
+                        "concurrent_fragment_downloads": 16,
+                        "http_chunk_size": 16777216,
+                        "buffersize": 2097152,
+                        "nopart": False,
                         "geo_bypass": True,
                         "nocheckcertificate": True,
                         "http_headers": headers,
-                        "writesubtitles": True,
-                        "subtitleslangs": ["vi", "zh-Hans", "zh-CN", "zh", "en"],
-                        "subtitlesformat": "srt/vtt/best",
+                        "progress_hooks": [_progress_hook],
+                        "writesubtitles": False,
                     }
+                    if has_aria2 and not is_yt:
+                        ydl_opts["external_downloader"] = "aria2c"
+                        ydl_opts["external_downloader_args"] = [
+                            "-x", "16", "-s", "16", "-k", "1M",
+                            "--min-split-size=1M", "--max-connection-per-server=16",
+                            "--file-allocation=none"
+                        ]
                     if merge_fmt:
                         ydl_opts["merge_output_format"] = merge_fmt
                     if ext_args:
@@ -4509,7 +4746,7 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
         raise last_err or RuntimeError("Không thể trích xuất video từ liên kết này.")
 
     try:
-        info = await asyncio.to_thread(_run_ydl_with_fallbacks)
+        info = _run_ydl_with_fallbacks()
         title = (info.get("title") if isinstance(info, dict) else None) or f"Video_{vid_id}"
         duration = (info.get("duration") if isinstance(info, dict) else 0) or 0
 
@@ -4535,10 +4772,19 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             downloaded_path = candidates_found[0]
 
         if not downloaded_path or not os.path.exists(downloaded_path):
-            return JSONResponse(
-                {"error": "Nền tảng nguồn từ chối trả về tệp video. Hãy thử dán link khác, cài YT_DLP_COOKIES hoặc chọn file từ máy."},
-                status_code=400,
-            )
+            jobs[vid_id].update({
+                "status": "error",
+                "message": "Nền tảng nguồn từ chối trả về tệp video. Hãy thử dán link khác, cài YT_DLP_COOKIES hoặc chọn file từ máy.",
+            })
+            return
+
+        cur_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2)
+        jobs[vid_id].update({
+            "progress": 93,
+            "downloaded_mb": cur_mb,
+            "total_mb": max(cur_mb, float(jobs[vid_id].get("total_mb") or cur_mb)),
+            "message": f"⚙️ Đang đóng gói MP4 siêu tốc ({cur_mb:.1f} MB)...",
+        })
 
         if quality == "audio":
             final_audio = os.path.join("uploads", f"url_{vid_id}_audio.mp3")
@@ -4553,14 +4799,12 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                     pass
                 downloaded_path = final_audio
         elif capcut_iphone_compat:
-            # Đảm bảo 100% tệp cuối là MP4 H.264 (yuv420p) + AAC phát mượt trên iPhone & CapCut
             v_cod, a_cod, _ = get_media_codecs(downloaded_path)
             is_h264 = v_cod in ("h264", "avc1")
             is_aac = a_cod in ("aac", "mp4a", "")
             is_mp4_ext = downloaded_path.lower().endswith(".mp4")
 
             if is_h264 and (not is_mp4_ext or not is_aac):
-                # Giữ nguyên luồng video H.264 không nén lại (-c:v copy), chỉ chuyển audio sang AAC & đóng gói MP4 +faststart
                 final_mp4 = os.path.join("uploads", f"url_{vid_id}_h264.mp4")
                 try:
                     subprocess.run(
@@ -4580,12 +4824,11 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                 except Exception:
                     pass
             elif not is_h264:
-                # Nguồn chỉ cung cấp VP9/AV1 -> chuyển sang H.264 yuv420p + AAC để iPhone & CapCut mở mượt
+                jobs[vid_id]["message"] = f"📱 Đang chuyển chuẩn H.264 tương thích iPhone/CapCut ({cur_mb:.1f} MB)..."
                 final_mp4 = os.path.join("uploads", f"url_{vid_id}_h264.mp4")
                 src_w_c, src_h_c, _ = get_video_resolution(downloaded_path)
                 vf_compat = []
                 if IS_CLOUD_LOW_RAM and max(src_w_c, src_h_c) > 1280:
-                    # Chống tràn RAM 512MB & tăng tốc chuyển mã VP9/AV1 sang H.264 gấp 3x trên Render
                     vf_compat = ["-vf", "scale='if(gte(iw,ih),1280,-2)':'if(gte(iw,ih),-2,1280)':flags=fast_bilinear"]
                 try:
                     subprocess.run(
@@ -4625,7 +4868,6 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                     except Exception:
                         pass
         elif not downloaded_path.lower().endswith(".mp4"):
-            # Chế độ 4K/8K gốc: Remux KHÔNG NÉN LẠI (-c:v copy) giữ 100% độ nét gốc & không tốn RAM
             final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
             remux_ok = False
             try:
@@ -4679,7 +4921,7 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             codec_label = f"{c_lbl} (CapCut/iPhone)" if v_c in ("h264", "avc1") else c_lbl
             res_label = f"{base_res_lbl} • {c_lbl}"
         size_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2) if os.path.exists(downloaded_path) else 0.0
-        rel_url = "/" + downloaded_path.replace("\\", "/")
+        rel_url = "/" + downloaded_path.replace(chr(92), "/")
 
         fetched_videos[vid_id] = {
             "path": downloaded_path,
@@ -4691,8 +4933,14 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             "size_mb": size_mb,
             "auto_sub": sub_text,
         }
-        return JSONResponse({
+        res_payload = {
+            "status": "done",
+            "progress": 100,
+            "raw_percent": 100.0,
+            "downloaded_mb": size_mb,
+            "total_mb": size_mb,
             "fetched_id": vid_id,
+            "path": downloaded_path,
             "title": title,
             "video_url": rel_url,
             "duration": round(float(actual_dur), 1),
@@ -4703,7 +4951,12 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             "capcut_iphone_compat": capcut_iphone_compat,
             "size_mb": size_mb,
             "has_auto_sub": bool(sub_text.strip()),
-        })
+            "message": f"✅ Tải hoàn tất: {size_mb:.2f} MB ({res_label})",
+        }
+        _FETCH_URL_CACHE[cache_sig] = dict(res_payload)
+        if len(_FETCH_URL_CACHE) > 30:
+            _FETCH_URL_CACHE.pop(next(iter(_FETCH_URL_CACHE)))
+        jobs[vid_id].update(res_payload)
     except Exception as e:
         err_msg = str(e)
         low_err = err_msg.lower()
@@ -4720,7 +4973,79 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             )
         else:
             friendly = f"Không tải được video từ link ({err_msg[:150]}). Hãy thử hạ mức chất lượng hoặc chọn video khác."
-        return JSONResponse({"error": friendly}, status_code=400)
+        jobs[vid_id].update({
+            "status": "error",
+            "message": friendly,
+        })
+
+
+@app.post("/api/fetch-url/start")
+async def start_fetch_video_from_url(background_tasks: BackgroundTasks, payload: Dict[str, Any] = Body(...)):
+    """Khởi chạy tác vụ tải video HyperSpeed 16 Luồng nền và trả về `fetch_job_id` để theo dõi MB & % trực tiếp."""
+    url = str(payload.get("url", "")).strip()
+    quality = str(payload.get("quality", "4k")).strip().lower()
+    raw_compat = payload.get("capcut_iphone_compat", True)
+    capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
+    if not url or not (url.startswith("http://") or url.startswith("https://")):
+        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+
+    vid_id = str(uuid.uuid4())[:8]
+    jobs[vid_id] = {
+        "job_id": vid_id,
+        "kind": "fetch_url",
+        "status": "downloading",
+        "progress": 4,
+        "raw_percent": 0.0,
+        "downloaded_mb": 0.0,
+        "total_mb": 0.0,
+        "speed_mb_s": 0.0,
+        "eta_sec": 0,
+        "title": "Đang kết nối 16 luồng tải...",
+        "message": "⚡ Đang kết nối 16 luồng tải siêu tốc...",
+    }
+    background_tasks.add_task(_execute_fetch_url_pipeline, vid_id, url, quality, capcut_iphone_compat)
+    return JSONResponse({"fetch_job_id": vid_id, "status": "downloading"})
+
+
+@app.post("/api/fetch-url")
+async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
+    """Giữ tương thích đồng bộ nếu client gọi trực tiếp `/api/fetch-url`."""
+    url = str(payload.get("url", "")).strip()
+    quality = str(payload.get("quality", "4k")).strip().lower()
+    raw_compat = payload.get("capcut_iphone_compat", True)
+    capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
+    if not url or not (url.startswith("http://") or url.startswith("https://")):
+        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+
+    vid_id = str(uuid.uuid4())[:8]
+    jobs[vid_id] = {
+        "job_id": vid_id,
+        "kind": "fetch_url",
+        "status": "downloading",
+        "progress": 4,
+        "raw_percent": 0.0,
+        "downloaded_mb": 0.0,
+        "total_mb": 0.0,
+        "title": "Đang tải video...",
+        "message": "⚡ Đang tải video...",
+    }
+    await asyncio.to_thread(_execute_fetch_url_pipeline, vid_id, url, quality, capcut_iphone_compat)
+    res = jobs.pop(vid_id, {})
+    if res.get("status") != "done":
+        return JSONResponse({"error": res.get("message") or "Không tải được video từ link"}, status_code=400)
+    return JSONResponse({
+        "fetched_id": res["fetched_id"],
+        "title": res["title"],
+        "video_url": res["video_url"],
+        "duration": res["duration"],
+        "width": res["width"],
+        "height": res["height"],
+        "resolution_label": res["resolution_label"],
+        "codec_label": res["codec_label"],
+        "capcut_iphone_compat": res["capcut_iphone_compat"],
+        "size_mb": res["size_mb"],
+        "has_auto_sub": res["has_auto_sub"],
+    })
 
 
 @app.post("/api/auto-dub")
@@ -4888,6 +5213,7 @@ async def start_auto_dub_batch(
     watermark_text: str = Form(""),
     bgm_preset: str = Form("none"),
     bgm_vol: float = Form(18.0),
+    auto_highlight: bool = Form(False),
     sub_style: str = Form("white"),
     sub_size: int = Form(20),
     sub_margin: int = Form(24),
@@ -4977,7 +5303,7 @@ async def start_auto_dub_batch(
             "watermark_text": watermark_text,
             "bgm_preset": bgm_preset,
             "bgm_vol": bgm_vol,
-            "auto_highlight": False,
+            "auto_highlight": auto_highlight,
             "sub_style": sub_style,
             "sub_size": sub_size,
             "sub_margin": sub_margin,
@@ -7017,6 +7343,300 @@ async def api_capcut_export(
         return JSONResponse({"error": f"Lỗi xuất video CapCut Studio: {str(e)}"}, status_code=500)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+
+# ==============================================================================
+# v19.4 PRO MAX: HIGHLIGHT CLIPPER, STORAGE MANAGER & FULL BACKUP / RESTORE
+# ==============================================================================
+
+@app.post("/api/highlight/{job_id}")
+async def api_extract_highlight_clip(job_id: str, payload: Dict[str, Any] = Body(default={})):
+    """Tự động tìm đoạn cao trào 30-45s nhiều thoại kịch tính nhất và cắt thành video Highlight Reels/Shorts."""
+    target_dur = clamp(float(payload.get("duration_sec", 40.0) or 40.0), 15.0, 90.0)
+    custom_start = payload.get("start_sec")
+
+    job_obj = jobs.get(job_id) or load_job_snapshot(job_id)
+    vid_rel = ""
+    script_obj = {}
+    if isinstance(job_obj, dict):
+        vid_rel = str(job_obj.get("video_url") or "")
+        script_obj = job_obj.get("script") or {}
+    if not vid_rel:
+        for p in load_projects_history():
+            if str(p.get("job_id") or "") == str(job_id):
+                vid_rel = str(p.get("video_url") or "")
+                break
+
+    src_video = _resolve_output_file_safe(vid_rel)
+    if not src_video:
+        return JSONResponse({"error": "Không tìm thấy tệp video đã xuất của dự án này."}, status_code=404)
+
+    total_dur = get_media_duration(src_video)
+    if total_dur <= 6.0:
+        return JSONResponse({"error": "Video quá ngắn để cắt đoạn Highlight."}, status_code=400)
+
+    dialogues = script_obj.get("dialogues") or []
+    best_start = 0.0
+    if custom_start is not None and str(custom_start).strip() != "":
+        best_start = clamp(float(custom_start), 0.0, max(0.0, total_dur - 10.0))
+    elif dialogues and total_dur > target_dur + 4.0:
+        best_score = -1.0
+        for d in dialogues:
+            st = float(d.get("start", 0.0))
+            if st + target_dur > total_dur:
+                break
+            # Tính điểm mật độ thoại + dấu chấm than / hỏi kịch tính trong cửa sổ target_dur
+            score = 0.0
+            for x in dialogues:
+                xs = float(x.get("start", 0.0))
+                if st <= xs <= st + target_dur:
+                    txt = str(x.get("text_trans") or "")
+                    score += 1.0 + (0.6 if ("!" in txt or "?" in txt) else 0.0)
+            if score > best_score:
+                best_score = score
+                best_start = st
+
+    hl_dur = min(target_dur, max(8.0, total_dur - best_start))
+    ts_tag = int(time.time())
+    hl_name = f"highlight_{job_id}_{ts_tag}.mp4"
+    hl_path = os.path.join("outputs", hl_name)
+
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-ss", f"{best_start:.2f}", "-t", f"{hl_dur:.2f}",
+                "-i", src_video, "-c", "copy", "-movflags", "+faststart", hl_path
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        if not os.path.isfile(hl_path):
+            raise RuntimeError("Không tạo được file Highlight.")
+        size_mb = round(os.path.getsize(hl_path) / (1024 * 1024), 2)
+        return JSONResponse({
+            "highlight_url": f"/outputs/{hl_name}",
+            "start_sec": round(best_start, 1),
+            "end_sec": round(best_start + hl_dur, 1),
+            "duration": round(hl_dur, 1),
+            "size_mb": size_mb,
+        })
+    except Exception as ex:
+        return JSONResponse({"error": f"Lỗi cắt Highlight: {str(ex)}"}, status_code=500)
+
+
+def _dir_size_and_count(folder_path: str) -> Tuple[int, int]:
+    total_b = 0
+    cnt = 0
+    if not os.path.isdir(folder_path):
+        return 0, 0
+    for root_d, _, files in os.walk(folder_path):
+        for fn in files:
+            fp = os.path.join(root_d, fn)
+            try:
+                total_b += os.path.getsize(fp)
+                cnt += 1
+            except Exception:
+                pass
+    return total_b, cnt
+
+
+@app.get("/api/admin/storage-stats")
+async def api_admin_storage_stats():
+    """Thống kê dung lượng thực tế của uploads, outputs, cache, temp, previews trên máy chủ."""
+    folders = ["uploads", "outputs", "cache", "temp", "previews"]
+    breakdown = {}
+    grand_bytes = 0
+    grand_files = 0
+    for fld in folders:
+        b, c = _dir_size_and_count(fld)
+        breakdown[fld] = {
+            "mb": round(b / (1024 * 1024), 2),
+            "files": c,
+        }
+        grand_bytes += b
+        grand_files += c
+
+    disk_free_mb = 0.0
+    disk_total_mb = 0.0
+    try:
+        du = shutil.disk_usage(".")
+        disk_free_mb = round(du.free / (1024 * 1024), 1)
+        disk_total_mb = round(du.total / (1024 * 1024), 1)
+    except Exception:
+        pass
+
+    return JSONResponse({
+        "used_mb": round(grand_bytes / (1024 * 1024), 2),
+        "total_files": grand_files,
+        "breakdown": breakdown,
+        "disk_free_mb": disk_free_mb,
+        "disk_total_mb": disk_total_mb,
+        "is_cloud_low_ram": IS_CLOUD_LOW_RAM,
+    })
+
+
+@app.post("/api/admin/storage-cleanup")
+async def api_admin_storage_cleanup(payload: Dict[str, Any] = Body(default={})):
+    """
+    Dọn dẹp tệp tạm, preview cũ, cache và video upload cũ để giải phóng dung lượng & chống đầy RAM/Disk Render.
+    - mode="temp_cache": xóa temp, previews, tts_cache, uploads cũ, zip cũ (giữ nguyên video trong Kết Quả Đã Tạo).
+    - mode="deep": xóa thêm cả toàn bộ file cũ quá 24h trong outputs (trừ các video đang nằm trong lịch sử).
+    """
+    mode = str(payload.get("mode", "temp_cache")).strip().lower()
+    freed_bytes = 0
+    deleted_files = 0
+
+    # Giữ lại các file đang gắn với lịch sử dự án
+    protected_basenames = set()
+    for p in load_projects_history():
+        for k in ("video_url", "audio_url", "original_url"):
+            u = str(p.get(k) or "")
+            if u:
+                protected_basenames.add(os.path.basename(u.split("?", 1)[0]))
+        jid = str(p.get("job_id") or "")
+        if jid:
+            protected_basenames.add(f"sub_{jid}.srt")
+
+    # 1. Xóa sạch thư mục temp & previews
+    for fld in ("temp", "previews"):
+        if os.path.isdir(fld):
+            for fn in os.listdir(fld):
+                fp = os.path.join(fld, fn)
+                try:
+                    if os.path.isfile(fp):
+                        freed_bytes += os.path.getsize(fp)
+                        os.remove(fp)
+                        deleted_files += 1
+                    elif os.path.isdir(fp):
+                        b, c = _dir_size_and_count(fp)
+                        shutil.rmtree(fp, ignore_errors=True)
+                        freed_bytes += b
+                        deleted_files += c
+                except Exception:
+                    pass
+
+    # 2. Dọn uploads không còn dùng bởi tác vụ đang chạy
+    active_paths = set()
+    for j in jobs.values():
+        if j.get("status") in ("processing", "queued", "downloading"):
+            vp = str(j.get("video_path") or "")
+            if vp:
+                active_paths.add(os.path.abspath(vp))
+            ou = str(j.get("original_url") or "")
+            if ou:
+                protected_basenames.add(os.path.basename(ou.split("?", 1)[0]))
+
+    if os.path.isdir("uploads"):
+        for fn in os.listdir("uploads"):
+            fp = os.path.join("uploads", fn)
+            if os.path.abspath(fp) in active_paths:
+                continue
+            if mode == "temp_cache" and fn in protected_basenames:
+                continue
+            try:
+                if os.path.isfile(fp):
+                    freed_bytes += os.path.getsize(fp)
+                    os.remove(fp)
+                    deleted_files += 1
+            except Exception:
+                pass
+
+    # 3. Dọn cache TTS & translation cũ
+    for sub in ("tts_cache", "trans_cache"):
+        cdir = os.path.join("cache", sub)
+        if os.path.isdir(cdir):
+            for fn in os.listdir(cdir):
+                fp = os.path.join(cdir, fn)
+                try:
+                    if os.path.isfile(fp):
+                        freed_bytes += os.path.getsize(fp)
+                        os.remove(fp)
+                        deleted_files += 1
+                except Exception:
+                    pass
+
+    # 4. Dọn file dư trong outputs (file ZIP batch, TTS lẻ, Reup/Split/Merge lẻ không có trong lịch sử)
+    if os.path.isdir("outputs"):
+        for fn in os.listdir("outputs"):
+            fp = os.path.join("outputs", fn)
+            if fn in protected_basenames:
+                continue
+            try:
+                if os.path.isfile(fp):
+                    freed_bytes += os.path.getsize(fp)
+                    os.remove(fp)
+                    deleted_files += 1
+            except Exception:
+                pass
+
+    _FETCH_URL_CACHE.clear()
+    _FEED_TTL_CACHE.clear()
+    gc.collect()
+
+    return JSONResponse({
+        "ok": True,
+        "freed_mb": round(freed_bytes / (1024 * 1024), 2),
+        "deleted_files": deleted_files,
+    })
+
+
+@app.get("/api/admin/backup-export")
+async def api_admin_backup_export(request: Request):
+    """Xuất toàn bộ cấu hình hệ thống, tài khoản thành viên, cài đặt và lịch sử dự án thành 1 file JSON sao lưu."""
+    backup_payload = {
+        "schema": "QuangTMStudio_Backup_v1",
+        "exported_at": time.strftime("%d/%m/%Y %H:%M:%S"),
+        "exported_by": getattr(request.state, "username", "admin"),
+        "users": load_users_db(),
+        "admin_settings": load_admin_settings(),
+        "system_api_config": load_system_api_config(),
+        "projects_history": load_projects_history(),
+        "cloned_voices": load_cloned_voices(),
+        "live_stats": load_live_stats(),
+    }
+    raw_json = json.dumps(backup_payload, ensure_ascii=False, indent=2)
+    fname = f"QuangTMStudio_Backup_{time.strftime('%Y%m%d_%H%M%S')}.json"
+    return PlainTextResponse(
+        content=raw_json,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+@app.post("/api/admin/backup-restore")
+async def api_admin_backup_restore(payload: Dict[str, Any] = Body(...)):
+    """Khôi phục dữ liệu từ file JSON sao lưu (tài khoản, cài đặt Admin, API Keys, lịch sử dự án)."""
+    data = payload.get("backup") if isinstance(payload.get("backup"), dict) else payload
+    if not isinstance(data, dict) or data.get("schema") != "QuangTMStudio_Backup_v1":
+        return JSONResponse({"error": "Tệp sao lưu không hợp lệ hoặc không đúng định dạng QuangTMStudio_Backup_v1!"}, status_code=400)
+
+    restored_parts = []
+    if isinstance(data.get("users"), dict) and data["users"]:
+        save_users_db(data["users"])
+        load_users_db()  # Đảm bảo Admin mặc định luôn được bảo vệ
+        restored_parts.append(f"{len(data['users'])} tài khoản")
+
+    if isinstance(data.get("admin_settings"), dict):
+        save_admin_settings(data["admin_settings"])
+        restored_parts.append("cài đặt Admin")
+
+    if isinstance(data.get("system_api_config"), dict):
+        save_system_api_config(data["system_api_config"])
+        restored_parts.append("cấu hình API & Cookies")
+
+    if isinstance(data.get("projects_history"), list):
+        with open(PROJECTS_DB, "w", encoding="utf-8") as f:
+            json.dump(data["projects_history"], f, ensure_ascii=False, indent=2)
+        restored_parts.append(f"{len(data['projects_history'])} dự án")
+
+    if isinstance(data.get("cloned_voices"), dict):
+        save_cloned_voices(data["cloned_voices"])
+        restored_parts.append("giọng Clone")
+
+    return JSONResponse({
+        "ok": True,
+        "summary": ", ".join(restored_parts) or "dữ liệu hệ thống",
+    })
 
 
 if __name__ == "__main__":

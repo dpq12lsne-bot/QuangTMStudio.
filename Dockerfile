@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Cai FFmpeg + Font ho tro day du tieng Viet khi gan cung phu de/watermark
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    aria2 \
     fonts-dejavu-core \
     fonts-liberation \
     fontconfig \
