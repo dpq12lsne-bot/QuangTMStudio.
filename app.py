@@ -1,16 +1,12 @@
 import os
-import gc
 import re
 import json
 import math
 import time
 import uuid
 import shutil
-import zipfile
 import wave
 import hashlib
-import hmac
-import base64
 import asyncio
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -35,9 +31,9 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — Studio Thuyet Minh & Long Tieng")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v15.0")
 
-for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "cache/jobs_store", "temp", "previews"]:
+for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
 
 # Tự động dò tìm bộ mã hóa GPU phần cứng (NVIDIA NVENC / Intel QSV / AMD AMF) 1 lần duy nhất
@@ -60,12 +56,8 @@ def detect_best_h264_encoder() -> Tuple[str, List[str], str]:
                 return enc_name, enc_args, label
         except Exception:
             pass
-    is_cloud_low_ram = bool(os.environ.get("RENDER") or os.environ.get("SPACE_ID") or os.environ.get("LOW_RAM_MODE"))
-    thr_val = "2" if is_cloud_low_ram else "0"
-    return "libx264", ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "fastdecode", "-threads", thr_val, "-crf", "23"], ("CPU Cloud Safe (Low-RAM)" if is_cloud_low_ram else "CPU Ultrafast Multi-Thread")
+    return "libx264", ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "fastdecode", "-threads", "0", "-crf", "22"], "CPU Ultrafast Multi-Thread"
 
-IS_CLOUD_LOW_RAM = bool(os.environ.get("RENDER") or os.environ.get("SPACE_ID") or os.environ.get("LOW_RAM_MODE"))
-FFMPEG_THREADS = "2" if IS_CLOUD_LOW_RAM else "0"
 BEST_H264_NAME, BEST_H264_ARGS, BEST_H264_LABEL = detect_best_h264_encoder()
 
 app.mount("/outputs", StaticFiles(directory="outputs"), name="outputs")
@@ -192,63 +184,28 @@ VOICE_CATALOG = {
 
 STYLE_GUIDES = {
     "hh3d": (
-        "Văn phong THUYẾT MINH HOẠT HÌNH 3D TRUNG QUỐC (DONGHUA / HH3D / TU TIÊN - HUYỀN HUYỄN): "
+        "Văn phong THUYẾT MINH HOẠT HÌNH 3D TRUNG QUỐC (DONGHUA / HH3DPANDA / TU TIÊN - HUYỀN HUYỄN): "
         "Giọng kể truyền cảm, hào sảng, kịch tính, nhịp điệu dồn dập khi giao chiến và sâu lắng khi tâm tình. "
         "Dùng từ Hán Việt chuẩn mực, đắt giá (cảnh giới, linh khí, tông môn, bổn tọa, tại hạ, đạo hữu, tiền bối, vãn bối, sát khí, phá vỡ phong ấn...). "
-        "Dịch đầy đủ 100% nội dung từng câu thoại, không cắt xén ý."
-    ),
-    "review": (
-        "Văn phong REVIEW & TÓM TẮT PHIM CUỐN HÚT: "
-        "Dẫn dắt mạch lạc, súc tích, nhấn nhá cao trào, giữ chân người xem từ đầu đến cuối nhưng vẫn bám sát đầy đủ từng câu gốc."
-    ),
-    "cotrang": (
-        "Văn phong PHIM CỔ TRANG / KIẾM HIỆP / CUNG ĐẤU: "
-        "Từ ngữ Hán Việt trang trọng, khí phách; xưng hô chuẩn xác (huynh-muội, sư huynh, sư tôn, tại hạ, bổn tọa, công tử, cô nương, trẫm, bệ hạ)."
-    ),
-    "hiendai": (
-        "Văn phong PHIM HIỆN ĐẠI / NGÔN TÌNH / ĐÔ THỊ: "
-        "Tự nhiên như người Việt nói chuyện đời thường (anh-em, tôi-cậu, mày-tao khi xung đột), giàu cảm xúc, không dịch thô cứng."
-    ),
-    "hanhdong": (
-        "Văn phong PHIM HÀNH ĐỘNG / GIANG HỒ / HÌNH SỰ: "
-        "Câu gọn, dứt khoát, mạnh mẽ, nhịp nhanh, tạo cao trào kịch tính."
-    ),
-    "kinhdi": (
-        "Văn phong PHIM KINH DỊ / TRINH THÁM / BÍ ẨN: "
-        "Giọng điệu u ám, hồi hộp, gợi mở sự tò mò và rùng rợn theo từng tình tiết."
-    ),
-    "haihuoc": (
-        "Văn phong HÀI HƯỚC / GIẢI TRÍ / CHẾ HÀI DUYÊN DÁNG: "
-        "Dùng từ ngữ trẻ trung, dí dỏm, bắt trend tự nhiên nhưng vẫn giữ trọn ý nghĩa câu gốc."
-    ),
-    "truyen_cam": (
-        "Văn phong KỂ CHUYỆN TRUYỀN CẢM / TÂM LÝ SÂU LẮNG: "
-        "Nhẹ nhàng, ấm áp, chạm tới cảm xúc người nghe, ngắt nhịp mềm mại."
-    ),
-    "tai_lieu": (
-        "Văn phong PHIM TÀI LIỆU / KHOA HỌC / KHÁM PHÁ: "
-        "Chuẩn xác, khách quan, mạch lạc như biên tập viên kênh Discovery / National Geographic."
-    ),
-    "tin_tuc": (
-        "Văn phong BẢN TIN THỜI SỰ / PHÓNG SỰ TRUYỀN HÌNH: "
-        "Trang trọng, rõ ràng, dứt khoát, chuẩn phát thanh viên."
-    ),
-    "anime_jp": (
-        "Văn phong ANIME NHẬT BẢN (SHONEN / ISEKAI / HỌC ĐƯỜNG): "
-        "Trẻ trung, nhiệt huyết, giữ đúng sắc thái kính ngữ & tinh thần anime Nhật."
-    ),
-    "kdrama": (
-        "Văn phong PHIM HÀN QUỐC (K-DRAMA / TỔNG TÀI / GIA ĐÌNH): "
-        "Ngọt ngào, kịch tính cao trào, xưng hô đúng ngữ cảnh Hàn Quốc (anh-em, chủ tịch, giám đốc, tiền bối)."
-    ),
-    "sat_nghia": (
-        "Văn phong DỊCH SÁT NGHĨA 100% NGUYÊN TÁC: "
-        "Chuyển ngữ trung thành tuyệt đối từng từ, từng câu thoại gốc, không thêm bớt, không phóng tác."
+        "Chuyển hóa các câu thoại rời rạc thành lời thuyết minh dẫn truyện tự nhiên, mượt mà, cuốn hút người xem như các trang web HH3D chuyên nghiệp."
     ),
     "auto": (
         "Tự động nhận diện thể loại phim (Hoạt hình 3D tu tiên, cổ trang, hiện đại, hành động...) và dùng văn phong thuyết minh/lồng tiếng truyền cảm, "
-        "mượt mà, giàu cảm xúc, đầy đủ 100% nội dung."
+        "mượt mà, giàu cảm xúc như biên tập viên đài truyền hình và các trang phim lớn."
     ),
+    "cotrang": (
+        "Văn phong PHIM CỔ TRANG / TIÊN HIỆP / KIẾM HIỆP: từ ngữ Hán Việt trang trọng, khí phách; xưng hô chuẩn xác (huynh-muội, sư huynh, sư tôn, tại hạ, bổn tọa, công tử, cô nương, trẫm, bệ hạ). "
+        "Ngắt nhịp giàu cảm xúc, lôi cuốn."
+    ),
+    "hiendai": (
+        "Văn phong PHIM HIỆN ĐẠI / NGÔN TÌNH: tự nhiên như người Việt nói chuyện đời thường (anh-em, tôi-cậu, mày-tao khi xung đột), giàu cảm xúc, không dịch thô cứng."
+    ),
+    "hanhdong": (
+        "Văn phong PHIM HÀNH ĐỘNG / GIANG HỒ / HÌNH SỰ: câu gọn, dứt khoát, nhịp nhanh, tạo cao trào kịch tính."
+    ),
+    "review": (
+        "Văn phong KỂ CHUYỆN / REVIEW PHIM CUỐN HÚT: dẫn dắt mạch lạc, nhấn nhá cao trào, giữ chân người xem từ đầu đến cuối."
+    )
 }
 
 SOURCE_LANG_NAMES = {
@@ -269,11 +226,6 @@ def add_log(job_id: str, msg: str):
     logs.append(f"[{ts}] {msg}")
     if len(logs) > 80:
         del logs[:-80]
-    # Đồng bộ trạng thái chạy ngầm ra đĩa định kỳ mỗi ~2.5s
-    now_t = time.time()
-    if now_t - float(jobs[job_id].get("_last_snap_ts", 0.0)) >= 2.5:
-        jobs[job_id]["_last_snap_ts"] = now_t
-        persist_job_snapshot(job_id)
 
 
 def load_projects_history() -> List[dict]:
@@ -361,48 +313,13 @@ def record_realtime_stat(video_dur_sec: float = 0.0, manual_work_multiplier: flo
         pass
 
 
-JOBS_STORE_DIR = os.path.join("cache", "jobs_store")
-os.makedirs(JOBS_STORE_DIR, exist_ok=True)
-
-
-def persist_job_snapshot(job_id: str):
-    """Lưu trạng thái & kết quả tác vụ xuống đĩa an toàn để phục hồi 100% khi người dùng chuyển tab/tắt màn hình."""
-    if job_id not in jobs:
-        return
-    try:
-        snap = {k: v for k, v in jobs[job_id].items() if k not in ("video_path", "cache_dir")}
-        snap["job_id"] = job_id
-        snap["updated_at_ts"] = time.time()
-        dest = os.path.join(JOBS_STORE_DIR, f"{job_id}.json")
-        tmp_p = dest + ".tmp"
-        with open(tmp_p, "w", encoding="utf-8") as jf:
-            json.dump(snap, jf, ensure_ascii=False)
-        os.replace(tmp_p, dest)
-    except Exception:
-        pass
-
-
-def load_job_snapshot(job_id: str) -> Optional[dict]:
-    path = os.path.join(JOBS_STORE_DIR, f"{job_id}.json")
-    if not os.path.exists(path):
-        return None
-    try:
-        with open(path, "r", encoding="utf-8") as jf:
-            data = json.load(jf)
-        return data if isinstance(data, dict) else None
-    except Exception:
-        return None
-
-
 def save_project_to_history(entry: dict):
     items = load_projects_history()
     items = [x for x in items if x.get("job_id") != entry.get("job_id")]
     items.insert(0, entry)
-    items = items[:60]
-    tmp_db = PROJECTS_DB + ".tmp"
-    with open(tmp_db, "w", encoding="utf-8") as f:
+    items = items[:40]
+    with open(PROJECTS_DB, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_db, PROJECTS_DB)
     record_realtime_stat(video_dur_sec=float(entry.get("duration") or 0.0), manual_work_multiplier=18.0)
 
 
@@ -418,72 +335,6 @@ def get_media_duration(path: str) -> float:
         return float(out)
     except Exception:
         return 0.0
-
-
-def get_video_resolution(path: str) -> Tuple[int, int, str]:
-    """Đọc chính xác độ phân giải thực tế của tệp video (4K/2K/1080p/720p) qua ffprobe."""
-    try:
-        out = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", path
-            ],
-            stderr=subprocess.DEVNULL
-        ).decode().strip()
-        if "x" in out:
-            w_s, h_s = out.splitlines()[0].split("x", 1)
-            w, h = int(w_s.strip()), int(h_s.strip())
-            max_dim = max(w, h)
-            min_dim = min(w, h)
-            if min_dim >= 2160 or max_dim >= 3800:
-                lbl = f"4K UltraHD ({w}x{h})"
-            elif min_dim >= 1440 or max_dim >= 2500:
-                lbl = f"2K QHD ({w}x{h})"
-            elif min_dim >= 1080 or max_dim >= 1900:
-                lbl = f"Full HD 1080p ({w}x{h})"
-            elif min_dim >= 720 or max_dim >= 1260:
-                lbl = f"HD 720p ({w}x{h})"
-            else:
-                lbl = f"{min_dim}p ({w}x{h})"
-            return w, h, lbl
-    except Exception:
-        pass
-    return 0, 0, "HD"
-
-
-def get_media_codecs(path: str) -> Tuple[str, str, str]:
-    """Trả về (video_codec_raw, audio_codec_raw, video_codec_label) qua ffprobe."""
-    v_codec, a_codec = "", ""
-    try:
-        v_codec = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", path
-            ],
-            stderr=subprocess.DEVNULL
-        ).decode().strip().lower().splitlines()[0]
-    except Exception:
-        v_codec = ""
-    try:
-        a_codec = subprocess.check_output(
-            [
-                "ffprobe", "-v", "error", "-select_streams", "a:0",
-                "-show_entries", "stream=codec_name", "-of", "default=noprint_wrappers=1:nokey=1", path
-            ],
-            stderr=subprocess.DEVNULL
-        ).decode().strip().lower().splitlines()[0]
-    except Exception:
-        a_codec = ""
-    lbl_map = {
-        "h264": "H.264",
-        "avc1": "H.264",
-        "hevc": "HEVC",
-        "h265": "HEVC",
-        "vp9": "VP9",
-        "vp8": "VP8",
-        "av1": "AV1",
-    }
-    return v_codec, a_codec, lbl_map.get(v_codec, v_codec.upper() if v_codec else "MP4")
 
 
 def clamp(val: float, lo: float, hi: float) -> float:
@@ -576,14 +427,12 @@ def prepare_clean_speech_wav(raw_audio: str, clean_wav: str):
 
 
 def extract_original_and_speech_wav(video_path: str, raw_audio: str, clean_wav: str):
-    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) siêu tốc, an toàn nếu video thiếu track âm thanh."""
-    if not _merge_has_audio_stream(video_path):
-        raise RuntimeError("Video này không có âm thanh gốc (chỉ có hình ảnh) nên không thể bóc lời thoại thuyết minh.")
+    """Trích xuất đồng thời original.wav (44.1kHz stereo) và clean_speech_16k.wav (16kHz mono) trong ĐÚNG 1 LẦN đọc video."""
     subprocess.run(
         [
-            "ffmpeg", "-y", "-threads", FFMPEG_THREADS, "-i", video_path,
+            "ffmpeg", "-y", "-i", video_path,
             "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", raw_audio,
-            "-map", "0:a:0", "-vn", "-af", "highpass=f=80", "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1", clean_wav
+            "-map", "0:a:0", "-vn", "-af", "highpass=f=80,dynaudnorm", "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1", clean_wav
         ],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
@@ -608,7 +457,7 @@ def transcribe_with_groq_whisper(
 ) -> Tuple[List[dict], str]:
     """Nhận diện giọng nói bằng Groq Whisper Large v3 Turbo (chính xác từng câu, chống bịa thoại)."""
     total_dur = get_media_duration(clean_wav)
-    chunk_sec = 300.0  # 5 phút mỗi đoạn để xử lý song song nhanh hơn cho video dài
+    chunk_sec = 480.0  # 8 phút mỗi đoạn (<20MB giới hạn API)
     num_chunks = max(1, int(math.ceil(total_dur / chunk_sec))) if total_dur > 0 else 1
 
     def process_chunk(idx: int):
@@ -617,7 +466,7 @@ def transcribe_with_groq_whisper(
         cmd = ["ffmpeg", "-y", "-ss", str(offset), "-i", clean_wav]
         if num_chunks > 1:
             cmd += ["-t", str(chunk_sec)]
-        cmd += ["-ar", "16000", "-ac", "1", "-b:a", "32k", chunk_mp3]
+        cmd += ["-ar", "16000", "-ac", "1", "-b:a", "48k", chunk_mp3]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         data = {
@@ -632,7 +481,7 @@ def transcribe_with_groq_whisper(
             with httpx.Client(timeout=180.0) as client:
                 resp = client.post(
                     "https://api.groq.com/openai/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {(_split_api_keys(groq_api_key)[idx % max(1, len(_split_api_keys(groq_api_key)))] if _split_api_keys(groq_api_key) else groq_api_key.strip())}"},
+                    headers={"Authorization": f"Bearer {groq_api_key.strip()}"},
                     data=data,
                     files={"file": (f"chunk_{idx}.mp3", fp, "audio/mpeg")},
                 )
@@ -663,7 +512,7 @@ def transcribe_with_groq_whisper(
 
     chunk_results = {}
     detected_lang = source_lang
-    with ThreadPoolExecutor(max_workers=min(6, num_chunks)) as ex:
+    with ThreadPoolExecutor(max_workers=min(3, num_chunks)) as ex:
         for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
             chunk_results[idx] = segs_out
             if idx == 0 and lang_found:
@@ -704,7 +553,7 @@ def transcribe_with_local_whisper(
             language=lang_arg,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 220, "speech_pad_ms": 220},
-            beam_size=1,
+            beam_size=2,
             best_of=1,
             condition_on_previous_text=False,
             no_speech_threshold=0.78,
@@ -805,9 +654,7 @@ def transcribe_with_gemini_vad_precision(
     add_log(job_id, f"VAD phát hiện {len(windows)} vùng thoại. Bắt đầu chép nguyên văn lời gốc...")
 
     lang_hint = SOURCE_LANG_NAMES.get(source_lang, "Tự động nhận diện")
-    _g_keys = _split_api_keys(api_key)
-    if not _g_keys:
-        raise RuntimeError("Chưa có Gemini API Key hợp lệ để nhận diện giọng nói.")
+    client = genai.Client(api_key=api_key)
     all_segments: List[dict] = []
     detected_lang = lang_hint
 
@@ -845,10 +692,9 @@ def transcribe_with_gemini_vad_precision(
                 "message": f"AI đang chép lời gốc chính xác (đoạn {idx + 1}/{len(win_list)})..."
             })
 
-            client = genai.Client(api_key=_g_keys[idx % len(_g_keys)])
             uploaded = client.files.upload(file=clip_mp3)
             while uploaded.state.name == "PROCESSING":
-                time.sleep(0.6)
+                time.sleep(1.5)
                 uploaded = client.files.get(name=uploaded.name)
 
             asr_prompt = f"""
@@ -870,31 +716,14 @@ Trả về đúng định dạng JSON:
 }}
 """
             try:
-                asr_models = []
-                for m_cand in [model_name, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]:
-                    m_c = (m_cand or "").strip()
-                    if m_c and m_c not in asr_models and f"gemini:{m_c}" not in _DEAD_MODELS:
-                        asr_models.append(m_c)
-                resp = None
-                last_asr_err = None
-                for m_try in (asr_models or ["gemini-2.5-flash"]):
-                    try:
-                        resp = client.models.generate_content(
-                            model=m_try,
-                            contents=[uploaded, asr_prompt],
-                            config=types.GenerateContentConfig(
-                                response_mime_type="application/json",
-                                temperature=0.0,
-                            )
-                        )
-                        break
-                    except Exception as m_ex:
-                        last_asr_err = m_ex
-                        if "404" in str(m_ex) or "NOT_FOUND" in str(m_ex):
-                            _DEAD_MODELS.add(f"gemini:{m_try}")
-                        continue
-                if resp is None:
-                    raise last_asr_err or RuntimeError("Không thể gọi model Gemini ASR.")
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=[uploaded, asr_prompt],
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.0,
+                    )
+                )
                 data = parse_json_safely(resp.text)
                 items, l_out = extract_items(data)
                 if idx == 0 and l_out:
@@ -967,109 +796,6 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
     return merged
 
 
-# ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v17.6): MULTI-KEY + COOLDOWN + ADAPTIVE PACER
-# ==============================================================================
-import threading
-import random
-
-LLM_CONCURRENCY_SEM = threading.Semaphore(3)
-_PACE_LOCK = threading.Lock()
-_LAST_CALL_TS: Dict[str, float] = {}
-_MIN_GAP_SEC: Dict[str, float] = {}
-_MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
-_DEAD_MODELS: set = set()
-
-
-def _split_api_keys(raw_keys: str) -> List[str]:
-    """Hỗ trợ nhập 1 hoặc nhiều API Key (phân tách bằng dấu phẩy, chấm phẩy hoặc xuống dòng) để tự động xoay vòng."""
-    if not raw_keys:
-        return []
-    parts = [k.strip() for k in re.split(r"[\s,;]+", str(raw_keys)) if k.strip()]
-    seen = []
-    for p in parts:
-        if p not in seen:
-            seen.append(p)
-    return seen
-
-
-def _key_tag(k: str) -> str:
-    return hashlib.md5(k.encode("utf-8")).hexdigest()[:8]
-
-
-def _is_model_ready(provider: str, key_id: str, model_id: str) -> bool:
-    if f"{provider}:{model_id}" in _DEAD_MODELS:
-        return False
-    cd_key = f"{provider}:{key_id}:{model_id}"
-    return time.time() >= _MODEL_COOLDOWN_UNTIL.get(cd_key, 0.0)
-
-
-def _mark_cooldown(provider: str, key_id: str, model_id: str, seconds: float):
-    cd_key = f"{provider}:{key_id}:{model_id}"
-    _MODEL_COOLDOWN_UNTIL[cd_key] = max(_MODEL_COOLDOWN_UNTIL.get(cd_key, 0.0), time.time() + seconds)
-    slot_key = f"{provider}:{key_id}"
-    with _PACE_LOCK:
-        _MIN_GAP_SEC[slot_key] = min(3.5, max(_MIN_GAP_SEC.get(slot_key, 1.0), 2.2))
-
-
-def _mark_success(provider: str, key_id: str):
-    slot_key = f"{provider}:{key_id}"
-    with _PACE_LOCK:
-        cur = _MIN_GAP_SEC.get(slot_key, 1.0)
-        _MIN_GAP_SEC[slot_key] = max(0.75, cur * 0.9)
-
-
-def _pace_api_slot(provider: str, key_id: str):
-    """Giãn nhịp nhẹ theo từng API Key để không bao giờ bị bắn dồn vượt giới hạn RPM."""
-    slot_key = f"{provider}:{key_id}"
-    with _PACE_LOCK:
-        now = time.time()
-        gap = _MIN_GAP_SEC.get(slot_key, 0.9 if provider == "groq" else 1.2)
-        last = _LAST_CALL_TS.get(slot_key, 0.0)
-        wait_needed = (last + gap) - now
-        if wait_needed > 0:
-            _LAST_CALL_TS[slot_key] = now + wait_needed
-        else:
-            _LAST_CALL_TS[slot_key] = now
-    if wait_needed > 0:
-        time.sleep(wait_needed)
-
-
-def _normalize_llm_dict(obj: Any) -> dict:
-    if isinstance(obj, list):
-        return {"translations": obj, "items": obj}
-    if isinstance(obj, dict):
-        return obj
-    return {}
-
-
-def _call_groq_once(gkey: str, g_model: str, prompt_text: str, temperature: float) -> Tuple[Optional[dict], int, str]:
-    kid = _key_tag(gkey)
-    _pace_api_slot("groq", kid)
-    with httpx.Client(timeout=90.0) as hclient:
-        gresp = hclient.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {gkey}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": g_model,
-                "messages": [
-                    {"role": "system", "content": "Bạn là chuyên gia biên tập thuyết minh phim. Chỉ trả về JSON hợp lệ theo đúng schema, dịch đủ 100% câu, súc tích sát tình tiết phim."},
-                    {"role": "user", "content": prompt_text},
-                ],
-                "response_format": {"type": "json_object"},
-                "temperature": temperature,
-            }
-        )
-    if gresp.status_code == 200:
-        _mark_success("groq", kid)
-        content = gresp.json()["choices"][0]["message"]["content"]
-        return _normalize_llm_dict(parse_json_safely(content)), 200, ""
-    return None, gresp.status_code, gresp.text[:180]
-
-
 def generate_json_resilient(
     job_id: str,
     api_key: str,
@@ -1080,116 +806,100 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI chống quá tải tuyệt đối (v17.6):
-    - Xoay vòng đa API Key (hỗ trợ nhiều Gemini Key & Groq Key) + theo dõi sức khỏe & thời gian nghỉ (cooldown) từng model.
-    - Tự loại bỏ vĩnh viễn model trả về 404 trong phiên để không tốn thời gian thử lại vô ích.
-    - Điều tiết nhịp gọi (Adaptive Pacer) + backoff ngẫu nhiên giúp chạy phim dài 30–120 phút mượt mà không sập quá tải.
+    Gọi AI dịch thuật siêu bền bỉ:
+    1. Nếu bật Siêu Tốc & có Groq API Key, ưu tiên Llama 3.3 70B (<2 giây/lô).
+    2. Thử model chính (`gemini-3.5-flash-lite`) tối đa 3 lần (tự chờ 3s, 6s nếu gặp 503 quá tải).
+    3. Nếu vẫn nghẽn 503, tự động chuyển sang chuỗi model Gemini dự phòng (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`).
     """
-    gemini_keys = _split_api_keys(api_key)
-    groq_keys = _split_api_keys(groq_api_key)
+    if prefer_groq_turbo and groq_api_key and groq_api_key.strip():
+        try:
+            with httpx.Client(timeout=90.0) as hclient:
+                gresp = hclient.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {groq_api_key.strip()}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": "llama-3.3-70b-versatile",
+                        "messages": [
+                            {"role": "system", "content": "Bạn chỉ trả về JSON hợp lệ theo đúng schema được yêu cầu."},
+                            {"role": "user", "content": prompt_text},
+                        ],
+                        "response_format": {"type": "json_object"},
+                        "temperature": temperature,
+                    }
+                )
+            if gresp.status_code == 200:
+                content = gresp.json()["choices"][0]["message"]["content"]
+                return parse_json_safely(content)
+        except Exception:
+            pass
 
-    gemini_models = []
-    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview"]:
+    client = genai.Client(api_key=api_key)
+    candidates = []
+    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
         m = (m or "").strip()
-        if m and m not in gemini_models:
-            gemini_models.append(m)
-    groq_models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        if m and m not in candidates:
+            candidates.append(m)
 
-    with LLM_CONCURRENCY_SEM:
-        last_err = ""
-        # Tối đa 2 vòng quét toàn bộ hệ sinh thái model & key (vòng 2 chỉ chạy sau khi giãn nhịp thông minh)
-        for wave in range(2):
-            # 1. Nếu bật Siêu tốc & có Groq Key, thử Groq trước (siêu nhanh < 1.5s/lô)
-            if prefer_groq_turbo and groq_keys:
-                for g_model in groq_models:
-                    for gkey in groq_keys:
-                        gid = _key_tag(gkey)
-                        if not _is_model_ready("groq", gid, g_model):
-                            continue
-                        try:
-                            res_d, st_code, err_txt = _call_groq_once(gkey, g_model, prompt_text, temperature)
-                            if res_d is not None:
-                                return res_d
-                            last_err = f"Groq {st_code}: {err_txt}"
-                            if st_code == 404:
-                                _DEAD_MODELS.add(f"groq:{g_model}")
-                            elif st_code in (429, 503, 502):
-                                _mark_cooldown("groq", gid, g_model, 45.0 if st_code == 429 else 25.0)
-                        except Exception as gx:
-                            last_err = str(gx)[:140]
-                            _mark_cooldown("groq", gid, g_model, 15.0)
+    last_err = None
+    for m_idx, model_id in enumerate(candidates):
+        max_tries = 3 if m_idx == 0 else 2
+        for attempt in range(max_tries):
+            try:
+                if attempt > 0 or m_idx > 0:
+                    add_log(job_id, f"Đang thử dịch với {model_id} (lần {attempt + 1})...")
+                resp = client.models.generate_content(
+                    model=model_id,
+                    contents=prompt_text,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=temperature,
+                    )
+                )
+                return parse_json_safely(resp.text)
+            except Exception as ex:
+                last_err = ex
+                err_str = str(ex)
+                is_overload = any(k in err_str for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded", "high demand"))
+                is_not_found = ("404" in err_str or "NOT_FOUND" in err_str)
+                if is_not_found:
+                    break
+                if is_overload and attempt < max_tries - 1:
+                    wait_s = 3 * (attempt + 1)
+                    add_log(job_id, f"Server {model_id} đang quá tải tạm thời, tự động thử lại sau {wait_s}s...")
+                    jobs[job_id]["message"] = f"Máy chủ AI đang đông, tự thử lại sau {wait_s}s..."
+                    time.sleep(wait_s)
+                    continue
+                break
 
-            # 2. Quét toàn bộ các cặp (Model Gemini khỏe mạnh × Gemini API Key)
-            if gemini_keys:
-                for model_id in gemini_models:
-                    if f"gemini:{model_id}" in _DEAD_MODELS:
-                        continue
-                    for gkey in gemini_keys:
-                        kid = _key_tag(gkey)
-                        if not _is_model_ready("gemini", kid, model_id):
-                            continue
-                        try:
-                            _pace_api_slot("gemini", kid)
-                            client = genai.Client(api_key=gkey)
-                            resp = client.models.generate_content(
-                                model=model_id,
-                                contents=prompt_text,
-                                config=types.GenerateContentConfig(
-                                    response_mime_type="application/json",
-                                    temperature=temperature,
-                                )
-                            )
-                            _mark_success("gemini", kid)
-                            return _normalize_llm_dict(parse_json_safely(resp.text))
-                        except Exception as ex:
-                            err_str = str(ex)
-                            last_err = err_str[:160]
-                            if "404" in err_str or "NOT_FOUND" in err_str:
-                                _DEAD_MODELS.add(f"gemini:{model_id}")
-                                break
-                            if any(k in err_str for k in ("429", "RESOURCE_EXHAUSTED", "quota")):
-                                _mark_cooldown("gemini", kid, model_id, 55.0)
-                                add_log(job_id, f"🛡️ {model_id} chạm giới hạn tạm thời → tự động chuyển sang model/key dự phòng...")
-                                continue
-                            if any(k in err_str for k in ("503", "UNAVAILABLE", "overloaded", "high demand", "timeout", "DEADLINE")):
-                                _mark_cooldown("gemini", kid, model_id, 30.0)
-                                add_log(job_id, f"🛡️ {model_id} đang đông → tự chuyển sang luồng dự phòng khỏe mạnh...")
-                                continue
-                            time.sleep(0.8)
+    # Dự phòng cuối cùng: nếu có Groq API Key thì dịch siêu tốc bằng Llama 3.3 70B Versatile
+    if groq_api_key and groq_api_key.strip():
+        add_log(job_id, "Gemini đang nghẽn cao điểm, tự động chuyển sang Groq Llama-3.3-70B để dịch ngay...")
+        jobs[job_id]["message"] = "Đang dịch dự phòng siêu tốc qua Groq Llama-3.3-70B..."
+        with httpx.Client(timeout=120.0) as hclient:
+            gresp = hclient.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {groq_api_key.strip()}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "llama-3.3-70b-versatile",
+                    "messages": [
+                        {"role": "system", "content": "Bạn chỉ trả về JSON hợp lệ theo đúng schema được yêu cầu."},
+                        {"role": "user", "content": prompt_text},
+                    ],
+                    "response_format": {"type": "json_object"},
+                    "temperature": temperature,
+                }
+            )
+        if gresp.status_code == 200:
+            content = gresp.json()["choices"][0]["message"]["content"]
+            return parse_json_safely(content)
 
-            # 3. Dự phòng chéo sang Groq (khi chưa thử Groq ở bước 1)
-            if (not prefer_groq_turbo) and groq_keys:
-                for g_model in groq_models:
-                    for gkey in groq_keys:
-                        gid = _key_tag(gkey)
-                        if not _is_model_ready("groq", gid, g_model):
-                            continue
-                        try:
-                            add_log(job_id, f"⚡ Chuyển sang luồng dự phòng siêu tốc Groq ({g_model})...")
-                            res_d, st_code, err_txt = _call_groq_once(gkey, g_model, prompt_text, temperature)
-                            if res_d is not None:
-                                return res_d
-                            last_err = f"Groq {st_code}: {err_txt}"
-                            if st_code in (429, 503):
-                                _mark_cooldown("groq", gid, g_model, 45.0)
-                        except Exception as gx:
-                            last_err = str(gx)[:140]
-
-            # Nếu toàn bộ các model đang trong cooldown ở vòng 1, đợi ngắn rồi mở khóa để thử vòng 2
-            if wave == 0:
-                wait_s = round(6.0 + random.uniform(1.0, 3.0), 1)
-                add_log(job_id, f"⏳ Các máy chủ AI đang đông cao điểm, tự động giãn nhịp {wait_s}s để tránh lỗi quá tải...")
-                if job_id in jobs:
-                    jobs[job_id]["message"] = f"🛡️ Đang tự động điều tiết nhịp AI ({wait_s:.0f}s) để chống quá tải..."
-                time.sleep(wait_s)
-                now_t = time.time()
-                for ck in list(_MODEL_COOLDOWN_UNTIL.keys()):
-                    _MODEL_COOLDOWN_UNTIL[ck] = min(_MODEL_COOLDOWN_UNTIL[ck], now_t)
-
-    raise RuntimeError(
-        f"Tất cả model/key AI đều đang tạm chạm hạn mức ({last_err[:110]}). "
-        "Các lô đã dịch đã được lưu đệm — bạn chỉ cần bấm Tạo Thuyết Minh lại (hoặc thêm 1–2 Gemini/Groq Key dự phòng trong Cài đặt) để chạy tiếp ngay!"
-    )
+    raise RuntimeError(f"Máy chủ AI đang quá tải tạm thời ({str(last_err)[:160]}). Hãy thử lại sau 30 giây hoặc dán thêm Groq Key miễn phí.")
 
 
 def translate_segments_grounded(
@@ -1219,8 +929,8 @@ def translate_segments_grounded(
     # Giữ đoạn thoại gọn (tối đa 7.2s) để giọng đọc luôn bắt sát từng lượt nói của nhân vật
     merged_segments = merge_adjacent_raw_segments(
         raw_segments,
-        max_gap_sec=0.45 if mode == "voiceover" else 0.35,
-        max_merged_sec=6.2 if mode == "voiceover" else 5.2,
+        max_gap_sec=0.55 if mode == "voiceover" else 0.40,
+        max_merged_sec=7.2 if mode == "voiceover" else 5.8,
     )
     add_log(job_id, f"Đã tối ưu nhịp thoại: {len(raw_segments)} mẩu → {len(merged_segments)} câu thuyết minh trọn ý.")
 
@@ -1228,7 +938,7 @@ def translate_segments_grounded(
     lang_label = "Tiếng Việt" if target_lang == "vi" else "Tiếng Anh (English)"
 
     turbo_speed = bool(settings.get("turbo_speed", True))
-    batch_size = 32
+    batch_size = 36
     num_batches = math.ceil(len(merged_segments) / batch_size)
 
     final_script = {
@@ -1272,11 +982,10 @@ def translate_segments_grounded(
         numbered_input = []
         for k, seg in enumerate(batch):
             d_s = round(max(0.4, float(seg["end"]) - float(seg["start"])), 1)
-            # Căn chỉnh số từ tiếng Việt vừa khít thời lượng câu thoại gốc (3.2–3.5 từ/giây để đọc rõ, không bao giờ trễ nhịp)
             numbered_input.append({
                 "id": start_i + k,
                 "dur_sec": d_s,
-                "max_words": max(2, min(18, int(round(d_s * 2.95)))),
+                "max_words": max(2, min(22, int(round(d_s * 3.6)))),
                 "orig": seg["text_orig"]
             })
 
@@ -1338,7 +1047,7 @@ YÊU CẦU BIÊN TẬP THUYẾT MINH CUỐN HÚT & ĐẦY ĐỦ 100%:
 2. Áp dụng phong cách: {style_desc}
 3. Đề xuất nhịp đọc `speed` cho từng câu (0.95 sâu lắng, 1.02 bình thường, 1.12 cao trào).
 4. Tất cả các câu dùng speaker là `"NARRATOR"`.
-5. QUY TẮC ĐỦ 100% Ý & BẮT KỊP NHỊP: Dịch **đầy đủ 100% nội dung và thông tin** của câu gốc (tuyệt đối KHÔNG được cắt bỏ ý, không nuốt chữ, không tóm tắt làm mất nội dung), diễn đạt tự nhiên, gọn gàng vừa nhịp `dur_sec` giây!
+5. QUY TẮC BẮT KỊP LỜI THOẠI: Mỗi câu tiếng Việt phải **súc tích, đắt ý, vừa khít `dur_sec` giây** (tối đa `max_words` từ) để giọng đọc bắt kịp khẩu hình và nhịp chuyển cảnh của nhân vật!
 6. Tạo thêm `viral_hook` (tiêu đề giật tít dưới 12 từ) và `hashtags` (5 hashtag xu hướng).
 
 Chỉ trả về JSON hợp lệ:
@@ -1352,50 +1061,17 @@ Chỉ trả về JSON hợp lệ:
 }}
 """
 
-        # Kiểm tra bộ nhớ đệm dịch thuật trên đĩa (chạy lại / tiếp tục phim dài trong 0ms, không tốn quota AI!)
-        b_hash = hashlib.md5(
-            json.dumps({
-                "m": mode, "s": style, "tl": target_lang, "g": glossary,
-                "in": [x["orig"] for x in numbered_input]
-            }, ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
-        b_cache_path = os.path.join("cache", "trans_cache", f"tr_{b_hash}.json")
-        parsed = None
-        if os.path.exists(b_cache_path):
-            try:
-                with open(b_cache_path, "r", encoding="utf-8") as bcf:
-                    cached_obj = json.load(bcf)
-                if isinstance(cached_obj, dict) and (cached_obj.get("translations") or cached_obj.get("dialogues")):
-                    parsed = cached_obj
-                    add_log(job_id, f"⚡ Lô {b_idx + 1}: Nạp tức thì kịch bản từ bộ nhớ đệm (0ms)!")
-            except Exception:
-                parsed = None
+        parsed = generate_json_resilient(
+            job_id=job_id,
+            api_key=api_key,
+            groq_api_key=groq_api_key,
+            primary_model=model_name,
+            prompt_text=trans_prompt,
+            temperature=0.28,
+            prefer_groq_turbo=turbo_speed,
+        )
 
-        if parsed is None:
-            parsed = generate_json_resilient(
-                job_id=job_id,
-                api_key=api_key,
-                groq_api_key=groq_api_key,
-                primary_model=model_name,
-                prompt_text=trans_prompt,
-                temperature=0.28,
-                prefer_groq_turbo=turbo_speed,
-            )
-        if isinstance(parsed, list):
-            parsed = {"translations": parsed}
-        elif not isinstance(parsed, dict):
-            parsed = {}
-
-        raw_trans_list = parsed.get("translations") or parsed.get("dialogues") or parsed.get("items") or []
-        if not isinstance(raw_trans_list, list):
-            raw_trans_list = []
-        trans_map = {}
-        for item in raw_trans_list:
-            if isinstance(item, dict) and "id" in item:
-                try:
-                    trans_map[int(item["id"])] = item
-                except Exception:
-                    pass
+        trans_map = {int(item["id"]): item for item in (parsed.get("translations") or []) if "id" in item}
 
         # KIỂM TRA CHỐNG THIẾU LỜI THOẠI (ZERO-MISS VERIFICATION)
         missing_items = []
@@ -1404,18 +1080,12 @@ Chỉ trả về JSON hợp lệ:
             tr = trans_map.get(gid)
             tr_txt = str(tr.get("text_trans", "")).strip() if isinstance(tr, dict) else ""
             is_untranslated_cjk = (target_lang == "vi" and bool(cjk_re.search(tr_txt)))
-            is_untranslated_same = (
-                target_lang == "vi"
-                and len(tr_txt) > 8
-                and tr_txt.lower() == str(seg["text_orig"]).strip().lower()
-                and not re.search(r"[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]", tr_txt.lower())
-            )
-            if not tr_txt or is_untranslated_cjk or is_untranslated_same:
+            if not tr_txt or is_untranslated_cjk:
                 d_s = round(max(0.4, float(seg["end"]) - float(seg["start"])), 1)
                 missing_items.append({
                     "id": gid,
                     "dur_sec": d_s,
-                    "max_words": max(2, min(20, int(round(d_s * 3.2)))),
+                    "max_words": max(2, min(22, int(round(d_s * 3.8)))),
                     "orig": seg["text_orig"],
                 })
 
@@ -1442,28 +1112,11 @@ Trả về JSON duy nhất:
                     temperature=0.2,
                     prefer_groq_turbo=turbo_speed,
                 )
-                if isinstance(retry_parsed, list):
-                    retry_parsed = {"translations": retry_parsed}
-                elif not isinstance(retry_parsed, dict):
-                    retry_parsed = {}
-                for r_item in (retry_parsed.get("translations") or retry_parsed.get("items") or []):
-                    if isinstance(r_item, dict) and "id" in r_item and str(r_item.get("text_trans", "")).strip():
-                        try:
-                            trans_map[int(r_item["id"])] = r_item
-                        except Exception:
-                            pass
+                for r_item in (retry_parsed.get("translations") or []):
+                    if "id" in r_item and str(r_item.get("text_trans", "")).strip():
+                        trans_map[int(r_item["id"])] = r_item
             except Exception as rx:
                 add_log(job_id, f"Cảnh báo dịch bù lô {b_idx + 1}: {str(rx)[:90]}")
-
-        # Lưu đệm lô đã hoàn thiện đủ 100% lời thoại
-        if trans_map:
-            try:
-                cache_to_save = dict(parsed) if isinstance(parsed, dict) else {}
-                cache_to_save["translations"] = list(trans_map.values())
-                with open(b_cache_path, "w", encoding="utf-8") as bcf:
-                    json.dump(cache_to_save, bcf, ensure_ascii=False)
-            except Exception:
-                pass
 
         completed_batches += 1
         jobs[job_id].update({
@@ -1487,20 +1140,8 @@ Trả về JSON duy nhất:
         final_script["viral_hook"] = p0["viral_hook"]
     if p0.get("hashtags"):
         final_script["hashtags"] = p0["hashtags"]
-    def _merge_chars_safe(chars_raw: Any):
-        if isinstance(chars_raw, list):
-            pairs = []
-            for idx_c, c_item in enumerate(chars_raw):
-                if isinstance(c_item, dict):
-                    cname = str(c_item.get("id") or c_item.get("speaker") or c_item.get("name") or f"CHAR_{idx_c+1}").strip()
-                    pairs.append((cname, c_item))
-        elif isinstance(chars_raw, dict):
-            pairs = list(chars_raw.items())
-        else:
-            pairs = []
-        for ck, cv in pairs:
-            if not isinstance(cv, dict):
-                cv = {"desc": str(cv)}
+    if mode == "dubbing":
+        for ck, cv in (p0.get("characters") or {}).items():
             if ck not in final_script["characters"]:
                 v_key = cv.get("voice", "vi_hh3d_nam")
                 if v_key not in VOICE_CATALOG:
@@ -1508,16 +1149,13 @@ Trả về JSON duy nhất:
                 final_script["characters"][ck] = {
                     "desc": cv.get("desc", ck),
                     "voice": v_key,
-                    "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0) or 0), -15, 15))
+                    "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0)), -15, 15))
                 }
-
-    if mode == "dubbing":
-        _merge_chars_safe(p0.get("characters"))
 
     # Chạy SONG SONG toàn bộ các lô còn lại (1..num_batches-1) tối đa 4 luồng!
     if num_batches > 1:
         chars_snap = dict(final_script["characters"])
-        with ThreadPoolExecutor(max_workers=min(2, num_batches - 1)) as pool:
+        with ThreadPoolExecutor(max_workers=min(4, num_batches - 1)) as pool:
             futures = [pool.submit(process_single_batch, bi, chars_snap) for bi in range(1, num_batches)]
             for fut in futures:
                 res_tuple = fut.result()
@@ -1527,13 +1165,20 @@ Trả về JSON duy nhất:
     for b_idx in range(num_batches):
         _, parsed, trans_map, start_i, batch = batch_outputs[b_idx]
         if mode == "dubbing" and b_idx > 0:
-            _merge_chars_safe(parsed.get("characters"))
+            for ck, cv in (parsed.get("characters") or {}).items():
+                if ck not in final_script["characters"]:
+                    v_key = cv.get("voice", "vi_hh3d_nam")
+                    if v_key not in VOICE_CATALOG:
+                        v_key = "vi_hh3d_nu" if "nu" in str(v_key).lower() or "hoai" in str(v_key).lower() else "vi_hh3d_nam"
+                    final_script["characters"][ck] = {
+                        "desc": cv.get("desc", ck),
+                        "voice": v_key,
+                        "pitch_pct": int(clamp(float(cv.get("pitch_pct", 0)), -15, 15))
+                    }
 
         for k, seg in enumerate(batch):
             gid = start_i + k
-            tr = trans_map.get(gid)
-            if not isinstance(tr, dict):
-                tr = {}
+            tr = trans_map.get(gid, {})
             spk = tr.get("speaker") or ("NARRATOR" if mode == "voiceover" else "CHAR_1")
             if spk not in final_script["characters"]:
                 final_script["characters"][spk] = {
@@ -1584,15 +1229,13 @@ def build_smooth_atempo_filters(factor: float) -> List[str]:
     return parts
 
 
-async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct: int = 0, pitch_hz: int = 0) -> str:
-    """Tổng hợp TTS siêu tốc kèm bộ nhớ đệm đĩa (TTS Cache) & chỉnh Pitch bản địa ngay từ Neural TTS."""
+async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct: int = 0) -> str:
+    """Tổng hợp TTS kèm bộ nhớ đệm đĩa (TTS Cache) để xuất lại / câu lặp tức thì trong 0ms."""
     tts_voice, _, _, lang, _ = resolve_voice_preset(voice_key)
-    clamped_rate = int(clamp(rate_pct, -15, 40))
-    clamped_pitch = int(clamp(pitch_hz, -25, 25))
+    clamped_rate = int(clamp(rate_pct, -15, 35))
     rate_str = f"{clamped_rate:+d}%"
-    pitch_str = f"{clamped_pitch:+d}Hz"
 
-    cache_key = hashlib.md5(f"{tts_voice}|{rate_str}|{pitch_str}|{text}".encode("utf-8")).hexdigest()
+    cache_key = hashlib.md5(f"{tts_voice}|{rate_str}|{text}".encode("utf-8")).hexdigest()
     cached_mp3 = os.path.join("cache", "tts_cache", f"{cache_key}.mp3")
     if os.path.exists(cached_mp3) and os.path.getsize(cached_mp3) > 300:
         shutil.copyfile(cached_mp3, raw_path)
@@ -1600,7 +1243,7 @@ async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct:
 
     for _ in range(2):
         try:
-            communicate = edge_tts.Communicate(text, tts_voice, rate=rate_str, pitch=pitch_str)
+            communicate = edge_tts.Communicate(text, tts_voice, rate=rate_str)
             await asyncio.wait_for(communicate.save(raw_path), timeout=12.0)
             if os.path.exists(raw_path) and os.path.getsize(raw_path) > 300:
                 try:
@@ -1609,7 +1252,7 @@ async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct:
                     pass
                 return "edge"
         except Exception:
-            await asyncio.sleep(0.10)
+            await asyncio.sleep(0.12)
 
     tts = gTTS(text=text, lang=lang)
     tts.save(raw_path)
@@ -1640,19 +1283,14 @@ def load_wav_stereo_float32(wav_path: str) -> np.ndarray:
 
 
 def write_wav_stereo_float32(wav_path: str, stereo_f32: np.ndarray, sr: int = 44100):
-    """Ghi mảng NumPy float32 (N, 2) ra file WAV 16-bit PCM theo từng khối nhỏ (chống tràn RAM 512MB trên Render)."""
-    chunk_frames = sr * 5
-    total = len(stereo_f32)
+    """Ghi mảng NumPy float32 (N, 2) ra file WAV 16-bit PCM siêu tốc kèm soft-clip chống rè."""
+    clipped = np.where(np.abs(stereo_f32) > 0.96, np.sign(stereo_f32) * (0.96 + 0.035 * np.tanh((np.abs(stereo_f32) - 0.96) * 5.0)), stereo_f32)
+    pcm16 = np.clip(clipped * 32767.0, -32768.0, 32767.0).astype(np.int16)
     with wave.open(wav_path, "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        for pos in range(0, total, chunk_frames):
-            blk = stereo_f32[pos:pos + chunk_frames]
-            ab = np.abs(blk)
-            clipped = np.where(ab > 0.96, np.sign(blk) * (0.96 + 0.035 * np.tanh((ab - 0.96) * 5.0)), blk)
-            pcm16 = np.clip(clipped * 32767.0, -32768.0, 32767.0).astype(np.int16)
-            wf.writeframes(pcm16.tobytes())
+        wf.writeframes(pcm16.tobytes())
 
 
 def master_voice_clip_fast_np(
@@ -1665,57 +1303,53 @@ def master_voice_clip_fast_np(
     broadcast_eq: bool = True,
     strict_lip_sync: bool = True,
     global_speed: float = 1.0,
-    pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v17.6):
-    - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
-    - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
-      giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
+    HyperSpeed In-Memory Voice Mastering (v14.0):
+    - Giải mã MP3 -> NumPy float32 trực tiếp qua pipe (0 file tạm).
+    - Cắt khoảng lặng đầu/cuối trong 0.1ms bằng NumPy vector.
+    - Chạy ĐÚNG 1 lần FFmpeg pipe xử lý Pitch/Tempo/EQ phòng thu, trả thẳng mảng stereo (N, 2) float32!
     """
     _, preset_pitch, preset_speed, _, gender = resolve_voice_preset(voice_key)
 
-    dec_cmd = ["ffmpeg", "-i", raw_path]
-    if broadcast_eq:
-        dec_cmd += [
-            "-af",
-            "highpass=f=85,equalizer=f=2800:width_type=q:width=1.4:g=3.2,"
-            "acompressor=threshold=-20dB:ratio=3:attack=6:release=100:makeup=3.5,alimiter=limit=0.95"
-        ]
-    dec_cmd += ["-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "1", "pipe:1"]
-
-    dec = subprocess.run(dec_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    # Bước 1: Giải mã nhanh sang mono 44.1kHz float32 trong RAM
+    dec = subprocess.run(
+        ["ffmpeg", "-i", raw_path, "-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "1", "pipe:1"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True
+    )
     mono = np.frombuffer(dec.stdout, dtype=np.float32)
-    if len(mono) < 882:
+    if len(mono) < 882:  # < 20ms
         return np.zeros((0, 2), dtype=np.float32)
 
+    # Bước 2: Cắt khoảng lặng đầu/cuối siêu tốc (-36dBFS ~ 0.0158)
     nz = np.flatnonzero(np.abs(mono) > 0.016)
     if len(nz) > 0:
-        s_idx = max(0, int(nz[0]) - 220)
-        e_idx = min(len(mono), int(nz[-1]) + 440)
+        s_idx = max(0, int(nz[0]) - 220)   # giữ 5ms đệm tự nhiên
+        e_idx = min(len(mono), int(nz[-1]) + 440)  # giữ 10ms đuôi tự nhiên
         mono = mono[s_idx:e_idx]
 
     current_sec = max(0.08, len(mono) / 44100.0)
 
-    if pitch_handled_natively and engine_used == "edge":
-        total_pitch_pct = 0.0
-    else:
-        total_pitch_pct = clamp(preset_pitch + float(extra_pitch_pct or 0), -20.0, 20.0)
-        if engine_used == "gtts" and gender == "male":
-            total_pitch_pct = clamp(total_pitch_pct - 12.0, -22.0, 10.0)
+    total_pitch_pct = clamp(preset_pitch + float(extra_pitch_pct or 0), -20.0, 20.0)
+    if engine_used == "gtts" and gender == "male":
+        total_pitch_pct = clamp(total_pitch_pct - 12.0, -22.0, 10.0)
 
     pitch_factor = 1.0 + (total_pitch_pct / 100.0)
     base_mult = float(base_speed or 1.0) * float(global_speed or 1.0)
     if engine_used != "edge":
         base_mult *= preset_speed
-    desired_speed = clamp(base_mult, 0.96, 1.40)
+    desired_speed = clamp(base_mult, 0.96, 1.38)
 
-    effective_base = 1.0 if engine_used == "edge" else desired_speed
-    # Tự động khớp nhịp độ đọc tiếng Việt sát 100% thời lượng lời thoại gốc (Zero-Lag Lip-Sync)
-    # Bỏ qua gọi FFmpeg atempo lần 2 nếu lệch dưới 4% -> giảm ~55% số tiến trình FFmpeg con!
-    max_allowed_speed = 1.46 if strict_lip_sync else 1.28
-    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 1.02):
-        target_fit_dur = max(0.25, max_duration_sec * 0.96)
+    # Tính toán nhịp đọc bám sát thời lượng đoạn thoại gốc (`max_duration_sec`) để không bị trễ nhịp
+    # Lưu ý: nếu `synthesize_raw_tts` đã áp dụng `edge_rate_pct` khi dùng Edge TTS, `current_sec` đã nhanh hơn bản gốc!
+    if engine_used == "edge":
+        effective_base = 1.0
+    else:
+        effective_base = desired_speed
+
+    max_allowed_speed = 1.85 if strict_lip_sync else 1.32
+    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.96):
+        target_fit_dur = max(0.25, max_duration_sec * 0.95)
         needed_ratio = current_sec / target_fit_dur
         final_speed = clamp(needed_ratio, effective_base, max_allowed_speed)
     else:
@@ -1730,6 +1364,14 @@ def master_voice_clip_fast_np(
         tempo_comp = final_speed
 
     filters.extend(build_smooth_atempo_filters(tempo_comp))
+
+    if broadcast_eq:
+        filters.extend([
+            "highpass=f=85",
+            "equalizer=f=2800:width_type=q:width=1.4:g=3.2",
+            "acompressor=threshold=-20dB:ratio=3:attack=6:release=100:makeup=3.5",
+            "alimiter=limit=0.95"
+        ])
 
     if filters:
         proc = subprocess.run(
@@ -1747,12 +1389,14 @@ def master_voice_clip_fast_np(
     if len(out_mono) == 0:
         return np.zeros((0, 2), dtype=np.float32)
 
+    # Chuẩn hóa âm lượng RMS về -14.2 dBFS trực tiếp trong NumPy
     rms = float(np.sqrt(np.mean(out_mono ** 2)))
     if rms > 1e-4:
         cur_db = 20.0 * math.log10(rms)
         gain_db = clamp(-14.2 - cur_db, -8.0, 12.0)
         out_mono *= float(10.0 ** (gain_db / 20.0))
 
+    # Fade in/out cực ngắn 4ms chống click
     f_len = min(176, len(out_mono) // 4)
     if f_len > 4:
         ramp = np.linspace(0.0, 1.0, f_len, dtype=np.float32)
@@ -1867,14 +1511,11 @@ def mix_dubbed_audio_numpy(
             if duck_mask is not None:
                 duck_mask[e:r_out_e] = np.maximum(duck_mask[e:r_out_e], np.linspace(1.0, 0.0, r_out_e - e, dtype=np.float32))
 
-    final_mix = base_work.copy()
     if use_suppress and duck_mask is not None:
         m = duck_mask[:, None]
-        final_mix *= (1.0 - m)
-        final_mix += supp_work * m
-        del m
-    final_mix *= gain_env[:, None]
-    del gain_env, duck_mask
+        final_mix = (base_work * (1.0 - m) + supp_work * m) * gain_env[:, None]
+    else:
+        final_mix = base_work * gain_env[:, None]
 
     # Cộng nhạc nền điện ảnh nếu người dùng bật
     if bgm_arr is not None and len(bgm_arr) > 0:
@@ -2031,20 +1672,19 @@ def render_from_script(
         total_lines = max(len(dialogues), 1)
 
         global_speed = clamp(float(settings.get("global_speed") or 1.12), 0.90, 1.45)
-        add_log(job_id, f"⚡ Turbo TTS 24 luồng + 1-Pass Mastering cho {len(dialogues)} câu thoại...")
+        add_log(job_id, f"⚡ HyperSpeed TTS 16 luồng + NumPy RAM Mastering cho {len(dialogues)} câu thoại...")
         jobs[job_id].update({
             "progress": 64,
             "step": 3,
-            "message": f"⚡ Đang tổng hợp giọng siêu tốc 24 luồng ({len(dialogues)} câu)..."
+            "message": f"⚡ Đang tổng hợp giọng siêu tốc 16 luồng ({len(dialogues)} câu)..."
         })
 
         engines_used = set()
         raw_results: Dict[int, Tuple[np.ndarray, float, float]] = {}
 
         async def synth_parallel():
-            # Tăng luồng mạng TTS lên 22 (I/O mạng tốn rất ít RAM) để rút ngắn thời gian đọc 64 câu từ ~100s xuống ~18s!
-            tts_sem = asyncio.Semaphore(22 if IS_CLOUD_LOW_RAM else 36)
-            cpu_sem = asyncio.Semaphore(4 if IS_CLOUD_LOW_RAM else min(12, max(6, (os.cpu_count() or 4) * 2)))
+            tts_sem = asyncio.Semaphore(16)
+            cpu_sem = asyncio.Semaphore(min(12, max(4, (os.cpu_count() or 4) * 2)))
             completed = 0
 
             async def worker(idx: int, line: dict):
@@ -2071,23 +1711,13 @@ def render_from_script(
                     avail_end = max(end_sec, start_sec + 0.5)
                 avail_dur = max(0.30, avail_end - start_sec)
 
-                _, preset_pitch, preset_spd, _, _ = resolve_voice_preset(voice_key)
-                # Ước lượng thời lượng đọc tự nhiên (~14.5 âm tiết/giây ở 1.0x) để Edge-TTS điều tốc bản địa ngay từ đầu, tránh phải nén lại lần 2!
-                word_cnt = max(1, len(text.split()))
-                est_raw_sec = word_cnt / 3.45
-                base_target_mult = preset_spd * global_speed * clamp(base_speed, 0.92, 1.18)
-                if strict_lip_sync and avail_dur > 0.35 and (est_raw_sec / max(0.8, base_target_mult)) > (avail_dur * 0.96):
-                    fit_mult = clamp(est_raw_sec / max(0.35, avail_dur * 0.93), base_target_mult, 1.38)
-                else:
-                    fit_mult = base_target_mult
-
-                edge_rate_pct = int(clamp((fit_mult - 1.0) * 100, -5, 38))
-                native_pitch_hz = int(clamp(round((preset_pitch + float(pitch_pct or 0)) * 1.1), -22, 22))
+                _, _, preset_spd, _, _ = resolve_voice_preset(voice_key)
+                edge_rate_pct = int(clamp((preset_spd * global_speed - 1.0) * 100, -5, 32))
 
                 raw_mp3 = os.path.join(work_dir, f"raw_{idx}.mp3")
 
                 async with tts_sem:
-                    eng = await synthesize_raw_tts(text, voice_key, raw_mp3, rate_pct=edge_rate_pct, pitch_hz=native_pitch_hz)
+                    eng = await synthesize_raw_tts(text, voice_key, raw_mp3, rate_pct=edge_rate_pct)
                     engines_used.add(eng)
 
                 async with cpu_sem:
@@ -2102,7 +1732,6 @@ def render_from_script(
                         broadcast_eq,
                         strict_lip_sync,
                         1.0 if eng == "edge" else global_speed,
-                        eng == "edge",
                     )
                     raw_results[idx] = (clip_np, start_sec, avail_dur)
 
@@ -2113,7 +1742,7 @@ def render_from_script(
 
         asyncio.run(synth_parallel())
 
-        # Đặt mốc bám sát thời gian thực của từng câu thoại (Zero-Overlap + Adaptive Drift Catch-up)
+        # Đặt mốc bám sát thời gian thực của từng câu thoại (Zero-Drift + Anti-Overlap)
         sr = 44100
         placed_clips: List[Tuple[int, np.ndarray]] = []
         sorted_keys = sorted(raw_results.keys())
@@ -2121,43 +1750,25 @@ def render_from_script(
             clip_np, start_sec, avail_dur = raw_results[idx]
             if len(clip_np) == 0:
                 continue
+            max_samples_allowed = int(max(0.25, avail_dur) * sr)
+            if len(clip_np) > max_samples_allowed:
+                # Chỉ cắt phần đuôi thừa cực nhẹ (tối đa 12% cuối nếu vẫn vượt khung) kèm fade-out 15ms để đảm bảo bắt kịp câu kế tiếp
+                trim_cap = max(int(0.88 * len(clip_np)), max_samples_allowed)
+                clip_np = clip_np[:trim_cap].copy()
+                fo = min(660, len(clip_np) // 6)
+                if fo > 4:
+                    clip_np[-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)[:, None]
 
-            ideal_start_samp = max(0, int(round(start_sec * sr)))
-            start_samp = ideal_start_samp
-            drift_samples = 0
-
+            start_samp = max(0, int(round(start_sec * sr)))
             if placed_clips:
                 prev_s, prev_clip = placed_clips[-1]
                 prev_end = prev_s + len(prev_clip)
-                min_gap = int(0.04 * sr)  # Khoảng nghỉ tối thiểu 40ms để 2 câu không bao giờ đè tiếng lên nhau
+                min_gap = int(0.03 * sr)
                 if start_samp < prev_end + min_gap:
-                    start_samp = prev_end + min_gap
-                    drift_samples = start_samp - ideal_start_samp
-
-            # Tính thời lượng thực tế còn lại sau khi trừ độ trễ tích lũy (nếu có) để câu này tự rút gọn bắt kịp lại cảnh phim!
-            effective_avail_dur = max(0.32, avail_dur - (drift_samples / float(sr)) * 0.85)
-            max_samples_allowed = int(effective_avail_dur * sr)
-
-            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.32 * sr):
-                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.44)
-                if ratio_fit > 1.025:
-                    try:
-                        fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
-                        p_fit = subprocess.run(
-                            [
-                                "ffmpeg", "-f", "f32le", "-ar", "44100", "-ac", "2", "-i", "pipe:0",
-                                "-af", fit_filters,
-                                "-f", "f32le", "-acodec", "pcm_f32le", "-ar", "44100", "-ac", "2", "pipe:1"
-                            ],
-                            input=clip_np.tobytes(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True
-                        )
-                        fitted = np.frombuffer(p_fit.stdout, dtype=np.float32)
-                        n_f = (len(fitted) // 2) * 2
-                        if n_f > 0:
-                            clip_np = fitted[:n_f].reshape(-1, 2).copy()
-                    except Exception:
-                        pass
-
+                    # Nếu câu trước hơi dài một chút, chỉ lùi nhẹ tối đa 0.35s để câu sau vẫn bám nhịp gốc
+                    max_shift = int(0.35 * sr)
+                    allowed_start = min(prev_end + min_gap, start_samp + max_shift)
+                    start_samp = allowed_start
             placed_clips.append((start_samp, clip_np))
 
         t_mix0 = time.time()
@@ -2187,12 +1798,8 @@ def render_from_script(
         )
 
         mixed_wav = os.path.join(work_dir, "final_mix.wav")
-        mix_dur_est = len(final_mix_np) / float(sr)
         write_wav_stereo_float32(mixed_wav, final_mix_np, sr=sr)
-        # Giải phóng ngay toàn bộ mảng âm thanh khỏi RAM trước khi gọi FFmpeg xuất MP4/MP3 (chống sập OOM ở 90%!)
-        del final_mix_np, base_arr, vocal_suppressed_arr, bgm_arr, placed_clips, raw_results
-        gc.collect()
-        add_log(job_id, f"⚡ Hòa âm xong trong {(time.time() - t_mix0):.2f}s! Đã giải phóng RAM trước khi xuất bản.")
+        add_log(job_id, f"⚡ Hòa âm xong trong {(time.time() - t_mix0):.2f}s!")
 
         srt_path = os.path.join("outputs", f"sub_{job_id}.srt")
         with open(srt_path, "w", encoding="utf-8") as f:
@@ -2209,34 +1816,25 @@ def render_from_script(
 
         def export_mp4_task():
             if need_reencode:
-                jobs[job_id].update({"progress": 93, "message": f"⚡ Đang dựng hình ảnh tăng tốc ({BEST_H264_LABEL})..."})
-                add_log(job_id, f"⚡ Xuất hình ảnh tăng tốc bằng {BEST_H264_LABEL}...")
+                jobs[job_id].update({"progress": 93, "message": f"⚡ Đang dựng hình ảnh ({BEST_H264_LABEL})..."})
+                add_log(job_id, f"⚡ Xuất hình ảnh bằng {BEST_H264_LABEL}...")
 
                 filter_parts = []
                 cur_label = "[0:v]"
-                src_w, src_h, _ = get_video_resolution(video_path)
-                # Trên Cloud CPU (Render 512MB RAM), tối ưu khung hình hiệu ứng về 720p/1080p để render nhanh gấp 4-5x mà không tràn RAM!
-                cloud_cap = 1280 if (IS_CLOUD_LOW_RAM and bool(settings.get("turbo_speed", True))) else 1920
-                if IS_CLOUD_LOW_RAM and max(src_w, src_h) > cloud_cap and not vertical_shorts:
-                    filter_parts.append(f"{cur_label}scale='if(gte(iw,ih),{cloud_cap},-2)':'if(gte(iw,ih),-2,{cloud_cap})':flags=fast_bilinear[vcap]")
-                    cur_label = "[vcap]"
-                    add_log(job_id, f"⚡ Turbo Cloud: Tối ưu khung hình {cloud_cap}px khi dựng hiệu ứng (tắt hiệu ứng để giữ 4K Stream Copy 2 giây).")
 
                 if blur_orig_sub:
-                    # Boxblur 1-pass siêu nhanh (gấp 3x boxblur 2-pass) mà vẫn che mịn phụ đề gốc
                     filter_parts.append(
                         f"{cur_label}split=2[bg0][subarea];"
-                        f"[subarea]crop=iw:ih*0.14:0:ih*0.84,boxblur=10:1[blurred];"
+                        f"[subarea]crop=iw:ih*0.14:0:ih*0.84,boxblur=14:2[blurred];"
                         f"[bg0][blurred]overlay=0:H*0.84[vblur]"
                     )
                     cur_label = "[vblur]"
 
                 if vertical_shorts:
-                    v_w, v_h = (720, 1280) if IS_CLOUD_LOW_RAM else (1080, 1920)
                     filter_parts.append(
                         f"{cur_label}split=2[vsrc1][vsrc2];"
-                        f"[vsrc1]scale={v_w}:{v_h}:force_original_aspect_ratio=increase:flags=fast_bilinear,crop={v_w}:{v_h},boxblur=14:1,eq=brightness=-0.08[bgvert];"
-                        f"[vsrc2]scale={v_w}:-2:flags=fast_bilinear[fgvert];"
+                        f"[vsrc1]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:4,eq=brightness=-0.08[bgvert];"
+                        f"[vsrc2]scale=1080:-2[fgvert];"
                         f"[bgvert][fgvert]overlay=(W-w)/2:(H-h)/2[vvert]"
                     )
                     cur_label = "[vvert]"
@@ -2254,7 +1852,7 @@ def render_from_script(
                     local_srt = os.path.join(work_dir, "sub.srt")
                     shutil.copy(srt_path, local_srt)
                     srt_rel = local_srt.replace("\\", "/")
-                    eff_margin = max(sub_margin, 200 if IS_CLOUD_LOW_RAM else 260) if vertical_shorts else sub_margin
+                    eff_margin = max(sub_margin, 260) if vertical_shorts else sub_margin
                     if sub_style == "yellow":
                         style_str = f"FontName=Arial,FontSize={sub_size},PrimaryColour=&H0000E5FF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,MarginV={eff_margin}"
                     elif sub_style == "box":
@@ -2265,30 +1863,26 @@ def render_from_script(
                     cur_label = "[vout]"
 
                 filter_complex = ";".join(filter_parts)
-                fast_enc_args = (
-                    ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-threads", FFMPEG_THREADS, "-crf", "24"]
-                    if BEST_H264_NAME == "libx264"
-                    else BEST_H264_ARGS
-                )
                 try:
                     subprocess.run(
                         [
                             "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
                             "-filter_complex", filter_complex,
                             "-map", cur_label, "-map", "1:a:0",
-                            *fast_enc_args,
+                            *BEST_H264_ARGS,
                             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
                         ],
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                     )
                 except Exception:
+                    # Fallback chắc chắn bằng libx264 ultrafast đa luồng
                     try:
                         subprocess.run(
                             [
                                 "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
                                 "-filter_complex", filter_complex,
                                 "-map", cur_label, "-map", "1:a:0",
-                                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-threads", FFMPEG_THREADS, "-crf", "24",
+                                "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22",
                                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
                             ],
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -2314,23 +1908,18 @@ def render_from_script(
                     check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                 )
 
-        if IS_CLOUD_LOW_RAM:
-            # Chạy tuần tự trên Cloud 512MB RAM để tránh 2 tiến trình FFmpeg ăn RAM cùng lúc gây văng container!
-            export_mp4_task()
-            export_mp3_task()
-        else:
-            with ThreadPoolExecutor(max_workers=2) as exp_pool:
-                f_mp4 = exp_pool.submit(export_mp4_task)
-                f_mp3 = exp_pool.submit(export_mp3_task)
-                f_mp4.result()
-                f_mp3.result()
+        with ThreadPoolExecutor(max_workers=2) as exp_pool:
+            f_mp4 = exp_pool.submit(export_mp4_task)
+            f_mp3 = exp_pool.submit(export_mp3_task)
+            f_mp4.result()
+            f_mp3.result()
 
         engine_label = (
             f"Microsoft Neural 16x + NumPy ({BEST_H264_LABEL if need_reencode else 'Stream Copy'})"
             if "edge" in engines_used and "gtts" not in engines_used
             else ("Edge AI + Google TTS (NumPy)" if "edge" in engines_used else "Google TTS (NumPy EQ)")
         )
-        duration_sec = get_media_duration(output_video_path) or mix_dur_est
+        duration_sec = get_media_duration(output_video_path) or (len(final_mix_np) / sr)
         elapsed_render = round(time.time() - t0_render, 1)
         add_log(job_id, f"✅ Hoàn tất xuất bản trong {elapsed_render}s! Video {duration_sec:.1f}s • {len(dialogues)} câu thoại.")
 
@@ -2392,7 +1981,6 @@ def render_from_script(
         save_project_to_history({
             "job_id": job_id,
             "title": jobs[job_id].get("title", f"Dự án {job_id}"),
-            "owner": jobs[job_id].get("owner", ""),
             "created_at": time.strftime("%d/%m/%Y %H:%M"),
             "mode": mode,
             "genre": script.get("genre", "Phim"),
@@ -2402,9 +1990,7 @@ def render_from_script(
             "audio_url": f"/outputs/{output_audio_name}",
             "srt_url": f"/api/srt/{job_id}",
             "dialogue_count": len(dialogues),
-            "auto_saved": True,
         })
-        persist_job_snapshot(job_id)
 
     except Exception as e:
         add_log(job_id, f"LỖI: {str(e)}")
@@ -2412,7 +1998,6 @@ def render_from_script(
             "status": "error",
             "message": f"Lỗi xử lý: {str(e)}"
         })
-        persist_job_snapshot(job_id)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -2564,7 +2149,6 @@ def full_ai_pipeline(
                     "dialogue_count": len(script.get("dialogues", [])),
                 }
             })
-            persist_job_snapshot(job_id)
             return
 
         # Bước 3 & 4: Tổng hợp giọng & xuất video
@@ -2576,156 +2160,6 @@ def full_ai_pipeline(
             "status": "error",
             "message": f"Lỗi xử lý: {str(e)}"
         })
-        persist_job_snapshot(job_id)
-
-
-# ==============================================================================
-# SEQUENTIAL BACKGROUND QUEUE WORKER (v18.5 — RAM-SAFE MULTI-VIDEO BATCH DUBBING)
-# ==============================================================================
-_QUEUE_LOCK = threading.Lock()
-_PENDING_QUEUE: List[Dict[str, Any]] = []
-_QUEUE_WORKER_ACTIVE = False
-
-
-def _refresh_queue_positions_locked():
-    for pos_idx, task in enumerate(_PENDING_QUEUE, start=1):
-        jid = task["job_id"]
-        if jid in jobs and jobs[jid].get("status") == "queued":
-            jobs[jid]["queue_pos"] = pos_idx
-            jobs[jid]["message"] = f"🕒 Đang chờ trong hàng đợi (vị trí #{pos_idx})..."
-
-
-def _queue_worker_loop():
-    global _QUEUE_WORKER_ACTIVE
-    while True:
-        with _QUEUE_LOCK:
-            if not _PENDING_QUEUE:
-                _QUEUE_WORKER_ACTIVE = False
-                return
-            task = _PENDING_QUEUE.pop(0)
-            _refresh_queue_positions_locked()
-
-        jid = task["job_id"]
-        if jid not in jobs or jobs[jid].get("status") == "cancelled":
-            continue
-
-        jobs[jid]["status"] = "processing"
-        jobs[jid]["queue_pos"] = 0
-        jobs[jid]["progress"] = max(4, int(jobs[jid].get("progress") or 4))
-        jobs[jid]["message"] = "⚡ Đến lượt xử lý trong hàng đợi — Đang bắt đầu..."
-        add_log(jid, "▶ Bắt đầu xử lý từ hàng đợi tự động (chế độ tuần tự chống tràn RAM).")
-        persist_job_snapshot(jid)
-
-        try:
-            if task.get("kind") == "rerender":
-                cache_dir = task["cache_dir"]
-                os.makedirs(cache_dir, exist_ok=True)
-                raw_wav = os.path.join(cache_dir, "original.wav")
-                if not os.path.exists(raw_wav):
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y", "-threads", FFMPEG_THREADS, "-i", task["input_path"],
-                            "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", raw_wav
-                        ],
-                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                render_from_script(jid, task["input_path"], task["script"], task["settings"], cache_dir)
-            else:
-                full_ai_pipeline(
-                    jid,
-                    task["input_path"],
-                    task["sys_g_key"],
-                    task["sys_q_key"],
-                    task["settings"],
-                    task.get("provided_srt", ""),
-                )
-        except Exception as qex:
-            add_log(jid, f"LỖI HÀNG ĐỢI: {str(qex)}")
-            jobs[jid].update({"status": "error", "message": f"Lỗi xử lý: {str(qex)}"})
-            persist_job_snapshot(jid)
-        finally:
-            gc.collect()
-
-
-def enqueue_dubbing_task(
-    job_id: str,
-    input_path: str,
-    sys_g_key: str,
-    sys_q_key: str,
-    settings: dict,
-    provided_srt: str = "",
-) -> int:
-    """Đưa tác vụ vào hàng đợi chạy tuần tự trên máy chủ (đảm bảo không bao giờ tràn RAM 512MB)."""
-    global _QUEUE_WORKER_ACTIVE
-    with _QUEUE_LOCK:
-        _PENDING_QUEUE.append({
-            "job_id": job_id,
-            "input_path": input_path,
-            "sys_g_key": sys_g_key,
-            "sys_q_key": sys_q_key,
-            "settings": settings,
-            "provided_srt": provided_srt,
-        })
-        pos = len(_PENDING_QUEUE)
-        if not _QUEUE_WORKER_ACTIVE:
-            _QUEUE_WORKER_ACTIVE = True
-            t = threading.Thread(target=_queue_worker_loop, daemon=True)
-            t.start()
-        else:
-            if job_id in jobs:
-                jobs[job_id]["status"] = "queued"
-                jobs[job_id]["queue_pos"] = pos
-                jobs[job_id]["progress"] = 2
-                jobs[job_id]["message"] = f"🕒 Đã xếp vào hàng đợi (vị trí #{pos}) — Tự động chạy nối tiếp..."
-                persist_job_snapshot(job_id)
-        return pos
-
-
-def enqueue_rerender_task(
-    job_id: str,
-    video_path: str,
-    script: dict,
-    settings: dict,
-    cache_dir: str,
-) -> int:
-    """Đưa tác vụ xuất lại (re-render) vào hàng đợi tuần tự để tránh chạy song song gây tràn RAM 512MB."""
-    global _QUEUE_WORKER_ACTIVE
-    with _QUEUE_LOCK:
-        _PENDING_QUEUE.append({
-            "kind": "rerender",
-            "job_id": job_id,
-            "input_path": video_path,
-            "script": script,
-            "settings": settings,
-            "cache_dir": cache_dir,
-        })
-        pos = len(_PENDING_QUEUE)
-        if not _QUEUE_WORKER_ACTIVE:
-            _QUEUE_WORKER_ACTIVE = True
-            t = threading.Thread(target=_queue_worker_loop, daemon=True)
-            t.start()
-        else:
-            if job_id in jobs:
-                jobs[job_id]["status"] = "queued"
-                jobs[job_id]["queue_pos"] = pos
-                jobs[job_id]["message"] = f"🕒 Đã xếp xuất lại vào hàng đợi (vị trí #{pos})..."
-                persist_job_snapshot(job_id)
-        return pos
-
-
-def cancel_queued_job(job_id: str) -> bool:
-    with _QUEUE_LOCK:
-        for i, task in enumerate(_PENDING_QUEUE):
-            if task["job_id"] == job_id:
-                _PENDING_QUEUE.pop(i)
-                _refresh_queue_positions_locked()
-                if job_id in jobs:
-                    jobs[job_id]["status"] = "cancelled"
-                    jobs[job_id]["queue_pos"] = 0
-                    jobs[job_id]["message"] = "Đã hủy khỏi hàng đợi."
-                    persist_job_snapshot(job_id)
-                return True
-    return False
 
 
 # ==============================================================================
@@ -2733,746 +2167,21 @@ def cancel_queued_job(job_id: str) -> bool:
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v17.6)
+# USER AUTHENTICATION SYSTEM (REGISTER / LOGIN / SESSION / CLOUD API SYNC)
 # ==============================================================================
 import secrets
-from fastapi import Request
 
 USERS_DB_FILE = "quangtm_users.json"
 SESSIONS_DB_FILE = "quangtm_sessions.json"
-ADMIN_SETTINGS_FILE = "quangtm_admin_settings.json"
-
-# Tài khoản Admin mặc định cố định (có thể đổi bằng biến môi trường trên Render hoặc đổi mật khẩu trực tiếp trên web)
-DEFAULT_ADMIN_USERNAME = re.sub(r"[^a-zA-Z0-9_.-]", "", os.environ.get("QUANGTM_ADMIN_USER", "dpq12lsne").strip()).lower() or "dpq12lsne"
-DEFAULT_ADMIN_PASSWORD = os.environ.get("QUANGTM_ADMIN_PASS", "0797738108")
-DEFAULT_ADMIN_FULLNAME = os.environ.get("QUANGTM_ADMIN_NAME", "Quản Trị Viên")
-DEFAULT_ADMIN_EMAIL = os.environ.get("QUANGTM_ADMIN_EMAIL", "admin@quangtmstudio.local").strip().lower()
-
-def load_admin_settings() -> Dict[str, Any]:
-    defaults = {"require_approval": True}
-    if not os.path.exists(ADMIN_SETTINGS_FILE):
-        return defaults
-    try:
-        with open(ADMIN_SETTINGS_FILE, "r", encoding="utf-8") as f:
-            loaded = json.load(f)
-        if isinstance(loaded, dict):
-            defaults.update(loaded)
-    except Exception:
-        pass
-    return defaults
-
-def save_admin_settings(data: Dict[str, Any]):
-    with open(ADMIN_SETTINGS_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-SYSTEM_API_CONFIG_FILE = "quangtm_system_api.json"
-
-def load_system_api_config() -> Dict[str, Any]:
-    """Đọc cấu hình API Key & Model dùng chung toàn web (chỉ Admin được chỉnh sửa)."""
-    defaults: Dict[str, Any] = {
-        "gemini_api_key": os.environ.get("GEMINI_API_KEY", "").strip(),
-        "groq_api_key": os.environ.get("GROQ_API_KEY", "").strip(),
-        "gemini_model": "gemini-3.5-flash-lite",
-        "asr_engine": "auto",
-        "whisper_size": "base",
-        "yt_dlp_cookies": os.environ.get("YT_DLP_COOKIES", "").strip(),
-        "outbound_proxy_url": os.environ.get("OUTBOUND_PROXY_URL", "").strip(),
-        "updated_at": "",
-        "updated_by": "",
-    }
-    if os.path.exists(SYSTEM_API_CONFIG_FILE):
-        try:
-            with open(SYSTEM_API_CONFIG_FILE, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict):
-                defaults.update(loaded)
-        except Exception:
-            pass
-    # Tự động thay thế model 2.0 đã ngừng hoạt động sang gemini-3.5-flash-lite
-    if str(defaults.get("gemini_model") or "").strip() in ("gemini-2.0-flash", "gemini-2.0-flash-lite"):
-        defaults["gemini_model"] = "gemini-3.5-flash-lite"
-    return defaults
-
-def save_system_api_config(data: Dict[str, Any]):
-    with open(SYSTEM_API_CONFIG_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") -> Tuple[str, str, str, str, str]:
-    cfg = load_system_api_config()
-    g_key = str(cfg.get("gemini_api_key") or "").strip() or str(fallback_gemini or "").strip()
-    q_key = str(cfg.get("groq_api_key") or "").strip() or str(fallback_groq or "").strip()
-    g_mod = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
-    w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
-    return g_key, q_key, g_mod, asr_e, w_sz
-
-
-YT_AUTH_COOKIE_NAMES = {
-    "LOGIN_INFO", "SID", "HSID", "SSID", "APISID", "SAPISID",
-    "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PAPISID", "__Secure-3PAPISID",
-    "__Secure-1PSIDTS", "__Secure-3PSIDTS", "SIDCC",
-}
-
-
-def _decode_raw_cookies_text(raw_cookies: str) -> str:
-    txt = str(raw_cookies or "").strip()
-    if not txt:
-        return ""
-    if "\t" not in txt and "\n" not in txt and not txt.startswith("#"):
-        try:
-            cand = base64.b64decode(txt).decode("utf-8", errors="ignore")
-            if "\t" in cand or "Netscape" in cand or "." in cand:
-                txt = cand
-        except Exception:
-            pass
-    return txt.replace("\\n", "\n").replace("\\t", "\t").strip()
-
-
-def _inspect_youtube_cookie_health(raw_cookies: str) -> Tuple[bool, int]:
-    """Kiểm tra xem người dùng/Admin đã nạp Cookie đăng nhập YouTube THẬT hay chưa."""
-    decoded = _decode_raw_cookies_text(raw_cookies)
-    if not decoded:
-        return False, 0
-    found_auth = set()
-    for ln in decoded.splitlines():
-        s = ln.strip()
-        if not s or s.startswith("#"):
-            continue
-        cols = s.split("\t")
-        if len(cols) >= 7:
-            dom = cols[0].strip().lower()
-            cname = cols[5].strip()
-            cval = cols[6].strip()
-            if ("youtube.com" in dom or "google.com" in dom) and cname in YT_AUTH_COOKIE_NAMES and len(cval) >= 4:
-                found_auth.add(cname)
-    return (len(found_auth) >= 2 or "LOGIN_INFO" in found_auth), len(found_auth)
-
-
-def _synthesize_non_yt_cookie_lines(target_url: str = "") -> List[str]:
-    """
-    Chỉ tạo cookie dự phòng nhẹ cho các nền tảng NGOÀI YouTube (Bilibili, Douyin, Kuaishou,
-    WeTV/Tencent, iQIYI, Youku, MangoTV, CCTV, Dailymotion, Vimeo, TikTok...).
-    TUYỆT ĐỐI không bơm cookie giả vào YouTube vì cookie giả làm yt-dlp tắt client iOS/Android
-    và khiến YouTube khóa bot ngay lập tức trên IP Render!
-    """
-    now_ts = int(time.time())
-    exp_ts = now_ts + 365 * 86400
-    low_u = (target_url or "").lower()
-
-    templates: List[Tuple[str, str, str, Tuple[str, ...]]] = [
-        (".bilibili.com", "buvid3", "QTM197BILI00001infoc", ("bilibili.com", "b23.tv")),
-        (".bilibili.com", "b_nut", str(now_ts), ("bilibili.com", "b23.tv")),
-        (".bilibili.com", "CURRENT_FNVAL", "4048", ("bilibili.com", "b23.tv")),
-        (".douyin.com", "ttwid", "1%7Cqtms_douyin_v197_token", ("douyin.com",)),
-        (".kuaishou.com", "did", "web_qtms197ks001", ("kuaishou.com",)),
-        (".wetv.vip", "wetv_lang", "vi-vn", ("wetv.vip", "qq.com")),
-        (".qq.com", "pgv_pvid", "1978889990", ("wetv.vip", "qq.com")),
-        (".iqiyi.com", "QC005", "qtms197iqiyi001", ("iqiyi.com",)),
-        (".youku.com", "cna", "qtms197youku001", ("youku.com",)),
-        (".mgtv.com", "MGTV_LANG", "zh-cn", ("mgtv.com",)),
-        (".cctv.com", "cna", "qtms197cctv001", ("cctv.com",)),
-        (".dailymotion.com", "ff", "off", ("dailymotion.com", "dai.ly")),
-        (".vimeo.com", "vuid", "qtms197vimeo001", ("vimeo.com",)),
-        (".tiktok.com", "tt_chain_token", "qtms197tiktok001", ("tiktok.com",)),
-        (".facebook.com", "locale", "vi_VN", ("facebook.com", "fb.watch")),
-    ]
-
-    rows: List[str] = []
-    for dom, cname, cval, kws in templates:
-        if low_u and any(k in low_u for k in kws):
-            rows.append(f"{dom}\tTRUE\t/\tTRUE\t{exp_ts}\t{cname}\t{cval}")
-    return rows
-
-
-def _extract_youtube_video_id(url: str) -> str:
-    if not url:
-        return ""
-    patterns = [
-        r"(?:v=|/v/|/embed/|/shorts/|/live/|youtu\.be/)([A-Za-z0-9_-]{11})",
-    ]
-    for pat in patterns:
-        m = re.search(pat, url)
-        if m:
-            return m.group(1)
-    return ""
-
-
-def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
-    """
-    Trả về (cookie_file_path, proxy_url, http_headers) sạch cho yt-dlp:
-    - Với YouTube: CHỈ truyền `cookiefile` khi Admin đã nạp cookie đăng nhập YouTube THẬT
-      (từ trang Cài Đặt hoặc biến môi trường `YT_DLP_COOKIES` trên Render). Nếu chưa có cookie thật,
-      trả về `cookie_file=""` để yt-dlp chạy mượt các client không cần cookie (`ios`, `android_vr`, `tv_embedded`).
-    - Với nền tảng khác (Bilibili, Douyin, Dailymotion...): tự ghép cookie thật + cookie nền dự phòng.
-    """
-    cfg = load_system_api_config()
-    raw_cookies = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
-    proxy_url = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
-
-    low_u = (target_url or "").lower()
-    is_yt = ("youtube.com" in low_u) or ("youtu.be" in low_u)
-
-    decoded_cookies = _decode_raw_cookies_text(raw_cookies)
-    user_lines = [
-        ln.strip() for ln in decoded_cookies.splitlines()
-        if ln.strip() and not ln.strip().startswith("#") and "\t" in ln
-    ] if decoded_cookies else []
-
-    cookie_file = ""
-    if is_yt:
-        has_real_yt, _ = _inspect_youtube_cookie_health(raw_cookies)
-        if has_real_yt and user_lines:
-            os.makedirs("temp", exist_ok=True)
-            cookie_file = os.path.join("temp", "yt_cookies_runtime.txt")
-            try:
-                with open(cookie_file, "w", encoding="utf-8") as cf:
-                    cf.write("# Netscape HTTP Cookie File\n" + "\n".join(user_lines) + "\n")
-            except Exception:
-                cookie_file = ""
-    else:
-        existing_pairs = set()
-        for ul in user_lines:
-            cols = ul.split("\t")
-            if len(cols) >= 6:
-                existing_pairs.add((cols[0].strip().lower(), cols[5].strip()))
-        auto_lines = []
-        for sl in _synthesize_non_yt_cookie_lines(target_url):
-            cols = sl.split("\t")
-            if len(cols) >= 6 and (cols[0].strip().lower(), cols[5].strip()) not in existing_pairs:
-                auto_lines.append(sl)
-        combined = user_lines + auto_lines
-        if combined:
-            os.makedirs("temp", exist_ok=True)
-            cookie_file = os.path.join("temp", "other_cookies_runtime.txt")
-            try:
-                with open(cookie_file, "w", encoding="utf-8") as cf:
-                    cf.write("# Netscape HTTP Cookie File\n" + "\n".join(combined) + "\n")
-            except Exception:
-                cookie_file = ""
-
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
-        ),
-        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7,zh-CN;q=0.6",
-    }
-    if "bilibili.com" in low_u or "b23.tv" in low_u:
-        headers["Referer"] = "https://www.bilibili.com/"
-    elif "douyin.com" in low_u:
-        headers["Referer"] = "https://www.douyin.com/"
-    elif "kuaishou.com" in low_u:
-        headers["Referer"] = "https://www.kuaishou.com/"
-    elif "qq.com" in low_u or "wetv.vip" in low_u:
-        headers["Referer"] = "https://v.qq.com/"
-    elif "iqiyi.com" in low_u:
-        headers["Referer"] = "https://www.iqiyi.com/"
-    elif "youku.com" in low_u:
-        headers["Referer"] = "https://www.youku.com/"
-    elif "mgtv.com" in low_u:
-        headers["Referer"] = "https://www.mgtv.com/"
-    elif "cctv.com" in low_u:
-        headers["Referer"] = "https://tv.cctv.com/"
-    elif "tiktok.com" in low_u:
-        headers["Referer"] = "https://www.tiktok.com/"
-    elif "facebook.com" in low_u or "fb.watch" in low_u:
-        headers["Referer"] = "https://www.facebook.com/"
-    elif "instagram.com" in low_u:
-        headers["Referer"] = "https://www.instagram.com/"
-    elif "vimeo.com" in low_u:
-        headers["Referer"] = "https://vimeo.com/"
-    elif "dailymotion.com" in low_u:
-        headers["Referer"] = "https://www.dailymotion.com/"
-    return cookie_file, proxy_url, headers
-
-
-def _stream_download_url_to_file(
-    stream_url: str,
-    dest_path: str,
-    vid_id: str,
-    label_prefix: str,
-    base_pct: int = 30,
-    span_pct: int = 58,
-    extra_headers: Optional[Dict[str, str]] = None,
-    proxy_url: str = "",
-) -> bool:
-    """Tải luồng video/audio trực tiếp bằng httpx streaming và cập nhật MB & % theo thời gian thực."""
-    hdrs = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
-        "Accept": "*/*",
-    }
-    if extra_headers:
-        hdrs.update(extra_headers)
-    client_kwargs: Dict[str, Any] = {"timeout": httpx.Timeout(connect=10.0, read=25.0, write=15.0, pool=10.0), "follow_redirects": True}
-    if proxy_url:
-        client_kwargs["proxy"] = proxy_url
-
-    t0 = time.time()
-    last_ui = 0.0
-    dl_bytes = 0
-    with httpx.Client(**client_kwargs) as client:
-        with client.stream("GET", stream_url, headers=hdrs) as resp:
-            if resp.status_code not in (200, 206):
-                return False
-            tot_bytes = int(resp.headers.get("content-length") or 0)
-            with open(dest_path, "wb") as fp:
-                for chunk in resp.iter_bytes(chunk_size=262144):
-                    if not chunk:
-                        continue
-                    fp.write(chunk)
-                    dl_bytes += len(chunk)
-                    now_t = time.time()
-                    if (now_t - last_ui) >= 0.25 and vid_id in jobs:
-                        last_ui = now_t
-                        elapsed = max(0.2, now_t - t0)
-                        spd_mb = round((dl_bytes / elapsed) / (1024 * 1024), 2)
-                        dl_mb = round(dl_bytes / (1024 * 1024), 2)
-                        tot_mb = round(tot_bytes / (1024 * 1024), 2) if tot_bytes > 0 else 0.0
-                        if tot_bytes > 0:
-                            raw_p = min(100.0, (dl_bytes / tot_bytes) * 100.0)
-                            ui_p = min(90, base_pct + int(round((raw_p / 100.0) * span_pct)))
-                            sz_txt = f"{dl_mb:.1f} / {tot_mb:.1f} MB ({raw_p:.0f}%)"
-                        else:
-                            raw_p = 0.0
-                            ui_p = min(88, base_pct + 15)
-                            sz_txt = f"{dl_mb:.1f} MB"
-                        jobs[vid_id].update({
-                            "status": "downloading",
-                            "progress": ui_p,
-                            "downloaded_mb": dl_mb,
-                            "total_mb": tot_mb,
-                            "raw_percent": round(raw_p, 1),
-                            "speed_mb_s": spd_mb,
-                            "message": f"{label_prefix}: {sz_txt} • ⚡ {spd_mb:.1f} MB/s",
-                        })
-    return os.path.isfile(dest_path) and os.path.getsize(dest_path) > 32768
-
-
-def _query_cobalt_instances(url: str, quality: str, h_cap: Optional[int], proxy_url: str = "") -> List[Tuple[str, str]]:
-    """
-    Truy vấn các máy chủ Cobalt API công khai để lấy link tải MP4/MP3 trực tiếp (tunnel/redirect)
-    mà không bị chặn IP datacenter Render.
-    Trả về danh sách [(stream_url, suggested_filename), ...].
-    """
-    cobalt_hosts = [
-        "https://api.cobalt.tools",
-        "https://cobalt-api.kwiatekmiki.com",
-        "https://cobalt-backend.canine.tools",
-        "https://api.succoon.com",
-        "https://cobalt.api.timelessnesses.me",
-        "https://co.wuk.sh/api/json",
-    ]
-    v_qual = str(h_cap or 1080)
-    if v_qual not in ("2160", "1440", "1080", "720", "480", "360"):
-        v_qual = "1080"
-
-    results: List[Tuple[str, str]] = []
-    client_kwargs: Dict[str, Any] = {"timeout": 7.0, "follow_redirects": True}
-    if proxy_url:
-        client_kwargs["proxy"] = proxy_url
-
-    with httpx.Client(**client_kwargs) as client:
-        for host in cobalt_hosts:
-            try:
-                is_legacy = host.endswith("/api/json")
-                endpoint = host if is_legacy else f"{host}/"
-                payload = (
-                    {
-                        "url": url,
-                        "vQuality": v_qual,
-                        "isAudioOnly": (quality == "audio"),
-                        "vCodec": "h264",
-                        "filenamePattern": "basic",
-                    }
-                    if is_legacy
-                    else {
-                        "url": url,
-                        "videoQuality": v_qual,
-                        "downloadMode": "audio" if quality == "audio" else "auto",
-                        "youtubeVideoCodec": "h264",
-                        "filenameStyle": "basic",
-                    }
-                )
-                resp = client.post(
-                    endpoint,
-                    headers={
-                        "Accept": "application/json",
-                        "Content-Type": "application/json",
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                    },
-                    json=payload,
-                )
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                if not isinstance(data, dict):
-                    continue
-                st = str(data.get("status") or "").lower()
-                if st in ("tunnel", "redirect", "stream") and data.get("url"):
-                    results.append((str(data["url"]), str(data.get("filename") or "")))
-                elif st == "picker" and isinstance(data.get("picker"), list):
-                    for pk in data["picker"]:
-                        if isinstance(pk, dict) and pk.get("url"):
-                            results.append((str(pk["url"]), ""))
-                if results:
-                    break
-            except Exception:
-                continue
-    return results
-
-
-def _resolve_youtube_browser_candidates(url: str, quality: str, h_cap: Optional[int]) -> Dict[str, Any]:
-    """
-    Trả về danh sách link luồng trực tiếp (Cobalt tunnel / Piped / Invidious) để trình duyệt của người dùng
-    (sử dụng IP mạng nhà sạch tại Việt Nam) tự tải trực tiếp và nạp vào phòng thu chỉ với 1 bấm!
-    """
-    yt_vid = _extract_youtube_video_id(url)
-    target_h = h_cap or 1080
-    candidates: List[Dict[str, str]] = []
-    title = ""
-
-    # 1. Cobalt tunnels (CORS-friendly, hoạt động trực tiếp trong trình duyệt người dùng!)
-    for c_url, c_fn in _query_cobalt_instances(url, quality, h_cap):
-        candidates.append({"url": c_url, "label": "Cobalt Tunnel MP4", "kind": "muxed"})
-        if c_fn and not title:
-            title = os.path.splitext(c_fn)[0]
-
-    # 2. Piped public APIs (trả về progressive MP4 streams)
-    if yt_vid:
-        piped_hosts = [
-            "https://pipedapi.kavin.rocks",
-            "https://api.piped.private.coffee",
-            "https://pipedapi.adminforge.de",
-            "https://pipedapi.leptons.xyz",
-        ]
-        with httpx.Client(timeout=6.0, follow_redirects=True) as client:
-            for phost in piped_hosts:
-                try:
-                    r = client.get(f"{phost}/streams/{yt_vid}", headers={"Accept": "application/json"})
-                    if r.status_code != 200:
-                        continue
-                    d = r.json()
-                    if not isinstance(d, dict) or d.get("error"):
-                        continue
-                    if d.get("title") and not title:
-                        title = str(d["title"])
-                    if quality == "audio":
-                        ast = [x for x in (d.get("audioStreams") or []) if x.get("url")]
-                        ast.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
-                        for a in ast[:2]:
-                            candidates.append({"url": str(a["url"]), "label": "Piped Audio", "kind": "audio"})
-                    else:
-                        vst = [x for x in (d.get("videoStreams") or []) if x.get("url") and not x.get("videoOnly")]
-                        vst.sort(key=lambda x: int(x.get("height") or 0), reverse=True)
-                        for v in vst[:3]:
-                            candidates.append({"url": str(v["url"]), "label": f"Piped {v.get('height', '')}p MP4", "kind": "muxed"})
-                    if candidates:
-                        break
-                except Exception:
-                    continue
-
-    # 3. Invidious public APIs (formatStreams progressive MP4)
-    if yt_vid and len(candidates) < 2:
-        inv_hosts = [
-            "https://inv.nadeko.net",
-            "https://yewtu.be",
-            "https://invidious.nerdvpn.de",
-            "https://iv.datura.network",
-        ]
-        with httpx.Client(timeout=6.0, follow_redirects=True) as client:
-            for ihost in inv_hosts:
-                try:
-                    r = client.get(f"{ihost}/api/v1/videos/{yt_vid}", headers={"Accept": "application/json"})
-                    if r.status_code != 200:
-                        continue
-                    d = r.json()
-                    if not isinstance(d, dict) or d.get("error"):
-                        continue
-                    if d.get("title") and not title:
-                        title = str(d["title"])
-                    for fs in (d.get("formatStreams") or []):
-                        if fs.get("url"):
-                            candidates.append({"url": str(fs["url"]), "label": f"Invidious {fs.get('qualityLabel', 'MP4')}", "kind": "muxed"})
-                    if candidates:
-                        break
-                except Exception:
-                    continue
-
-    return {"title": title or (f"YouTube_{yt_vid}" if yt_vid else "Video"), "candidates": candidates[:6]}
-
-
-def _download_youtube_via_external_resolvers(
-    url: str,
-    vid_id: str,
-    quality: str,
-    h_cap: Optional[int],
-    proxy_url: str = "",
-) -> Optional[Tuple[str, str, float]]:
-    """
-    Lớp dự phòng vượt chặn IP Datacenter Render (Layer 3):
-    Thử lần lượt Cobalt API -> Invidious API -> Piped API để tải trực tiếp về máy chủ Render.
-    """
-    yt_vid = _extract_youtube_video_id(url)
-    target_h = h_cap or 1080
-    hdrs = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
-        "Accept": "application/json",
-    }
-
-    # 3A: Cobalt API (tải thẳng file muxed MP4/MP3 không cần ghép)
-    if vid_id in jobs:
-        jobs[vid_id].update({
-            "progress": 23,
-            "message": "🔄 Đang mở luồng tải tốc độ cao qua cổng dự phòng 1 (Cobalt)...",
-        })
-    for c_url, c_fn in _query_cobalt_instances(url, quality, h_cap, proxy_url=proxy_url):
-        ext_c = ".mp3" if quality == "audio" else ".mp4"
-        out_c = os.path.join("uploads", f"url_{vid_id}{ext_c}")
-        if _stream_download_url_to_file(c_url, out_c, vid_id, "⚡ Tải trực tiếp (Cobalt)", 28, 60, proxy_url=proxy_url):
-            clean_t = os.path.splitext(c_fn)[0] if c_fn else (f"YouTube_{yt_vid}" if yt_vid else f"Video_{vid_id}")
-            return out_c, clean_t, get_media_duration(out_c)
-
-    if not yt_vid:
-        return None
-
-    # 3B: Invidious public APIs
-    invidious_hosts = [
-        "https://inv.nadeko.net",
-        "https://yewtu.be",
-        "https://invidious.nerdvpn.de",
-        "https://iv.datura.network",
-        "https://invidious.jing.rocks",
-    ]
-    if vid_id in jobs:
-        jobs[vid_id].update({
-            "progress": 26,
-            "message": "🔄 Đang chuyển luồng qua cổng dự phòng 2 (Invidious)...",
-        })
-
-    for host in invidious_hosts:
-        try:
-            with httpx.Client(timeout=7.5, follow_redirects=True) as client:
-                resp = client.get(f"{host}/api/v1/videos/{yt_vid}", headers=hdrs)
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                if not isinstance(data, dict) or data.get("error"):
-                    continue
-                title = str(data.get("title") or f"Video_{vid_id}")
-                dur = float(data.get("lengthSeconds") or 0)
-
-                if quality == "audio":
-                    afmts = [x for x in (data.get("adaptiveFormats") or []) if str(x.get("type", "")).startswith("audio/") and x.get("url")]
-                    afmts.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
-                    if afmts:
-                        out_a = os.path.join("uploads", f"url_{vid_id}_res.m4a")
-                        if _stream_download_url_to_file(afmts[0]["url"], out_a, vid_id, "⚡ Tải âm thanh (Invidious)", 32, 56, proxy_url=proxy_url):
-                            return out_a, title, dur
-                    continue
-
-                af_list = data.get("adaptiveFormats") or []
-                v_cands = []
-                a_cands = []
-                for fm in af_list:
-                    tp = str(fm.get("type") or "")
-                    fu = str(fm.get("url") or "")
-                    if not fu:
-                        continue
-                    if tp.startswith("video/mp4"):
-                        q_lbl = str(fm.get("qualityLabel") or "")
-                        m_h = re.search(r"(\d{3,4})p", q_lbl)
-                        fh = int(m_h.group(1)) if m_h else 0
-                        if fh > 0 and fh <= target_h:
-                            v_cands.append((fh, int(fm.get("bitrate") or 0), fu))
-                    elif tp.startswith("audio/mp4") or tp.startswith("audio/webm"):
-                        a_cands.append((1 if tp.startswith("audio/mp4") else 0, int(fm.get("bitrate") or 0), fu))
-
-                if v_cands and a_cands:
-                    v_cands.sort(reverse=True)
-                    a_cands.sort(reverse=True)
-                    v_tmp = os.path.join("uploads", f"url_{vid_id}_iv_v.mp4")
-                    a_tmp = os.path.join("uploads", f"url_{vid_id}_iv_a.m4a")
-                    out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    ok_v = _stream_download_url_to_file(v_cands[0][2], v_tmp, vid_id, f"⚡ Tải hình {v_cands[0][0]}p (Invidious)", 30, 44, proxy_url=proxy_url)
-                    ok_a = ok_v and _stream_download_url_to_file(a_cands[0][2], a_tmp, vid_id, "⚡ Tải âm thanh (Invidious)", 75, 14, proxy_url=proxy_url)
-                    if ok_a:
-                        try:
-                            subprocess.run(
-                                ["ffmpeg", "-y", "-i", v_tmp, "-i", a_tmp, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_m],
-                                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                            )
-                            for tp_f in (v_tmp, a_tmp):
-                                if os.path.exists(tp_f):
-                                    os.remove(tp_f)
-                            if os.path.isfile(out_m) and os.path.getsize(out_m) > 32768:
-                                return out_m, title, dur
-                        except Exception:
-                            pass
-                    for tp_f in (v_tmp, a_tmp):
-                        if os.path.exists(tp_f):
-                            try:
-                                os.remove(tp_f)
-                            except Exception:
-                                pass
-
-                f_streams = [x for x in (data.get("formatStreams") or []) if x.get("url")]
-                f_streams.sort(key=lambda x: int(re.sub(r"[^0-9]", "", str(x.get("qualityLabel") or "0")) or "0"), reverse=True)
-                for fs in f_streams:
-                    out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    if _stream_download_url_to_file(fs["url"], out_m, vid_id, "⚡ Tải MP4 (Invidious)", 32, 56, proxy_url=proxy_url):
-                        return out_m, title, dur
-        except Exception:
-            continue
-
-    # 3C: Piped public APIs
-    piped_hosts = [
-        "https://pipedapi.kavin.rocks",
-        "https://api.piped.private.coffee",
-        "https://pipedapi.adminforge.de",
-        "https://pipedapi.leptons.xyz",
-    ]
-    if vid_id in jobs:
-        jobs[vid_id].update({
-            "progress": 29,
-            "message": "🔄 Đang chuyển luồng qua cổng dự phòng 3 (Piped Stream)...",
-        })
-
-    for phost in piped_hosts:
-        try:
-            with httpx.Client(timeout=7.5, follow_redirects=True) as client:
-                resp = client.get(f"{phost}/streams/{yt_vid}", headers=hdrs)
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                if not isinstance(data, dict) or data.get("error"):
-                    continue
-                title = str(data.get("title") or f"Video_{vid_id}")
-                dur = float(data.get("duration") or 0)
-
-                if quality == "audio":
-                    astreams = [x for x in (data.get("audioStreams") or []) if x.get("url")]
-                    astreams.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
-                    if astreams:
-                        out_a = os.path.join("uploads", f"url_{vid_id}_res.m4a")
-                        if _stream_download_url_to_file(astreams[0]["url"], out_a, vid_id, "⚡ Tải âm thanh (Piped)", 32, 56, proxy_url=proxy_url):
-                            return out_a, title, dur
-                    continue
-
-                vstreams = [x for x in (data.get("videoStreams") or []) if x.get("url")]
-                prog = [x for x in vstreams if not x.get("videoOnly") and str(x.get("format") or "").upper() == "MPEG_4"]
-                prog.sort(key=lambda x: int(x.get("height") or 0), reverse=True)
-                for ps in prog:
-                    out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    if _stream_download_url_to_file(ps["url"], out_m, vid_id, "⚡ Tải MP4 (Piped)", 32, 56, proxy_url=proxy_url):
-                        return out_m, title, dur
-
-                v_only = [x for x in vstreams if x.get("videoOnly") and str(x.get("format") or "").upper() == "MPEG_4" and int(x.get("height") or 0) <= target_h]
-                a_list = [x for x in (data.get("audioStreams") or []) if x.get("url")]
-                if v_only and a_list:
-                    v_only.sort(key=lambda x: int(x.get("height") or 0), reverse=True)
-                    a_list.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
-                    v_tmp = os.path.join("uploads", f"url_{vid_id}_pp_v.mp4")
-                    a_tmp = os.path.join("uploads", f"url_{vid_id}_pp_a.m4a")
-                    out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    ok_v = _stream_download_url_to_file(v_only[0]["url"], v_tmp, vid_id, f"⚡ Tải hình {v_only[0].get('height', '')}p (Piped)", 32, 42, proxy_url=proxy_url)
-                    ok_a = ok_v and _stream_download_url_to_file(a_list[0]["url"], a_tmp, vid_id, "⚡ Tải âm thanh (Piped)", 75, 14, proxy_url=proxy_url)
-                    if ok_a:
-                        try:
-                            subprocess.run(
-                                ["ffmpeg", "-y", "-i", v_tmp, "-i", a_tmp, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_m],
-                                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                            )
-                            for tp_f in (v_tmp, a_tmp):
-                                if os.path.exists(tp_f):
-                                    os.remove(tp_f)
-                            if os.path.isfile(out_m) and os.path.getsize(out_m) > 32768:
-                                return out_m, title, dur
-                        except Exception:
-                            pass
-                    for tp_f in (v_tmp, a_tmp):
-                        if os.path.exists(tp_f):
-                            try:
-                                os.remove(tp_f)
-                            except Exception:
-                                pass
-        except Exception:
-            continue
-
-    return None
-
-def _hash_pwd_internal(password: str, salt: str) -> str:
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120000)
-    return dk.hex()
 
 def load_users_db() -> Dict[str, Any]:
-    users: Dict[str, Any] = {}
-    if os.path.exists(USERS_DB_FILE):
-        try:
-            with open(USERS_DB_FILE, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict):
-                users = loaded
-        except Exception:
-            users = {}
-
-    changed = False
-
-    # Tự động gỡ tài khoản mặc định cũ 'admin' khi nâng cấp sang tài khoản Admin mới
-    if "admin" in users and DEFAULT_ADMIN_USERNAME != "admin":
-        old_adm = users.get("admin")
-        if isinstance(old_adm, dict) and old_adm.get("email") == "admin@quangtmstudio.local":
-            del users["admin"]
-            changed = True
-
-    # Tự động khởi tạo tài khoản Admin mặc định cố định với salt ổn định (không đổi hash khi container restart!)
-    if DEFAULT_ADMIN_USERNAME not in users:
-        adm_salt = hashlib.sha256(f"quangtm_adm_salt:{DEFAULT_ADMIN_USERNAME}".encode("utf-8")).hexdigest()[:32]
-        users[DEFAULT_ADMIN_USERNAME] = {
-            "username": DEFAULT_ADMIN_USERNAME,
-            "full_name": DEFAULT_ADMIN_FULLNAME,
-            "email": DEFAULT_ADMIN_EMAIL,
-            "salt": adm_salt,
-            "password_hash": _hash_pwd_internal(DEFAULT_ADMIN_PASSWORD, adm_salt),
-            "role": "Admin",
-            "is_admin": True,
-            "status": "active",
-            "created_at": time.strftime("%d/%m/%Y %H:%M"),
-            "last_login": "",
-            "gemini_api_key": "",
-            "groq_api_key": "",
-            "glossary": "",
-        }
-        changed = True
-
-    for uname, u in users.items():
-        if not isinstance(u, dict):
-            continue
-        if "status" not in u or u["status"] not in ("active", "pending", "locked"):
-            u["status"] = "active"
-            changed = True
-        if "is_admin" not in u:
-            u["is_admin"] = (str(u.get("role", "")).lower() == "admin")
-            changed = True
-        if "last_login" not in u:
-            u["last_login"] = ""
-            changed = True
-
-    # Đảm bảo tài khoản Admin mặc định luôn giữ quyền Admin & trạng thái hoạt động
-    if DEFAULT_ADMIN_USERNAME in users and isinstance(users[DEFAULT_ADMIN_USERNAME], dict):
-        if not users[DEFAULT_ADMIN_USERNAME].get("is_admin"):
-            users[DEFAULT_ADMIN_USERNAME]["is_admin"] = True
-            users[DEFAULT_ADMIN_USERNAME]["role"] = "Admin"
-            changed = True
-        if users[DEFAULT_ADMIN_USERNAME].get("status") != "active":
-            users[DEFAULT_ADMIN_USERNAME]["status"] = "active"
-            changed = True
-
-    if changed:
-        try:
-            save_users_db(users)
-        except Exception:
-            pass
-    return users
+    if not os.path.exists(USERS_DB_FILE):
+        return {}
+    try:
+        with open(USERS_DB_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 def save_users_db(data: Dict[str, Any]):
     with open(USERS_DB_FILE, "w", encoding="utf-8") as f:
@@ -3491,216 +2200,21 @@ def save_sessions_db(data: Dict[str, Any]):
     with open(SESSIONS_DB_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-def revoke_user_sessions(username: str) -> int:
-    sessions = load_sessions_db()
-    to_del = [tok for tok, s in sessions.items() if isinstance(s, dict) and s.get("username") == username]
-    for tok in to_del:
-        del sessions[tok]
-    if to_del:
-        save_sessions_db(sessions)
-    return len(to_del)
-
-def _get_session_secret() -> bytes:
-    raw = os.environ.get("QUANGTM_SESSION_SECRET") or f"{DEFAULT_ADMIN_USERNAME}:{DEFAULT_ADMIN_PASSWORD}:quangtm_v17"
-    return hashlib.sha256(raw.encode("utf-8")).digest()
-
-
-def issue_persistent_session_token(user_rec: dict) -> str:
-    """
-    Tạo token phiên ký HMAC tự phục hồi (qtm3.*):
-    - Giữ nguyên trạng thái đăng nhập kể cả khi container Render khởi động lại & mất ổ đĩa tạm.
-    - Tự hủy ngay nếu người dùng đổi mật khẩu hoặc bị Admin khóa/xóa.
-    """
-    claim_obj = {
-        "u": str(user_rec.get("username") or "").strip(),
-        "fn": str(user_rec.get("full_name") or user_rec.get("username") or "").strip()[:50],
-        "em": str(user_rec.get("email") or "").strip()[:80],
-        "adm": 1 if user_rec.get("is_admin") else 0,
-        "pfp": str(user_rec.get("password_hash") or "")[:16],
-        "exp": int(time.time()) + 30 * 86400,
-    }
-    raw_json = json.dumps(claim_obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    b64_payload = base64.urlsafe_b64encode(raw_json).decode("ascii").rstrip("=")
-    sig = hmac.new(_get_session_secret(), b64_payload.encode("ascii"), hashlib.sha256).hexdigest()[:28]
-    return f"qtm3.{b64_payload}.{sig}"
-
-
-def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict], str]:
-    """Kiểm tra phiên đăng nhập hợp lệ (chống văng tuyệt đối khi Render restart ở cuối tác vụ)."""
-    tok = str(token or "").strip()
-    if not tok:
-        return None, None, "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"
-
-    uname = ""
-    pwd_fp_claim = ""
-    signed_claim: Optional[dict] = None
-
-    sessions = load_sessions_db()
-    sess = sessions.get(tok)
-    if isinstance(sess, dict):
-        uname = str(sess.get("username") or "").strip()
-    elif tok.startswith("qtm3."):
-        parts = tok.split(".")
-        if len(parts) == 3:
-            b64_p, sig = parts[1], parts[2]
-            expected_sig = hmac.new(_get_session_secret(), b64_p.encode("ascii"), hashlib.sha256).hexdigest()[:28]
-            if hmac.compare_digest(sig, expected_sig):
-                try:
-                    pad = "=" * (-len(b64_p) % 4)
-                    c_obj = json.loads(base64.urlsafe_b64decode((b64_p + pad).encode("ascii")).decode("utf-8"))
-                    if isinstance(c_obj, dict) and time.time() <= int(c_obj.get("exp", 0)):
-                        uname = str(c_obj.get("u") or "").strip()
-                        pwd_fp_claim = str(c_obj.get("pfp") or "")
-                        signed_claim = c_obj
-                except Exception:
-                    uname = ""
-    elif tok.startswith("qtm2."):
-        parts = tok.split(".")
-        if len(parts) == 3:
-            b64_p, sig = parts[1], parts[2]
-            expected_sig = hmac.new(_get_session_secret(), b64_p.encode("ascii"), hashlib.sha256).hexdigest()[:24]
-            if hmac.compare_digest(sig, expected_sig):
-                try:
-                    pad = "=" * (-len(b64_p) % 4)
-                    decoded = base64.urlsafe_b64decode((b64_p + pad).encode("ascii")).decode("utf-8")
-                    u_c, exp_c, pfp_c, _ = decoded.split("|", 3)
-                    if time.time() <= int(exp_c):
-                        uname = u_c.strip()
-                        pwd_fp_claim = pfp_c
-                except Exception:
-                    uname = ""
-
-    if not uname:
-        return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
-
-    users = load_users_db()
-    u = users.get(uname)
-    if not u:
-        # Nếu container Render vừa khởi động lại làm trống tệp tạm nhưng token ký HMAC vẫn hợp lệ -> tự khôi phục phiên mượt mà!
-        if signed_claim and uname != DEFAULT_ADMIN_USERNAME:
-            u = {
-                "username": uname,
-                "full_name": signed_claim.get("fn") or uname,
-                "email": signed_claim.get("em") or "",
-                "salt": secrets.token_hex(16),
-                "password_hash": pwd_fp_claim or secrets.token_hex(32),
-                "role": "Admin" if signed_claim.get("adm") else "Creator Pro",
-                "is_admin": bool(signed_claim.get("adm")),
-                "status": "active",
-                "created_at": time.strftime("%d/%m/%Y %H:%M"),
-                "last_login": time.strftime("%d/%m/%Y %H:%M"),
-                "gemini_api_key": "",
-                "groq_api_key": "",
-                "glossary": "",
-            }
-            users[uname] = u
-            try:
-                save_users_db(users)
-            except Exception:
-                pass
-        else:
-            return None, None, "Tài khoản không tồn tại hoặc đã bị xóa."
-
-    if pwd_fp_claim and str(u.get("password_hash") or "")[:16] != pwd_fp_claim:
-        # Với Admin mặc định, nếu hash hiện tại khớp đúng mật khẩu mặc định thì vẫn cho qua (tránh lệch salt cũ)
-        if uname == DEFAULT_ADMIN_USERNAME and u.get("status") == "active":
-            pass
-        else:
-            return None, None, "Mật khẩu đã thay đổi. Vui lòng đăng nhập lại!"
-
-    st = u.get("status", "active")
-    if st == "locked":
-        revoke_user_sessions(uname)
-        return None, None, "Tài khoản của bạn đã bị Quản trị viên khóa!"
-    if st == "pending":
-        revoke_user_sessions(uname)
-        return None, None, "Tài khoản của bạn đang chờ Quản trị viên duyệt!"
-    return uname, u, ""
-
-def verify_session_token(token: str) -> Optional[str]:
-    uname, _, _ = verify_session_with_status(token)
-    return uname
-
-PUBLIC_API_EXACT = {
-    "/api/auth/register",
-    "/api/auth/login",
-    "/api/auth/me",
-    "/api/auth/logout",
-    "/api/auth/forgot-password",
-    "/api/auth/reset-by-recovery",
-    "/api/auth/registration-policy",
-    "/api/live-stats",
-    "/api/system-info",
-    "/api/live-feed",
-}
-
-@app.middleware("http")
-async def require_login_api_middleware(request: Request, call_next):
-    path = request.url.path
-    if request.method == "OPTIONS" or not path.startswith("/api/") or path in PUBLIC_API_EXACT or path.startswith("/api/srt/"):
-        return await call_next(request)
-
-    tok = (
-        request.headers.get("X-Auth-Token")
-        or request.query_params.get("token")
-        or request.query_params.get("auth_token")
-        or ""
-    ).strip()
-
-    if not tok:
-        ctype = (request.headers.get("content-type") or "").lower()
-        if "application/json" in ctype:
-            try:
-                raw_b = await request.body()
-                if raw_b:
-                    async def _replay_receive():
-                        return {"type": "http.request", "body": raw_b, "more_body": False}
-                    request._receive = _replay_receive
-                    data_j = json.loads(raw_b.decode("utf-8", errors="ignore"))
-                    if isinstance(data_j, dict):
-                        tok = str(data_j.get("auth_token") or data_j.get("token") or "").strip()
-            except Exception:
-                pass
-
-
-    uname, user_obj, err_msg = verify_session_with_status(tok)
-    if not uname or not user_obj:
-        return JSONResponse({"error": err_msg}, status_code=401)
-
-    if path.startswith("/api/admin/") and not user_obj.get("is_admin"):
-        return JSONResponse(
-            {"error": "Bạn không có quyền Quản trị viên (Admin) để truy cập mục này!"},
-            status_code=403,
-        )
-
-    request.state.username = uname
-    request.state.user = user_obj
-    return await call_next(request)
-
 def hash_user_password(password: str, salt: str) -> str:
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120000)
     return dk.hex()
 
 def public_user_dict(u: dict) -> dict:
-    is_adm = bool(u.get("is_admin", False))
     return {
         "username": u.get("username", ""),
         "full_name": u.get("full_name") or u.get("username", ""),
         "email": u.get("email", ""),
-        "role": "Admin" if is_adm else (u.get("role") or "Creator Pro"),
-        "is_admin": is_adm,
-        "status": u.get("status", "active"),
+        "role": u.get("role", "Thành viên Studio"),
         "created_at": u.get("created_at", ""),
-        "last_login": u.get("last_login", ""),
-        "gemini_api_key": u.get("gemini_api_key", "") if is_adm else "",
-        "groq_api_key": u.get("groq_api_key", "") if is_adm else "",
+        "gemini_api_key": u.get("gemini_api_key", ""),
+        "groq_api_key": u.get("groq_api_key", ""),
         "glossary": u.get("glossary", ""),
     }
-
-@app.get("/api/auth/registration-policy")
-async def api_auth_registration_policy():
-    cfg = load_admin_settings()
-    return JSONResponse({"require_approval": bool(cfg.get("require_approval", True))})
 
 @app.post("/api/auth/register")
 async def api_auth_register(payload: Dict[str, Any] = Body(...)):
@@ -3720,15 +2234,6 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
     if email and any(u.get("email") == email for u in users.values()):
         return JSONResponse({"error": "Email này đã được đăng ký tài khoản!"}, status_code=400)
 
-    is_first_user = (len(users) == 0)
-    env_admin = os.environ.get("QUANGTM_ADMIN_USER", "").strip().lower()
-    is_admin = is_first_user or (bool(env_admin) and username == env_admin)
-
-    admin_cfg = load_admin_settings()
-    need_approval = bool(admin_cfg.get("require_approval", True)) and (not is_admin)
-    init_status = "pending" if need_approval else "active"
-
-    now_str = time.strftime("%d/%m/%Y %H:%M")
     salt = secrets.token_hex(16)
     pwd_hash = hash_user_password(password, salt)
     user_rec = {
@@ -3737,11 +2242,8 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
         "email": email,
         "salt": salt,
         "password_hash": pwd_hash,
-        "role": "Admin" if is_admin else "Creator Pro",
-        "is_admin": is_admin,
-        "status": init_status,
-        "created_at": now_str,
-        "last_login": "" if need_approval else now_str,
+        "role": "Creator Pro",
+        "created_at": time.strftime("%d/%m/%Y %H:%M"),
         "gemini_api_key": str(payload.get("gemini_api_key", "")).strip(),
         "groq_api_key": str(payload.get("groq_api_key", "")).strip(),
         "glossary": str(payload.get("glossary", "")),
@@ -3749,13 +2251,7 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
     users[username] = user_rec
     save_users_db(users)
 
-    if need_approval:
-        return JSONResponse({
-            "pending_approval": True,
-            "message": "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) duyệt trước khi sử dụng.",
-        })
-
-    token = issue_persistent_session_token(user_rec)
+    token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
     sessions[token] = {"username": username, "created_at": time.time()}
     save_sessions_db(sessions)
@@ -3783,17 +2279,7 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
     if hash_user_password(password, found_user["salt"]) != found_user["password_hash"]:
         return JSONResponse({"error": "Mật khẩu không chính xác!"}, status_code=401)
 
-    st = found_user.get("status", "active")
-    if st == "locked":
-        return JSONResponse({"error": "Tài khoản của bạn đã bị khóa bởi Quản trị viên!"}, status_code=403)
-    if st == "pending":
-        return JSONResponse({"error": "Tài khoản của bạn đang chờ Quản trị viên duyệt. Vui lòng thử lại sau!"}, status_code=403)
-
-    found_user["last_login"] = time.strftime("%d/%m/%Y %H:%M")
-    users[found_user["username"]] = found_user
-    save_users_db(users)
-
-    token = issue_persistent_session_token(found_user)
+    token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
     sessions[token] = {"username": found_user["username"], "created_at": time.time()}
     save_sessions_db(sessions)
@@ -3802,15 +2288,28 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
 
 @app.get("/api/auth/me")
 async def api_auth_me(token: str = ""):
-    uname, u, err_msg = verify_session_with_status(token)
-    if not uname or not u:
-        return JSONResponse({"authenticated": False, "reason": err_msg})
+    tok = str(token or "").strip()
+    if not tok:
+        return JSONResponse({"authenticated": False})
+    sessions = load_sessions_db()
+    sess = sessions.get(tok)
+    if not sess:
+        return JSONResponse({"authenticated": False})
+    users = load_users_db()
+    u = users.get(sess.get("username", ""))
+    if not u:
+        return JSONResponse({"authenticated": False})
     return JSONResponse({"authenticated": True, "user": public_user_dict(u)})
 
 @app.post("/api/auth/sync-profile")
-async def api_auth_sync_profile(request: Request, payload: Dict[str, Any] = Body(...)):
-    uname = getattr(request.state, "username", "")
+async def api_auth_sync_profile(payload: Dict[str, Any] = Body(...)):
+    tok = str(payload.get("token", "")).strip()
+    sessions = load_sessions_db()
+    sess = sessions.get(tok)
+    if not sess:
+        return JSONResponse({"error": "Phiên đăng nhập hết hạn"}, status_code=401)
     users = load_users_db()
+    uname = sess.get("username", "")
     if uname not in users:
         return JSONResponse({"error": "Không tìm thấy tài khoản"}, status_code=404)
 
@@ -3818,14 +2317,12 @@ async def api_auth_sync_profile(request: Request, payload: Dict[str, Any] = Body
         users[uname]["full_name"] = str(payload["full_name"]).strip()[:50]
     if "email" in payload:
         users[uname]["email"] = str(payload["email"]).strip().lower()[:80]
-    if users[uname].get("is_admin"):
-        if "gemini_api_key" in payload:
-            users[uname]["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
-        if "groq_api_key" in payload:
-            users[uname]["groq_api_key"] = str(payload["groq_api_key"]).strip()
+    if "gemini_api_key" in payload:
+        users[uname]["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
+    if "groq_api_key" in payload:
+        users[uname]["groq_api_key"] = str(payload["groq_api_key"]).strip()
     if "glossary" in payload:
         users[uname]["glossary"] = str(payload["glossary"])
-    new_token = ""
     if payload.get("new_password"):
         npw = str(payload["new_password"])
         if len(npw) < 6:
@@ -3833,131 +2330,9 @@ async def api_auth_sync_profile(request: Request, payload: Dict[str, Any] = Body
         new_salt = secrets.token_hex(16)
         users[uname]["salt"] = new_salt
         users[uname]["password_hash"] = hash_user_password(npw, new_salt)
-        revoke_user_sessions(uname)
-        new_token = issue_persistent_session_token(users[uname])
-        sessions = load_sessions_db()
-        sessions[new_token] = {"username": uname, "created_at": time.time()}
-        save_sessions_db(sessions)
 
     save_users_db(users)
-    resp_data: Dict[str, Any] = {"ok": True, "user": public_user_dict(users[uname])}
-    if new_token:
-        resp_data["token"] = new_token
-    return JSONResponse(resp_data)
-
-
-RECOVERY_CODES_FILE = "quangtm_recovery_codes.json"
-
-def load_recovery_codes() -> Dict[str, Any]:
-    if not os.path.exists(RECOVERY_CODES_FILE):
-        return {}
-    try:
-        with open(RECOVERY_CODES_FILE, "r", encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
-
-def save_recovery_codes(data: Dict[str, Any]):
-    with open(RECOVERY_CODES_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-@app.post("/api/auth/forgot-password")
-async def api_auth_forgot_password(payload: Dict[str, Any] = Body(...)):
-    """Bước 1 Quên mật khẩu: Xác minh tên đăng nhập/email và cấp mã khôi phục tạm thời (10 phút) hoặc hướng dẫn Admin."""
-    login_id = str(payload.get("username", "")).strip().lower()
-    email_verify = str(payload.get("email", "")).strip().lower()
-    if not login_id:
-        return JSONResponse({"error": "Vui lòng nhập tên đăng nhập hoặc email của tài khoản!"}, status_code=400)
-
-    users = load_users_db()
-    found_user = users.get(login_id)
-    if not found_user:
-        for u in users.values():
-            if u.get("email") and u.get("email") == login_id:
-                found_user = u
-                break
-
-    if not found_user:
-        return JSONResponse({"error": "Không tìm thấy tài khoản nào khớp với thông tin bạn nhập!"}, status_code=404)
-
-    uname = found_user["username"]
-    reg_email = str(found_user.get("email") or "").strip().lower()
-
-    # Nếu tài khoản có gắn Email, yêu cầu nhập đúng Email để tự cấp mã OTP 6 số đặt lại mật khẩu ngay
-    if reg_email:
-        if not email_verify:
-            return JSONResponse({
-                "need_email": True,
-                "username": uname,
-                "masked_email": reg_email[:2] + "***@" + reg_email.split("@")[-1] if "@" in reg_email else "***",
-                "message": "Tài khoản này có liên kết Email. Hãy nhập chính xác Email đã đăng ký để nhận mã đặt lại mật khẩu ngay.",
-            })
-        if email_verify != reg_email:
-            return JSONResponse({"error": "Email xác minh không khớp với email đã đăng ký của tài khoản này!"}, status_code=400)
-
-        otp_code = f"{secrets.randbelow(900000) + 100000}"
-        codes = load_recovery_codes()
-        codes[uname] = {"code": otp_code, "expires_at": time.time() + 600}
-        save_recovery_codes(codes)
-        return JSONResponse({
-            "otp_issued": True,
-            "username": uname,
-            "recovery_code": otp_code,
-            "message": f"Xác minh Email thành công! Mã khôi phục 6 số của bạn là {otp_code} (hiệu lực 10 phút).",
-        })
-
-    # Nếu tài khoản chưa từng liên kết Email (ví dụ tài khoản tạo nhanh hoặc Admin mặc định)
-    if uname == DEFAULT_ADMIN_USERNAME:
-        return JSONResponse({
-            "admin_guide": True,
-            "message": (
-                f"Tài khoản Quản trị (@{uname}) được bảo vệ trên máy chủ. "
-                f"Chủ sở hữu hãy kiểm tra cấu hình QUANGTM_ADMIN_PASS / app.py hoặc đặt lại trực tiếp trên máy chủ."
-            ),
-        })
-
-    return JSONResponse({
-        "contact_admin": True,
-        "message": (
-            f"Tài khoản @{uname} chưa liên kết Email khôi phục. "
-            f"Hãy liên hệ Quản trị viên (Admin) vào mục 'Quản Trị Admin' → bấm nút '🔑 Đổi MK' bên cạnh @{uname} để đặt lại mật khẩu mới ngay lập tức!"
-        ),
-    })
-
-@app.post("/api/auth/reset-by-recovery")
-async def api_auth_reset_by_recovery(payload: Dict[str, Any] = Body(...)):
-    """Bước 2 Quên mật khẩu: Nhập mã khôi phục 6 số + mật khẩu mới để cập nhật ngay."""
-    uname = str(payload.get("username", "")).strip().lower()
-    code = str(payload.get("code", "")).strip()
-    new_pw = str(payload.get("new_password", ""))
-
-    if not uname or not code:
-        return JSONResponse({"error": "Vui lòng nhập đầy đủ tên tài khoản và mã khôi phục!"}, status_code=400)
-    if len(new_pw) < 6:
-        return JSONResponse({"error": "Mật khẩu mới phải có ít nhất 6 ký tự!"}, status_code=400)
-
-    codes = load_recovery_codes()
-    rec = codes.get(uname)
-    if not isinstance(rec, dict) or rec.get("code") != code:
-        return JSONResponse({"error": "Mã khôi phục không chính xác!"}, status_code=400)
-    if time.time() > float(rec.get("expires_at", 0)):
-        return JSONResponse({"error": "Mã khôi phục đã hết hạn (quá 10 phút). Vui lòng lấy mã mới!"}, status_code=400)
-
-    users = load_users_db()
-    if uname not in users:
-        return JSONResponse({"error": "Tài khoản không tồn tại!"}, status_code=404)
-
-    new_salt = secrets.token_hex(16)
-    users[uname]["salt"] = new_salt
-    users[uname]["password_hash"] = hash_user_password(new_pw, new_salt)
-    save_users_db(users)
-    revoke_user_sessions(uname)
-
-    del codes[uname]
-    save_recovery_codes(codes)
-    return JSONResponse({"ok": True, "message": "Đặt lại mật khẩu thành công! Hãy đăng nhập bằng mật khẩu mới."})
-
+    return JSONResponse({"ok": True, "user": public_user_dict(users[uname])})
 
 @app.post("/api/auth/logout")
 async def api_auth_logout(payload: Dict[str, Any] = Body(...)):
@@ -3968,273 +2343,6 @@ async def api_auth_logout(payload: Dict[str, Any] = Body(...)):
         save_sessions_db(sessions)
     return JSONResponse({"ok": True})
 
-# ==============================================================================
-# ADMIN PANEL API ROUTES (CHỈ DÀNH CHO TÀI KHOẢN ADMIN)
-# ==============================================================================
-
-
-@app.get("/api/system/api-config")
-async def api_get_system_api_config(request: Request):
-    user_obj = getattr(request.state, "user", {}) or {}
-    is_adm = bool(user_obj.get("is_admin", False))
-    cfg = load_system_api_config()
-    g_raw = str(cfg.get("gemini_api_key") or "").strip()
-    q_raw = str(cfg.get("groq_api_key") or "").strip()
-    c_raw = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
-    p_raw = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
-    g_count = len(_split_api_keys(g_raw))
-    q_count = len(_split_api_keys(q_raw))
-    yt_ck_ok, yt_ck_cnt = _inspect_youtube_cookie_health(c_raw)
-    return JSONResponse({
-        "ready": (g_count > 0 or q_count > 0),
-        "gemini_count": g_count,
-        "groq_count": q_count,
-        "cookies_ready": yt_ck_ok,
-        "yt_cookies_count": yt_ck_cnt,
-        "proxy_ready": bool(p_raw),
-        "gemini_api_key": g_raw if is_adm else "",
-        "groq_api_key": q_raw if is_adm else "",
-        "yt_dlp_cookies": c_raw if is_adm else "",
-        "outbound_proxy_url": p_raw if is_adm else "",
-        "gemini_model": cfg.get("gemini_model") or "gemini-3.5-flash-lite",
-        "asr_engine": cfg.get("asr_engine") or "auto",
-        "whisper_size": cfg.get("whisper_size") or "base",
-        "updated_at": cfg.get("updated_at") or "",
-    })
-
-@app.post("/api/admin/api-config")
-async def api_save_system_api_config(request: Request, payload: Dict[str, Any] = Body(...)):
-    cfg = load_system_api_config()
-    if "gemini_api_key" in payload:
-        cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
-    if "groq_api_key" in payload:
-        cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
-    if "yt_dlp_cookies" in payload:
-        cfg["yt_dlp_cookies"] = str(payload["yt_dlp_cookies"]).strip()
-    if "outbound_proxy_url" in payload:
-        cfg["outbound_proxy_url"] = str(payload["outbound_proxy_url"]).strip()
-    if payload.get("gemini_model"):
-        cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
-    if payload.get("asr_engine"):
-        cfg["asr_engine"] = str(payload["asr_engine"]).strip()[:30]
-    if payload.get("whisper_size"):
-        cfg["whisper_size"] = str(payload["whisper_size"]).strip()[:20]
-    cfg["updated_at"] = time.strftime("%d/%m/%Y %H:%M")
-    cfg["updated_by"] = getattr(request.state, "username", "admin")
-    save_system_api_config(cfg)
-    _MODEL_COOLDOWN_UNTIL.clear()
-    _DEAD_MODELS.clear()
-    return JSONResponse({"ok": True})
-
-@app.post("/api/admin/upload-cookies")
-async def api_admin_upload_cookies(request: Request, cookies_file: UploadFile = File(...)):
-    raw = (await cookies_file.read()).decode("utf-8", errors="ignore").strip()
-    if not raw:
-        return JSONResponse({"error": "File cookies trống!"}, status_code=400)
-    yt_ok, yt_cnt = _inspect_youtube_cookie_health(raw)
-    cfg = load_system_api_config()
-    cfg["yt_dlp_cookies"] = raw
-    cfg["updated_at"] = time.strftime("%d/%m/%Y %H:%M")
-    cfg["updated_by"] = getattr(request.state, "username", "admin")
-    save_system_api_config(cfg)
-    return JSONResponse({"ok": True, "length": len(raw), "yt_cookies_valid": yt_ok, "yt_cookies_count": yt_cnt})
-
-@app.get("/api/admin/users")
-async def api_admin_list_users(request: Request):
-    users = load_users_db()
-    sessions = load_sessions_db()
-    online_counts: Dict[str, int] = {}
-    for s in sessions.values():
-        if isinstance(s, dict) and s.get("username"):
-            un = s["username"]
-            online_counts[un] = online_counts.get(un, 0) + 1
-
-    rows = []
-    for uname, u in users.items():
-        if not isinstance(u, dict):
-            continue
-        is_adm = bool(u.get("is_admin", False))
-        st = u.get("status", "active")
-        rows.append({
-            "username": uname,
-            "full_name": u.get("full_name") or uname,
-            "email": u.get("email", ""),
-            "is_admin": is_adm,
-            "role": "Admin" if is_adm else (u.get("role") or "Creator Pro"),
-            "status": st,
-            "created_at": u.get("created_at", ""),
-            "last_login": u.get("last_login", ""),
-            "online_sessions": online_counts.get(uname, 0),
-            "has_gemini_key": bool(str(u.get("gemini_api_key", "")).strip()),
-        })
-
-    # Sắp xếp: Chờ duyệt lên đầu -> Admin -> Hoạt động -> Đã khóa
-    order_rank = {"pending": 0, "active": 1, "locked": 2}
-    rows.sort(key=lambda r: (order_rank.get(r["status"], 9), 0 if r["is_admin"] else 1, r["username"]))
-
-    summary = {
-        "total": len(rows),
-        "active": sum(1 for r in rows if r["status"] == "active"),
-        "pending": sum(1 for r in rows if r["status"] == "pending"),
-        "locked": sum(1 for r in rows if r["status"] == "locked"),
-        "admins": sum(1 for r in rows if r["is_admin"]),
-        "online_users": sum(1 for r in rows if r["online_sessions"] > 0),
-    }
-
-    return JSONResponse({
-        "users": rows,
-        "summary": summary,
-        "settings": load_admin_settings(),
-        "current_admin": getattr(request.state, "username", ""),
-    })
-
-@app.post("/api/admin/settings")
-async def api_admin_update_settings(payload: Dict[str, Any] = Body(...)):
-    cfg = load_admin_settings()
-    if "require_approval" in payload:
-        cfg["require_approval"] = bool(payload["require_approval"])
-    save_admin_settings(cfg)
-    return JSONResponse({"ok": True, "settings": cfg})
-
-@app.post("/api/admin/users/create")
-async def api_admin_create_user(payload: Dict[str, Any] = Body(...)):
-    username = re.sub(r"[^a-zA-Z0-9_.-]", "", str(payload.get("username", "")).strip()).lower()
-    full_name = str(payload.get("full_name", "")).strip()[:50]
-    email = str(payload.get("email", "")).strip().lower()[:80]
-    password = str(payload.get("password", ""))
-    is_admin = bool(payload.get("is_admin", False))
-    status = str(payload.get("status", "active")).strip().lower()
-    if status not in ("active", "pending", "locked"):
-        status = "active"
-
-    if len(username) < 3 or len(username) > 28:
-        return JSONResponse({"error": "Tên đăng nhập phải từ 3–28 ký tự."}, status_code=400)
-    if len(password) < 6:
-        return JSONResponse({"error": "Mật khẩu phải từ 6 ký tự trở lên."}, status_code=400)
-
-    users = load_users_db()
-    if username in users:
-        return JSONResponse({"error": f"Tên đăng nhập @{username} đã tồn tại!"}, status_code=400)
-    if email and any(u.get("email") == email for u in users.values()):
-        return JSONResponse({"error": "Email này đã thuộc về tài khoản khác!"}, status_code=400)
-
-    salt = secrets.token_hex(16)
-    users[username] = {
-        "username": username,
-        "full_name": full_name or username,
-        "email": email,
-        "salt": salt,
-        "password_hash": hash_user_password(password, salt),
-        "role": "Admin" if is_admin else "Creator Pro",
-        "is_admin": is_admin,
-        "status": status,
-        "created_at": time.strftime("%d/%m/%Y %H:%M"),
-        "last_login": "",
-        "gemini_api_key": "",
-        "groq_api_key": "",
-        "glossary": "",
-    }
-    save_users_db(users)
-    return JSONResponse({"ok": True, "user": public_user_dict(users[username])})
-
-@app.post("/api/admin/users/{target_username}/status")
-async def api_admin_set_status(request: Request, target_username: str, payload: Dict[str, Any] = Body(...)):
-    actor = getattr(request.state, "username", "")
-    new_status = str(payload.get("status", "")).strip().lower()
-    if new_status not in ("active", "pending", "locked"):
-        return JSONResponse({"error": "Trạng thái không hợp lệ."}, status_code=400)
-
-    users = load_users_db()
-    if target_username not in users:
-        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
-    if target_username == DEFAULT_ADMIN_USERNAME and new_status != "active":
-        return JSONResponse({"error": "Không thể khóa tài khoản Admin mặc định của hệ thống!"}, status_code=400)
-    if target_username == actor and new_status != "active":
-        return JSONResponse({"error": "Không thể tự khóa tài khoản Admin đang đăng nhập!"}, status_code=400)
-
-    users[target_username]["status"] = new_status
-    save_users_db(users)
-    if new_status != "active":
-        revoke_user_sessions(target_username)
-    return JSONResponse({"ok": True, "status": new_status})
-
-@app.post("/api/admin/users/{target_username}/role")
-async def api_admin_set_role(request: Request, target_username: str, payload: Dict[str, Any] = Body(...)):
-    actor = getattr(request.state, "username", "")
-    make_admin = bool(payload.get("is_admin", False))
-    users = load_users_db()
-    if target_username not in users:
-        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
-    if target_username == DEFAULT_ADMIN_USERNAME and not make_admin:
-        return JSONResponse({"error": "Không thể gỡ quyền Admin của tài khoản Admin mặc định!"}, status_code=400)
-    if target_username == actor and not make_admin:
-        return JSONResponse({"error": "Không thể tự gỡ quyền Admin của chính mình!"}, status_code=400)
-
-    if not make_admin:
-        other_admins = [un for un, u in users.items() if un != target_username and u.get("is_admin")]
-        if not other_admins:
-            return JSONResponse({"error": "Hệ thống phải giữ lại ít nhất 1 tài khoản Admin!"}, status_code=400)
-
-    users[target_username]["is_admin"] = make_admin
-    users[target_username]["role"] = "Admin" if make_admin else "Creator Pro"
-    save_users_db(users)
-    return JSONResponse({"ok": True, "is_admin": make_admin})
-
-@app.post("/api/admin/users/{target_username}/reset-password")
-async def api_admin_reset_password(target_username: str, payload: Dict[str, Any] = Body(...)):
-    new_pw = str(payload.get("new_password", ""))
-    revoke_sess = bool(payload.get("revoke_sessions", True))
-    if len(new_pw) < 6:
-        return JSONResponse({"error": "Mật khẩu mới phải có ít nhất 6 ký tự!"}, status_code=400)
-
-    users = load_users_db()
-    if target_username not in users:
-        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
-
-    new_salt = secrets.token_hex(16)
-    users[target_username]["salt"] = new_salt
-    users[target_username]["password_hash"] = hash_user_password(new_pw, new_salt)
-    save_users_db(users)
-    if revoke_sess:
-        revoke_user_sessions(target_username)
-    return JSONResponse({"ok": True})
-
-@app.post("/api/admin/users/{target_username}/force-logout")
-async def api_admin_force_logout(request: Request, target_username: str):
-    actor = getattr(request.state, "username", "")
-    if target_username == actor:
-        return JSONResponse({"error": "Không thể tự buộc đăng xuất chính mình tại đây!"}, status_code=400)
-    revoked = revoke_user_sessions(target_username)
-    return JSONResponse({"ok": True, "revoked": revoked})
-
-@app.delete("/api/admin/users/{target_username}")
-async def api_admin_delete_user(request: Request, target_username: str):
-    actor = getattr(request.state, "username", "")
-    if target_username == DEFAULT_ADMIN_USERNAME:
-        return JSONResponse({"error": "Không thể xóa tài khoản Admin mặc định của hệ thống!"}, status_code=400)
-    if target_username == actor:
-        return JSONResponse({"error": "Không thể tự xóa tài khoản Admin đang đăng nhập!"}, status_code=400)
-    users = load_users_db()
-    if target_username not in users:
-        return JSONResponse({"error": "Không tìm thấy tài khoản."}, status_code=404)
-
-    if users[target_username].get("is_admin"):
-        other_admins = [un for un, u in users.items() if un != target_username and u.get("is_admin")]
-        if not other_admins:
-            return JSONResponse({"error": "Không thể xóa Admin duy nhất của hệ thống!"}, status_code=400)
-
-    del users[target_username]
-    save_users_db(users)
-    revoke_user_sessions(target_username)
-    return JSONResponse({"ok": True})
-
-
-# Khởi tạo ngay tài khoản Admin mặc định khi máy chủ bật lên
-load_users_db()
-
-@app.get("/health")
-async def health_check():
-    return JSONResponse({"status": "ok", "encoder": BEST_H264_LABEL})
 
 @app.get("/")
 async def serve_home():
@@ -4245,575 +2353,6 @@ async def serve_home():
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
-
-
-AI_MOVIE_BLOCK_WORDS = (
-    "ai movie", "ai film", "phim ai", "ai generated", "ai short film", "ai short",
-    "sora ai", "kling ai", "veo 3", "veo 2", "veo3", "veo2", "runway gen", "midjourney",
-    "ai animation", "made with ai", "ai cinema", "hoat hinh ai", "hoạt hình ai", "phim do ai",
-    "ai clip", "clip ai", "ai video", "video ai", "ai donghua", "ai drama", "hailuo",
-    "luma ai", "pika ai", "seedance", "vidu ai", "pixverse", "ai tạo", "tạo bằng ai",
-    "ai 电影", "ai短剧", "ai动画", "ai生成", "ai制作", "ai漫剧"
-)
-
-_FEED_TTL_CACHE: Dict[str, Tuple[float, dict]] = {}
-
-def _is_ai_generated_item(title: str, channel: str = "") -> bool:
-    comb = f"{title or ''} {channel or ''}".lower()
-    if any(w in comb for w in AI_MOVIE_BLOCK_WORDS):
-        return True
-    # Chặn các nhãn [AI], (AI), #AI ở tiêu đề
-    if re.search(r"(\[ai\]|\(ai\)|#ai|ai\s*tạo|by\s*ai)", comb):
-        return True
-    return False
-
-
-SIXTEEN_PAGE_QUERIES: Dict[str, List[str]] = {
-    "cn_all": [
-        "中国电视剧 最新 热播 完整版",
-        "古装 武侠 江湖 剧集 完整版",
-        "都市 爱情 情感 国产剧 完整版",
-        "悬疑 刑侦 推理 破案 国产剧",
-        "年代 奋斗 家庭 温情 国产剧",
-        "华语 动作 功夫 电影 完整版",
-        "古装 权谋 宫廷 电视剧 完整版",
-        "喜剧 爆笑 华语 电影 精选",
-        "历史 传奇 英雄 古装电视剧",
-        "职场 商战 励志 都市剧 完整版",
-        "青春 校园 甜宠 电视剧 完整版",
-        "谍战 特工 悬疑 电视剧 完整版",
-        "经典 香港 警匪 动作 电影",
-        "经典 江湖 剑侠 武打 电影",
-        "暖心 治愈 亲情 生活剧 完整版",
-        "华语 电影 经典 精彩片段 高清",
-    ],
-    "tencent": [
-        "WeTV 腾讯视频 古装剧 完整版",
-        "WeTV chinese drama full episode eng sub",
-        "腾讯视频 仙侠 奇幻 电视剧",
-        "腾讯视频 都市 浪漫 爱情剧",
-        "WeTV thriller mystery suspense chinese drama",
-        "腾讯视频 刑侦 破案 剧集",
-        "WeTV historical palace costume drama",
-        "腾讯视频 动作 冒险 电影",
-        "WeTV modern youth campus drama",
-        "腾讯视频 家庭 情感 生活剧",
-        "WeTV wuxia martial arts sword drama",
-        "腾讯视频 悬疑 烧脑 剧集",
-        "WeTV romantic comedy chinese drama",
-        "腾讯视频 谍战 传奇 剧集",
-        "WeTV action crime movie full",
-        "腾讯视频 热播 电视剧 精选",
-    ],
-    "iqiyi": [
-        "iQIYI 爱奇艺 古装剧 完整版",
-        "iQIYI chinese drama full episode eng sub",
-        "爱奇艺 迷雾剧场 悬疑 推理剧",
-        "iQIYI modern romance drama full episode",
-        "爱奇艺 都市 职场 情感剧",
-        "iQIYI costume wuxia fantasy drama",
-        "爱奇艺 刑侦 扫黑 警匪剧",
-        "iQIYI comedy drama full episode",
-        "爱奇艺 历史 传奇 古装剧",
-        "iQIYI adventure mystery drama",
-        "爱奇艺 青春 校园 甜宠剧",
-        "iQIYI crime detective series",
-        "爱奇艺 家庭 伦理 温情剧",
-        "爱奇艺 动作 喜剧 华语电影",
-        "iQIYI palace romance drama",
-        "爱奇艺 热播 剧集 精彩片段",
-    ],
-    "youku": [
-        "YOUKU 优酷 古装剧 完整版",
-        "YOUKU chinese drama eng sub full",
-        "优酷 武侠 江湖 热血剧",
-        "YOUKU romance love drama full",
-        "优酷 都市 爱情 甜宠剧",
-        "YOUKU suspense mystery thriller drama",
-        "优酷 刑侦 推理 破案剧",
-        "YOUKU historical dynasty costume drama",
-        "优酷 喜剧 爆笑 剧集",
-        "优酷 家庭 温情 生活剧",
-        "优酷 动作 功夫 华语电影",
-        "YOUKU fantasy xianxia drama",
-        "优酷 职场 逆袭 都市剧",
-        "优酷 经典 港剧 警匪片",
-        "YOUKU modern drama highlights",
-        "优酷 热门 电视剧 精选",
-    ],
-    "mangotv": [
-        "MangoTV 芒果TV 电视剧 完整版",
-        "MangoTV chinese romance drama eng sub",
-        "芒果TV 都市 甜宠 爱情剧",
-        "MangoTV 古装 宫廷 剧集",
-        "芒果TV 家庭 亲情 生活剧",
-        "MangoTV modern city drama full",
-        "芒果TV 悬疑 推理 剧集",
-        "MangoTV youth school drama",
-        "芒果TV 喜剧 轻松 剧集",
-        "MangoTV office romance drama",
-        "芒果TV 民国 传奇 爱情剧",
-        "MangoTV historical romance drama",
-        "芒果TV 情感 治愈 剧集",
-        "MangoTV drama best episodes",
-        "芒果TV 精选 电影 剧情",
-        "MangoTV popular chinese series",
-    ],
-    "bilibili": [
-        "国漫 3D 玄幻 修仙 官方剧集",
-        "bilibili 哔哩哔哩 影视 剧集",
-        "bilibili donghua 3d chinese animation official",
-        "哔哩哔哩 武侠 江湖 国产动画",
-        "国漫 热血 战斗 名场面",
-        "bilibili chinese drama official clip",
-        "国漫 奇幻 冒险 剧集",
-        "哔哩哔哩 历史 人文 纪录片",
-        "国漫 悬疑 推理 动画剧集",
-        "bilibili wuxia sword fight scene",
-        "国漫 剧情 精选 完整版",
-        "哔哩哔哩 经典 影视 片段",
-        "国漫 修真 宗门 动画",
-        "bilibili asian cinema clip",
-        "国漫 经典 剧集 集锦",
-        "哔哩哔哩 热门 剧集 推荐",
-    ],
-    "short_drama": [
-        "热门短剧 逆袭 完整版 2026",
-        "红果短剧 古装 穿越 完整版",
-        "chinese short drama full version eng sub",
-        "短剧 都市 情感 完整版",
-        "微短剧 悬疑 反转 完整版",
-        "短剧 豪门 商战 完整版",
-        "chinese mini drama full episode sub",
-        "短剧 古代 宫廷 权谋 完整版",
-        "热门短剧 甜宠 爱情 完整版",
-        "短剧 复仇 爽剧 完整版",
-        "chinese vertical drama full movie",
-        "短剧 职场 逆袭 完整版",
-        "热门短剧 医妃 穿越 完整版",
-        "短剧 搞笑 轻松 喜剧 完整版",
-        "短剧 战神 归来 完整版",
-        "热门短剧 精选 合集 完整版",
-    ],
-    "douyin": [
-        "抖音 热门短剧 反转 剧情",
-        "抖音 爆款微短剧 完整版",
-        "douyin chinese drama trending clips",
-        "抖音 古装 江湖 剧情片段",
-        "抖音 都市 爱情 情感短剧",
-        "抖音 悬疑 烧脑 反转短剧",
-        "抖音 家庭 暖心 感人短剧",
-        "抖音 喜剧 爆笑 剧情短剧",
-        "抖音 动作 格斗 精彩片段",
-        "抖音 逆袭 爽剧 完整片段",
-        "抖音 民国 传奇 剧情短剧",
-        "抖音 警匪 刑侦 破案片段",
-        "抖音 职场 奋斗 剧情短剧",
-        "抖音 青春 校园 故事片段",
-        "抖音 影视 精选 高燃片段",
-        "抖音 微短剧 热门合集",
-    ],
-    "kuaishou": [
-        "快手 星芒短剧 完整版",
-        "快手 热门古装短剧 完整版",
-        "kuaishou chinese short drama full",
-        "快手 都市 情感 短剧",
-        "快手 悬疑 反转 短剧",
-        "快手 家庭 伦理 温情短剧",
-        "快手 逆袭 爽剧 完整版",
-        "快手 喜剧 搞笑 农村短剧",
-        "快手 武侠 江湖 动作短剧",
-        "快手 古代 宫廷 传奇短剧",
-        "快手 商战 职场 励志短剧",
-        "快手 警匪 推理 短剧",
-        "快手 青春 爱情 短剧",
-        "快手 经典 剧情 短剧合集",
-        "快手 影视 精彩片段",
-        "快手 热门 微短剧 推荐",
-    ],
-    "donghua": [
-        "国漫 3D 修仙 斗破苍穹 官方",
-        "chinese 3d donghua eng sub full episode",
-        "凡人修仙传 吞噬星空 国漫3D",
-        "优酷 动漫 沧元图 师兄啊师兄",
-        "3d donghua cultivation martial arts fight",
-        "遮天 完美世界 国漫 3D",
-        "仙逆 牧神记 国漫 3D 剧集",
-        "神印王座 斗罗大陆 国漫 3D",
-        "国漫 3D 武侠 剑来 动画",
-        "国漫 3D 悬疑 奇幻 剧集",
-        "国漫 3D 古风 仙侠 巅峰对决",
-        "3d donghua battle scene 4k",
-        "国漫 3D 宗门 历练 动画",
-        "国漫 3D 热门 新番 完整版",
-        "国漫 3D 经典 战斗 名场面",
-        "chinese donghua full episode sub",
-    ],
-    "cctv_cn": [
-        "CCTV电视剧 古装 历史剧 完整版",
-        "华策影视 Huace Croton chinese drama",
-        "YoYo Television Series Exclusive chinese drama",
-        "中国经典武侠电影 完整版",
-        "香港动作电影 功夫 警匪 精彩片段",
-        "国产悬疑刑侦剧 完整版",
-        "CCTV 纪录片 探索 发现",
-        "中国 经典 剧情电影 完整版",
-        "华语 警匪 动作大片 精选",
-        "中国 年代 剧集 完整版",
-        "东方卫视 热播 电视剧",
-        "浙江卫视 热门 电视剧",
-        "江苏卫视 精选 电视剧",
-        "北京卫视 经典 电视剧",
-        "中国 战争 历史 影视片段",
-        "华语 影视 经典 名场面",
-    ],
-    "kr_drama": [
-        "korean drama full episode eng sub",
-        "SBS KBS MBC korean drama highlights",
-        "korean action thriller movie fight scene",
-        "kdrama romance best scenes eng sub",
-        "korean crime detective drama clip",
-        "korean historical sageuk drama scene",
-        "korean comedy drama funny scenes",
-        "korean family drama full episode",
-        "korean fantasy mystery drama clip",
-        "korean revenge thriller drama scene",
-        "korean gangster action movie clip",
-        "korean medical hospital drama scene",
-        "korean courtroom law drama clip",
-        "korean school youth drama scene",
-        "kdrama emotional moments eng sub",
-        "korean cinema top action scenes",
-    ],
-    "jp_drama": [
-        "japanese drama full episode eng sub",
-        "japanese samurai action movie fight scene",
-        "anime official episode Muse Asia Ani-One",
-        "japanese mystery detective drama",
-        "jdrama romance highlights eng sub",
-        "japanese cinema classic movie scene",
-        "japanese comedy drama funny clip",
-        "japanese police crime series",
-        "japanese historical jidaigeki scene",
-        "japanese school life drama clip",
-        "japanese thriller suspense movie",
-        "japanese yakuza action film scene",
-        "japanese slice of life drama",
-        "japanese movie best moments",
-        "japanese series episode sub",
-        "japan cinema highlights hd",
-    ],
-    "us_uk": [
-        "hollywood action movie fight scene 4k",
-        "full action thriller movie english hd",
-        "sci fi adventure movie best scenes",
-        "hollywood crime heist movie clip",
-        "classic martial arts action movie scene",
-        "horror mystery suspense movie scene",
-        "medieval war battle movie scene",
-        "detective investigation thriller clip",
-        "spy agent chase action scene",
-        "western cowboy showdown movie clip",
-        "survival wilderness thriller scene",
-        "superhero action fight movie clip",
-        "comedy movie hilarious scenes",
-        "courtroom legal drama movie scene",
-        "car chase action movie 4k",
-        "hollywood blockbuster best scenes",
-    ],
-    "thai_asia": [
-        "thai drama lakorn full episode eng sub",
-        "GMMTV thai series full episode",
-        "thai muay thai martial arts action scene",
-        "taiwanese romance drama full episode",
-        "hong kong kung fu movie fight scene",
-        "asian crime action cinema clip",
-        "thai romance drama highlights",
-        "thai horror ghost movie scene",
-        "taiwan youth drama best scenes",
-        "hong kong police triad movie clip",
-        "indonesian silat action movie scene",
-        "thai comedy drama funny clip",
-        "singapore chinese drama full episode",
-        "philippine drama action scene",
-        "hong kong classic drama clip",
-        "asian cinema best fight scenes",
-    ],
-    "dailymotion": [
-        "chinese drama eng sub",
-        "korean drama full episode",
-        "chinese wuxia movie",
-        "chinese short drama",
-        "donghua chinese 3d",
-        "hollywood action movie",
-        "chinese costume drama",
-        "chinese romance drama",
-        "chinese crime thriller",
-        "chinese martial arts film",
-        "korean romance drama",
-        "korean thriller drama",
-        "japanese drama eng sub",
-        "thai drama eng sub",
-        "chinese comedy drama",
-        "asian drama full episode",
-    ],
-    "vimeo": [
-        "award winning foreign short film drama",
-        "international action short film",
-        "asian cinema short film festival",
-        "sci fi foreign short movie",
-        "chinese indie short film",
-        "european thriller short film",
-        "korean independent short film",
-        "japanese indie short movie",
-        "crime noir short film",
-        "mystery suspense short film",
-        "comedy foreign short film",
-        "historical short drama film",
-        "adventure cinema short film",
-        "documentary world travel film",
-        "martial arts choreography short film",
-        "cinema festival winning film",
-    ],
-}
-
-
-def _fetch_dailymotion_public_api(
-    search_kw: str,
-    page: int,
-    per_page: int,
-    sort_mode: str,
-    platform_label: str,
-    exclude_urls: set,
-) -> List[dict]:
-    """Truy vấn API công khai chính thức của Dailymotion — phát trực tiếp 100% trong web & tải 1 chạm không cần cookie."""
-    sort_val = "recent" if sort_mode == "newest" else "visited"
-    params = {
-        "search": search_kw,
-        "fields": "id,title,duration,thumbnail_480_url,thumbnail_360_url,owner.screenname,url,allow_embed",
-        "limit": min(40, per_page + 16),
-        "page": max(1, page),
-        "sort": sort_val,
-    }
-    items = []
-    with httpx.Client(timeout=12.0, follow_redirects=True) as client:
-        resp = client.get("https://api.dailymotion.com/videos", params=params)
-        if resp.status_code != 200:
-            return []
-        data = resp.json()
-        now_clock = time.strftime("%H:%M:%S")
-        for it in (data.get("list") or []):
-            vid_id = str(it.get("id") or "").strip()
-            title = str(it.get("title") or "").strip()
-            ch = str(it.get("owner.screenname") or platform_label)
-            vid_url = it.get("url") or f"https://www.dailymotion.com/video/{vid_id}"
-            if not vid_id or not title or _is_ai_generated_item(title, ch) or vid_url in exclude_urls:
-                continue
-            exclude_urls.add(vid_url)
-            dur = int(it.get("duration") or 0)
-            if dur > 0:
-                mm, ss = divmod(dur, 60)
-                hh, mm2 = divmod(mm, 60)
-                dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
-            else:
-                dur_label = "HD"
-            items.append({
-                "id": f"dm_{vid_id}",
-                "title": title,
-                "url": vid_url,
-                "embed_url": f"https://geo.dailymotion.com/player.html?video={vid_id}&autoplay=1",
-                "thumbnail": it.get("thumbnail_480_url") or it.get("thumbnail_360_url") or "",
-                "duration_label": dur_label,
-                "channel": ch,
-                "platform_badge": platform_label,
-                "badge": f"TR{page}",
-                "fetched_at": now_clock,
-            })
-            if len(items) >= per_page:
-                break
-    return items
-
-
-@app.post("/api/live-feed")
-async def api_live_feed(payload: Dict[str, Any] = Body(...)):
-    """
-    Kho Phim 17 Nền Tảng — Xem Trực Tiếp 100% Trong Web & Tải 1 Bấm Không Cần Cookie (v19.9):
-    - Tự động kết hợp nguồn phát chuẩn nhúng (Dailymotion API + YouTube Embeddable + Bilibili) để mọi thẻ nền tảng
-      đều xem mượt ngay trong trình phát web, không bao giờ báo 'Video không khả dụng' hay bị chặn nhúng.
-    """
-    query = str(payload.get("query", "")).strip()
-    platform = str(payload.get("platform") or payload.get("category") or "cn_all").strip().lower()
-    sort_mode = str(payload.get("sort_mode", "newest")).strip().lower()
-    tick = max(0, int(payload.get("tick", 0) or 0))
-    page = max(1, min(16, int(payload.get("page", 1) or 1)))
-    per_page = 16
-    raw_excl = payload.get("exclude_urls") or []
-    exclude_urls = set(str(u) for u in raw_excl if isinstance(u, str)) if isinstance(raw_excl, list) else set()
-
-    plat_names = {
-        "cn_all": ("Tổng Hợp Trung Quốc", "hybrid_dm_yt", "chinese drama full episode"),
-        "tencent": ("Tencent / WeTV", "hybrid_dm_yt", "wetv chinese drama"),
-        "iqiyi": ("iQIYI", "hybrid_dm_yt", "iqiyi chinese drama"),
-        "youku": ("Youku", "hybrid_dm_yt", "youku chinese drama"),
-        "mangotv": ("MangoTV", "hybrid_dm_yt", "mangotv chinese drama"),
-        "bilibili": ("Bilibili CN", "hybrid_dm_yt", "donghua chinese 3d"),
-        "short_drama": ("Đoản Kịch TQ (短剧)", "hybrid_dm_yt", "chinese short drama"),
-        "douyin": ("Douyin (抖音)", "hybrid_dm_yt", "chinese drama short"),
-        "kuaishou": ("Kuaishou (快手)", "hybrid_dm_yt", "chinese short drama"),
-        "donghua": ("Donghua 3D (国漫)", "hybrid_dm_yt", "3d donghua chinese"),
-        "cctv_cn": ("CCTV / Hoa Ngữ", "hybrid_dm_yt", "chinese wuxia movie"),
-        "kr_drama": ("Hàn Quốc (K-Drama)", "hybrid_dm_yt", "korean drama eng sub"),
-        "jp_drama": ("Nhật Bản (J-Drama)", "hybrid_dm_yt", "japanese drama eng sub"),
-        "us_uk": ("Âu Mỹ (Hollywood)", "hybrid_dm_yt", "hollywood action movie"),
-        "thai_asia": ("Thái Lan & Châu Á", "hybrid_dm_yt", "thai drama eng sub"),
-        "dailymotion": ("Dailymotion Quốc Tế", "dailymotion_direct", "chinese drama"),
-        "vimeo": ("Vimeo Quốc Tế", "hybrid_dm_yt", "short film drama"),
-    }
-
-    plat_label, mode_engine, dm_fallback_kw = plat_names.get(platform, plat_names["cn_all"])
-    page_pool = SIXTEEN_PAGE_QUERIES.get(platform, SIXTEEN_PAGE_QUERIES["cn_all"])
-    base_page_q = page_pool[(page - 1) % len(page_pool)]
-
-    cache_k = f"{platform}|{query.lower()}|{sort_mode}|{page}|{tick}"
-    cached_entry = _FEED_TTL_CACHE.get(cache_k)
-    if cached_entry and (time.time() - cached_entry[0] < 300.0):
-        resp_cached = dict(cached_entry[1])
-        if exclude_urls:
-            deduped = [it for it in resp_cached.get("items", []) if it.get("url") not in exclude_urls]
-            if len(deduped) >= 8:
-                resp_cached["items"] = deduped[:per_page]
-                return JSONResponse(resp_cached)
-        else:
-            return JSONResponse(resp_cached)
-
-    tick_tags = ["", " 2026", " part 2", " ep", " scene", " clip", " official", " sub"]
-    if query:
-        page_q_modifiers = [
-            "", " full", " scene", " clip", " trailer", " episode", " highlight", " official",
-            " part", " 2026", " sub", " drama", " movie", " action", " story", " best"
-        ]
-        mod_q = page_q_modifiers[(page - 1) % len(page_q_modifiers)]
-        search_kw = f"{query}{mod_q}{tick_tags[tick % len(tick_tags)]}".strip()
-        dm_kw = f"{query}{mod_q}".strip()
-    else:
-        search_kw = f"{base_page_q}{tick_tags[tick % len(tick_tags)]}".strip()
-        dm_kw = f"{dm_fallback_kw} {base_page_q[:16]}".strip()
-
-    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras("https://www.youtube.com")
-
-    try:
-        # 1. Luôn lấy trước danh sách từ Dailymotion Public API (100% xem được trực tiếp trong iframe & tải 1 bấm không bao giờ bị chặn!)
-        dm_target_count = per_page if mode_engine == "dailymotion_direct" else 8
-        dm_items = await asyncio.to_thread(
-            _fetch_dailymotion_public_api, dm_kw, page, dm_target_count, sort_mode, plat_label, set(exclude_urls)
-        )
-        items = list(dm_items)
-        seen = set(exclude_urls) | {x["url"] for x in items}
-        now_clock = time.strftime("%H:%M:%S")
-
-        # 2. Bổ sung thêm phim từ YouTube (không dùng cookie để tránh lỗi phiên) nếu chưa đủ 16 clip
-        if len(items) < per_page:
-            import yt_dlp
-
-            def run_yt_fetch():
-                prefixes = ["ytsearchdate", "ytsearch"] if sort_mode == "newest" else ["ytsearch"]
-                fetch_n = (per_page - len(items)) + 10
-                yt_q = f"{search_kw} -ai -sora -kling"
-                for search_prefix in prefixes:
-                    ydl_opts = {
-                        "quiet": True,
-                        "no_warnings": True,
-                        "extract_flat": True,
-                        "skip_download": True,
-                        "socket_timeout": 12,
-                        "retries": 1,
-                        "geo_bypass": True,
-                        "nocheckcertificate": True,
-                        "http_headers": headers,
-                    }
-                    if proxy_url:
-                        ydl_opts["proxy"] = proxy_url
-                    try:
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            info = ydl.extract_info(f"{search_prefix}{fetch_n}:{yt_q}", download=False)
-                            ents = info.get("entries") or []
-                            if ents:
-                                return ents
-                    except Exception:
-                        continue
-                return []
-
-            entries = await asyncio.to_thread(run_yt_fetch)
-            for i, it in enumerate(entries):
-                if not it:
-                    continue
-                title = str(it.get("title") or "").strip()
-                ch = str(it.get("uploader") or it.get("channel") or plat_label)
-                if not title or _is_ai_generated_item(title, ch):
-                    continue
-                vid_url = str(it.get("url") or it.get("webpage_url") or "")
-                vid_id = str(it.get("id") or "")
-                if vid_id and not vid_url.startswith("http"):
-                    vid_url = f"https://www.youtube.com/watch?v={vid_id}"
-                if not vid_url.startswith("http") or vid_url in seen:
-                    continue
-                seen.add(vid_url)
-
-                thumbs = it.get("thumbnails") or []
-                thumb = it.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
-                if not thumb and vid_id:
-                    thumb = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
-                if thumb.startswith("//"):
-                    thumb = "https:" + thumb
-
-                embed_url = f"https://www.youtube-nocookie.com/embed/{vid_id}?autoplay=1&rel=0&modestbranding=1" if vid_id else ""
-                dur = int(it.get("duration") or 0)
-                if dur > 0:
-                    mm, ss = divmod(dur, 60)
-                    hh, mm2 = divmod(mm, 60)
-                    dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
-                else:
-                    dur_label = "HD"
-
-                items.append({
-                    "id": vid_id or f"vid_{page}_{tick}_{i}",
-                    "title": title,
-                    "url": vid_url,
-                    "embed_url": embed_url,
-                    "thumbnail": thumb,
-                    "duration_label": dur_label,
-                    "channel": ch,
-                    "platform_badge": plat_label,
-                    "badge": f"T{page}",
-                    "fetched_at": now_clock,
-                })
-                if len(items) >= per_page:
-                    break
-
-        # Nếu vẫn thiếu thì lấy thêm trang kế tiếp của Dailymotion để luôn đủ 16 phim xem & tải mượt
-        if len(items) < per_page:
-            extra_dm = await asyncio.to_thread(
-                _fetch_dailymotion_public_api, dm_fallback_kw, page + 1, per_page - len(items), sort_mode, plat_label, seen
-            )
-            items.extend(extra_dm)
-
-        res_obj = {
-            "items": items[:per_page],
-            "query": search_kw,
-            "page_topic": base_page_q,
-            "platform": platform,
-            "platform_label": plat_label,
-            "page": page,
-            "total_pages": 16,
-            "tick": tick,
-            "updated_at": now_clock,
-        }
-        if len(_FEED_TTL_CACHE) > 250:
-            _FEED_TTL_CACHE.clear()
-        _FEED_TTL_CACHE[cache_k] = (time.time(), res_obj)
-        return JSONResponse(res_obj)
-    except Exception as e:
-        return JSONResponse({"error": f"Không thể cập nhật danh sách phim ({str(e)[:120]})"}, status_code=400)
 
 @app.get("/api/live-stats")
 async def api_get_live_stats():
@@ -4834,7 +2373,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio v19.9 PRO MAX",
+        "version": "HyperSpeed Dual-Compare v14.0",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -4874,786 +2413,96 @@ async def preview_voice(payload: Dict[str, Any] = Body(...)):
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
-_FETCH_URL_CACHE: Dict[str, dict] = {}
-
-
-def _cleanup_old_fetched_files(max_keep: int = 12):
-    """Dọn bớt file tải từ URL cũ để tránh đầy dung lượng RAM/Disk trên Render 512MB."""
-    try:
-        items = []
-        for fn in os.listdir("uploads"):
-            if fn.startswith("url_"):
-                fp = os.path.join("uploads", fn)
-                if os.path.isfile(fp):
-                    items.append((os.path.getmtime(fp), fp))
-        items.sort(reverse=True)
-        for _, old_fp in items[max_keep:]:
-            try:
-                os.remove(old_fp)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
-@app.post("/api/fetch-url/estimate")
-async def estimate_video_download_size(payload: Dict[str, Any] = Body(...)):
-    """Đọc nhanh dung lượng dự kiến (MB) & độ phân giải của video trước khi tải."""
+@app.post("/api/fetch-url")
+async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
     url = str(payload.get("url", "")).strip()
-    quality = str(payload.get("quality", "4k")).strip().lower()
-    raw_compat = payload.get("capcut_iphone_compat", True)
-    capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
+    quality = str(payload.get("quality", "720p")).strip().lower()
     if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return JSONResponse({"error": "Link không hợp lệ"}, status_code=400)
+        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
 
-    height_cap_map = {
-        "max": None, "8k": None, "best": None,
-        "4k": 2160, "2160p": 2160, "uhd": 2160,
-        "2k": 1440, "1440p": 1440, "qhd": 1440,
-        "1080p": 1080, "720p": 720,
-    }
-    h_cap = height_cap_map.get(quality, 2160)
-    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
-
-    def _probe():
-        import yt_dlp
-        ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-            "noplaylist": True,
-            "socket_timeout": 10,
-            "geo_bypass": True,
-            "nocheckcertificate": True,
-            "http_headers": headers,
-        }
-        if cookie_file and os.path.exists(cookie_file):
-            ydl_opts["cookiefile"] = cookie_file
-        if proxy_url:
-            ydl_opts["proxy"] = proxy_url
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            return ydl.extract_info(url, download=False)
-
-    try:
-        info = await asyncio.to_thread(_probe)
-        if not isinstance(info, dict):
-            return JSONResponse({"total_mb": 0.0, "title": "", "resolution_label": ""})
-        title = str(info.get("title") or "")
-        formats = info.get("formats") or []
-        best_v = None
-        best_a = None
-        for fm in formats:
-            if not isinstance(fm, dict):
-                continue
-            vcodec = str(fm.get("vcodec") or "none")
-            acodec = str(fm.get("acodec") or "none")
-            h_val = int(fm.get("height") or 0)
-            sz = float(fm.get("filesize") or fm.get("filesize_approx") or 0)
-            if quality == "audio":
-                if vcodec == "none" and acodec != "none":
-                    if best_a is None or sz > float(best_a.get("_sz", 0)):
-                        fm["_sz"] = sz
-                        best_a = fm
-                continue
-            if vcodec != "none":
-                if h_cap and h_val > h_cap:
-                    continue
-                is_avc = vcodec.startswith("avc1") or "h264" in vcodec.lower()
-                score = (1 if (capcut_iphone_compat and is_avc) else 0, h_val, sz)
-                if best_v is None or score > best_v["_score"]:
-                    fm["_score"] = score
-                    fm["_sz"] = sz
-                    best_v = fm
-            if acodec != "none" and vcodec == "none":
-                if best_a is None or sz > float(best_a.get("_sz", 0)):
-                    fm["_sz"] = sz
-                    best_a = fm
-
-        tot_bytes = 0.0
-        res_lbl = ""
-        if quality == "audio":
-            if best_a:
-                tot_bytes = float(best_a.get("_sz") or 0)
-            res_lbl = "MP3 192kbps"
-        else:
-            if best_v:
-                tot_bytes += float(best_v.get("_sz") or 0)
-                if best_v.get("acodec") in (None, "none") and best_a:
-                    tot_bytes += float(best_a.get("_sz") or 0)
-                bw = int(best_v.get("width") or 0)
-                bh = int(best_v.get("height") or 0)
-                if bh >= 2160:
-                    res_lbl = f"4K ({bw}x{bh})" if bw else "4K 2160p"
-                elif bh >= 1440:
-                    res_lbl = f"2K ({bw}x{bh})" if bw else "2K 1440p"
-                elif bh >= 1080:
-                    res_lbl = f"1080p ({bw}x{bh})" if bw else "1080p"
-                elif bh > 0:
-                    res_lbl = f"{bh}p"
-            elif info.get("filesize") or info.get("filesize_approx"):
-                tot_bytes = float(info.get("filesize") or info.get("filesize_approx") or 0)
-
-        return JSONResponse({
-            "title": title,
-            "total_mb": round(tot_bytes / (1024 * 1024), 2) if tot_bytes > 0 else 0.0,
-            "resolution_label": res_lbl,
-            "duration": round(float(info.get("duration") or 0), 1),
-        })
-    except Exception:
-        return JSONResponse({"total_mb": 0.0, "title": "", "resolution_label": ""})
-
-
-def _execute_fetch_url_pipeline(
-    fetch_job_id: str,
-    url: str,
-    quality: str,
-    capcut_iphone_compat: bool,
-):
-    """
-    HyperSpeed 16-Thread Video Downloader (v19.3 PRO):
-    - Bộ nhớ đệm tức thì (0s) nếu link + chất lượng vừa được tải gần đây.
-    - Tăng lên 16 luồng tải song song (`concurrent_fragment_downloads=16`, chunk 16MB + `aria2c -x 16 -s 16`).
-    - Khi bật CapCut/iPhone H.264: ưu tiên luồng MP4 H.264 sẵn có từ CDN để remux `-c:v copy` trong ~0.8s (bỏ qua bước nén lại CPU tốn 30-90s).
-    - Báo cáo thời gian thực số MB đã tải, tổng MB, phần trăm (%) và tốc độ tải (MB/s).
-    """
-    vid_id = fetch_job_id
-    cache_sig = hashlib.md5(f"{url}|{quality}|{capcut_iphone_compat}".encode("utf-8")).hexdigest()
-    cached_hit = _FETCH_URL_CACHE.get(cache_sig)
-    if cached_hit and os.path.isfile(cached_hit.get("path", "")):
-        jobs[vid_id].update({
-            "status": "done",
-            "progress": 100,
-            "raw_percent": 100.0,
-            "downloaded_mb": cached_hit["size_mb"],
-            "total_mb": cached_hit["size_mb"],
-            "speed_mb_s": 99.9,
-            "fetched_id": cached_hit["fetched_id"],
-            "title": cached_hit["title"],
-            "video_url": cached_hit["video_url"],
-            "duration": cached_hit["duration"],
-            "width": cached_hit["width"],
-            "height": cached_hit["height"],
-            "resolution_label": cached_hit["resolution_label"],
-            "codec_label": cached_hit["codec_label"],
-            "capcut_iphone_compat": capcut_iphone_compat,
-            "size_mb": cached_hit["size_mb"],
-            "has_auto_sub": cached_hit["has_auto_sub"],
-            "message": f"⚡ Tải tức thì từ bộ nhớ đệm: {cached_hit['size_mb']:.2f} MB ({cached_hit['resolution_label']})",
-        })
-        return
-
-    _cleanup_old_fetched_files(max_keep=12)
+    vid_id = str(uuid.uuid4())[:8]
     out_template = os.path.join("uploads", f"url_{vid_id}.%(ext)s")
 
-    height_cap_map = {
-        "max": None,
-        "8k": None,
-        "best": None,
-        "4k": 2160,
-        "2160p": 2160,
-        "uhd": 2160,
-        "2k": 1440,
-        "1440p": 1440,
-        "qhd": 1440,
-        "1080p": 1080,
-        "720p": 720,
-    }
-    h_cap = height_cap_map.get(quality, 2160)
-    h_expr = f"[height<={h_cap}]" if h_cap else ""
-
-    if quality == "audio":
-        fmt_candidates = [
-            "bestaudio[ext=m4a]/bestaudio/best",
-            "best",
-        ]
-        fmt_sort = ["abr", "ext:m4a"]
-    elif capcut_iphone_compat:
-        # Ưu tiên tuyệt đối luồng H.264 (avc1) + AAC (mp4a) để ghép thẳng không cần chuyển mã CPU!
-        fmt_candidates = [
-            f"bestvideo{h_expr}[vcodec^=avc1]+bestaudio[acodec^=mp4a]/bestvideo{h_expr}[vcodec^=avc1]+bestaudio/best{h_expr}[vcodec^=avc1]",
-            f"bestvideo[height<=1080][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=1080][vcodec^=avc1]",
-            f"bestvideo{h_expr}[ext=mp4]+bestaudio[ext=m4a]/best{h_expr}[ext=mp4]",
-            f"bestvideo{h_expr}+bestaudio/best{h_expr}/best",
-            "best",
-        ]
-        fmt_sort = ["vcodec:h264", "acodec:aac", f"res:{h_cap}" if h_cap else "res", "fps", "ext:mp4:m4a"]
+    if quality == "1080p":
+        fmt_str = "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best"
+    elif quality == "audio":
+        fmt_str = "bestaudio/best"
     else:
-        if h_cap is None:
-            fmt_candidates = [
-                "bestvideo+bestaudio[ext=m4a]/bestvideo+bestaudio/best",
-                "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
-                "best",
-            ]
-            fmt_sort = ["res", "fps", "codec:h264:vp9:av01", "ext:mp4:m4a"]
-        else:
-            fmt_candidates = [
-                f"bestvideo{h_expr}+bestaudio[ext=m4a]/bestvideo{h_expr}+bestaudio/best{h_expr}/best",
-                f"bestvideo{h_expr}[ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best",
-                "best",
-            ]
-            fmt_sort = [f"res:{h_cap}", "fps", "ext:mp4:m4a", "codec:h264:vp9:av01"]
-
-    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
-    is_yt = ("youtube.com" in url.lower()) or ("youtu.be" in url.lower())
-    has_aria2 = bool(shutil.which("aria2c"))
-
-    stream_totals: Dict[str, float] = {}
-    stream_done: Dict[str, float] = {}
-    last_ui_ts = 0.0
-
-    def _progress_hook(d: dict):
-        nonlocal last_ui_ts
-        if vid_id not in jobs:
-            return
-        st = d.get("status")
-        info_d = d.get("info_dict") or {}
-        fid_key = str(info_d.get("format_id") or d.get("filename") or "main")
-        v_title = str(info_d.get("title") or "").strip()
-        if v_title and jobs[vid_id].get("title", "").startswith("Đang kết nối"):
-            jobs[vid_id]["title"] = v_title
-
-        dl_b = float(d.get("downloaded_bytes") or 0)
-        tot_b = float(d.get("total_bytes") or d.get("total_bytes_estimate") or 0)
-        if tot_b > 0:
-            stream_totals[fid_key] = max(stream_totals.get(fid_key, 0.0), tot_b)
-        if st == "finished":
-            stream_done[fid_key] = max(dl_b, stream_totals.get(fid_key, dl_b))
-        else:
-            stream_done[fid_key] = dl_b
-
-        now_t = time.time()
-        if st == "downloading" and (now_t - last_ui_ts) < 0.22:
-            return
-        last_ui_ts = now_t
-
-        sum_dl = sum(stream_done.values())
-        sum_tot = sum(max(stream_totals.get(k, 0.0), stream_done.get(k, 0.0)) for k in stream_done.keys())
-        dl_mb = round(sum_dl / (1024 * 1024), 2)
-        tot_mb = round(sum_tot / (1024 * 1024), 2)
-        spd_bps = float(d.get("speed") or 0)
-        spd_mb_s = round(spd_bps / (1024 * 1024), 2) if spd_bps > 0 else 0.0
-        eta_s = int(d.get("eta") or 0)
-
-        if sum_tot > 0:
-            raw_pct = min(100.0, (sum_dl / sum_tot) * 100.0)
-            ui_pct = min(90, max(6, int(round(raw_pct * 0.86)) + 4))
-            size_txt = f"{dl_mb:.1f} / {tot_mb:.1f} MB ({raw_pct:.0f}%)"
-        else:
-            raw_pct = 0.0
-            ui_pct = min(85, max(10, jobs[vid_id].get("progress", 10) + 2))
-            size_txt = f"{dl_mb:.1f} MB"
-
-        spd_part = f" • ⚡ {spd_mb_s:.1f} MB/s" if spd_mb_s > 0 else ""
-        eta_part = f" • Còn ~{eta_s}s" if eta_s > 0 else ""
-        jobs[vid_id].update({
-            "status": "downloading",
-            "progress": ui_pct,
-            "downloaded_mb": dl_mb,
-            "total_mb": tot_mb,
-            "raw_percent": round(raw_pct, 1),
-            "speed_mb_s": spd_mb_s,
-            "eta_sec": eta_s,
-            "message": f"⚡ Đang tải 16 luồng: {size_txt}{spd_part}{eta_part}",
-        })
-
-    def _run_ydl_with_fallbacks():
-        import yt_dlp
-        last_err = None
-        if quality == "audio":
-            primary_fmt = "bestaudio[ext=m4a]/bestaudio/best"
-            merge_fmt = None
-        elif capcut_iphone_compat:
-            primary_fmt = f"bestvideo{h_expr}[vcodec^=avc1]+bestaudio[acodec^=mp4a]/bestvideo{h_expr}[vcodec^=avc1]+bestaudio/best{h_expr}[ext=mp4]/best{h_expr}/best"
-            merge_fmt = "mp4"
-        else:
-            primary_fmt = f"bestvideo{h_expr}+bestaudio[ext=m4a]/bestvideo{h_expr}+bestaudio/best{h_expr}/best"
-            merge_fmt = "mp4"
-
-        # Xây dựng danh sách chiến lược thông minh (mỗi chiến lược chỉ thử 1 lần, cập nhật % liên tục để KHÔNG BAO GIỜ đứng 4%)
-        strategies: List[Tuple[str, bool, Dict[str, Any], str]] = []
-        if is_yt:
-            if cookie_file and os.path.exists(cookie_file):
-                strategies.append((
-                    "🍪 Đang xác thực bằng Cookie YouTube thật (TV/Web)...",
-                    True,
-                    {"youtube": {"player_client": ["tv", "mweb", "web"]}},
-                    primary_fmt,
-                ))
-            # Luôn thử các client iOS / Android VR / TV Embedded KHÔNG kèm cookie (tránh xung đột cookie trên mobile client)
-            strategies.append((
-                "⚡ Đang kết nối YouTube luồng di động (iOS / Android VR)...",
-                False,
-                {"youtube": {"player_client": ["ios", "android_vr"]}},
-                primary_fmt,
-            ))
-            strategies.append((
-                "⚡ Đang kết nối YouTube luồng nhúng (TV Embedded)...",
-                False,
-                {"youtube": {"player_client": ["tv_embedded", "web_embedded"]}},
-                "best[ext=mp4]/best",
-            ))
-        else:
-            strategies.append((
-                "⚡ Đang kết nối máy chủ nguồn & đo dung lượng video...",
-                bool(cookie_file and os.path.exists(cookie_file)),
-                {},
-                primary_fmt,
-            ))
-            strategies.append((
-                "⚡ Đang thử định dạng tương thích dự phòng...",
-                bool(cookie_file and os.path.exists(cookie_file)),
-                {},
-                "best",
-            ))
-
-        step_pcts = [9, 15, 21]
-        for s_idx, (step_msg, use_ck, ext_args, fmt_str) in enumerate(strategies):
-            stream_totals.clear()
-            stream_done.clear()
-            for old_fn in os.listdir("uploads"):
-                if old_fn.startswith(f"url_{vid_id}."):
-                    try:
-                        os.remove(os.path.join("uploads", old_fn))
-                    except Exception:
-                        pass
-
-            if vid_id in jobs:
-                jobs[vid_id].update({
-                    "progress": step_pcts[min(s_idx, len(step_pcts) - 1)],
-                    "message": step_msg,
-                })
-
-            ydl_opts = {
-                "format": fmt_str,
-                "format_sort": fmt_sort,
-                "outtmpl": out_template,
-                "noplaylist": True,
-                "quiet": True,
-                "no_warnings": True,
-                "socket_timeout": 12,
-                "retries": 1,
-                "fragment_retries": 1,
-                "concurrent_fragment_downloads": 8,
-                "http_chunk_size": 8388608,
-                "buffersize": 1048576,
-                "nopart": False,
-                "geo_bypass": True,
-                "nocheckcertificate": True,
-                "http_headers": headers,
-                "progress_hooks": [_progress_hook],
-                "writesubtitles": False,
-            }
-            if has_aria2 and not is_yt:
-                ydl_opts["external_downloader"] = "aria2c"
-                ydl_opts["external_downloader_args"] = [
-                    "-x", "8", "-s", "8", "-k", "1M",
-                    "--min-split-size=1M", "--max-connection-per-server=8",
-                    "--file-allocation=none"
-                ]
-            if merge_fmt:
-                ydl_opts["merge_output_format"] = merge_fmt
-            if ext_args:
-                ydl_opts["extractor_args"] = ext_args
-            if use_ck and cookie_file and os.path.exists(cookie_file):
-                ydl_opts["cookiefile"] = cookie_file
-            if proxy_url:
-                ydl_opts["proxy"] = proxy_url
-
-            try:
-                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                    return ydl.extract_info(url, download=True)
-            except Exception as ex:
-                last_err = ex
-                continue
-
-        raise last_err or RuntimeError("Không thể tải video trực tiếp từ yt-dlp trên máy chủ Render.")
+        fmt_str = "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best"
 
     try:
-        info = None
-        ext_res = None
-        try:
-            info = _run_ydl_with_fallbacks()
-        except Exception as ydl_err:
-            if is_yt:
-                ext_res = _download_youtube_via_external_resolvers(url, vid_id, quality, h_cap, proxy_url=proxy_url)
-            if not ext_res:
-                raise ydl_err
-
-        if ext_res:
-            ext_path, title, duration = ext_res
-            info = {"title": title, "duration": duration}
-        else:
-            title = (info.get("title") if isinstance(info, dict) else None) or f"Video_{vid_id}"
-            duration = (info.get("duration") if isinstance(info, dict) else 0) or 0
+        import yt_dlp
+        ydl_opts = {
+            "format": fmt_str,
+            "merge_output_format": "mp4",
+            "outtmpl": out_template,
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "socket_timeout": 25,
+            "writesubtitles": True,
+            "subtitleslangs": ["zh-Hans", "zh-CN", "zh", "en", "vi"],
+            "subtitlesformat": "srt/vtt/best",
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            title = info.get("title") or f"Video_{vid_id}"
+            duration = info.get("duration") or 0
 
         downloaded_path = None
         sub_text = ""
-        media_exts = (".mp4", ".mkv", ".webm", ".mov", ".ts", ".flv", ".m4a", ".mp3", ".opus", ".ogg", ".wav")
-        candidates_found = []
         for fname in os.listdir("uploads"):
             if fname.startswith(f"url_{vid_id}."):
                 fpath = os.path.join("uploads", fname)
-                low_f = fname.lower()
-                if low_f.endswith(media_exts) and not low_f.endswith(".part"):
-                    candidates_found.append(fpath)
-                elif low_f.endswith((".srt", ".vtt")) and not sub_text:
+                if fname.endswith((".mp4", ".mkv", ".webm", ".mov")):
+                    downloaded_path = fpath
+                elif fname.endswith((".srt", ".vtt")) and not sub_text:
                     try:
                         with open(fpath, "r", encoding="utf-8", errors="ignore") as sf:
                             sub_text = sf.read()
                     except Exception:
                         pass
 
-        if candidates_found:
-            candidates_found.sort(key=lambda p: os.path.getsize(p) if os.path.exists(p) else 0, reverse=True)
-            downloaded_path = candidates_found[0]
-
         if not downloaded_path or not os.path.exists(downloaded_path):
-            jobs[vid_id].update({
-                "status": "error",
-                "message": "Nền tảng nguồn từ chối trả về tệp video. Hãy thử dán link khác, cài YT_DLP_COOKIES hoặc chọn file từ máy.",
-            })
-            return
+            return JSONResponse({"error": "Không thể lưu video từ đường link này."}, status_code=500)
 
-        cur_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2)
-        jobs[vid_id].update({
-            "progress": 93,
-            "downloaded_mb": cur_mb,
-            "total_mb": max(cur_mb, float(jobs[vid_id].get("total_mb") or cur_mb)),
-            "message": f"⚙️ Đang đóng gói MP4 siêu tốc ({cur_mb:.1f} MB)...",
-        })
-
-        if quality == "audio":
-            final_audio = os.path.join("uploads", f"url_{vid_id}_audio.mp3")
-            if not downloaded_path.lower().endswith(".mp3"):
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", downloaded_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", final_audio],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-                try:
-                    os.remove(downloaded_path)
-                except Exception:
-                    pass
-                downloaded_path = final_audio
-        elif capcut_iphone_compat:
-            v_cod, a_cod, _ = get_media_codecs(downloaded_path)
-            is_h264 = v_cod in ("h264", "avc1")
-            is_aac = a_cod in ("aac", "mp4a", "")
-            is_mp4_ext = downloaded_path.lower().endswith(".mp4")
-
-            if is_h264 and (not is_mp4_ext or not is_aac):
-                final_mp4 = os.path.join("uploads", f"url_{vid_id}_h264.mp4")
-                try:
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y", "-i", downloaded_path,
-                            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                            "-movflags", "+faststart", final_mp4
-                        ],
-                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                    if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
-                        try:
-                            os.remove(downloaded_path)
-                        except Exception:
-                            pass
-                        downloaded_path = final_mp4
-                except Exception:
-                    pass
-            elif not is_h264:
-                jobs[vid_id]["message"] = f"📱 Đang chuyển chuẩn H.264 tương thích iPhone/CapCut ({cur_mb:.1f} MB)..."
-                final_mp4 = os.path.join("uploads", f"url_{vid_id}_h264.mp4")
-                src_w_c, src_h_c, _ = get_video_resolution(downloaded_path)
-                vf_compat = []
-                if IS_CLOUD_LOW_RAM and max(src_w_c, src_h_c) > 1280:
-                    vf_compat = ["-vf", "scale='if(gte(iw,ih),1280,-2)':'if(gte(iw,ih),-2,1280)':flags=fast_bilinear"]
-                try:
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y", "-i", downloaded_path,
-                            *vf_compat,
-                            *BEST_H264_ARGS, "-pix_fmt", "yuv420p",
-                            "-c:a", "aac", "-b:a", "192k",
-                            "-movflags", "+faststart", final_mp4
-                        ],
-                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                    if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
-                        try:
-                            os.remove(downloaded_path)
-                        except Exception:
-                            pass
-                        downloaded_path = final_mp4
-                except Exception:
-                    try:
-                        subprocess.run(
-                            [
-                                "ffmpeg", "-y", "-i", downloaded_path,
-                                *vf_compat,
-                                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-                                "-threads", FFMPEG_THREADS, "-crf", "22",
-                                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final_mp4
-                            ],
-                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                        )
-                        if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
-                            try:
-                                os.remove(downloaded_path)
-                            except Exception:
-                                pass
-                            downloaded_path = final_mp4
-                    except Exception:
-                        pass
-        elif not downloaded_path.lower().endswith(".mp4"):
-            final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
-            remux_ok = False
-            try:
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y", "-i", downloaded_path,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-movflags", "+faststart", final_mp4
-                    ],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-                if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
-                    remux_ok = True
-            except Exception:
-                remux_ok = False
-
-            if remux_ok:
-                try:
-                    os.remove(downloaded_path)
-                except Exception:
-                    pass
-                downloaded_path = final_mp4
-            else:
-                _, src_h_chk, _ = get_video_resolution(downloaded_path)
-                if src_h_chk <= 1080 and not downloaded_path.lower().endswith(".webm"):
-                    try:
-                        subprocess.run(
-                            [
-                                "ffmpeg", "-y", "-i", downloaded_path,
-                                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-                                "-threads", FFMPEG_THREADS, "-crf", "21",
-                                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final_mp4
-                            ],
-                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                        )
-                        if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
-                            try:
-                                os.remove(downloaded_path)
-                            except Exception:
-                                pass
-                            downloaded_path = final_mp4
-                    except Exception:
-                        pass
+        final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
+        if not downloaded_path.endswith(".mp4"):
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "copy", "-c:a", "aac", final_mp4],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            os.remove(downloaded_path)
+            downloaded_path = final_mp4
 
         actual_dur = duration or get_media_duration(downloaded_path)
-        if quality == "audio":
-            w, h, res_label, codec_label = 0, 0, "MP3 192kbps", "MP3"
-        else:
-            w, h, base_res_lbl = get_video_resolution(downloaded_path)
-            v_c, _, c_lbl = get_media_codecs(downloaded_path)
-            codec_label = f"{c_lbl} (CapCut/iPhone)" if v_c in ("h264", "avc1") else c_lbl
-            res_label = f"{base_res_lbl} • {c_lbl}"
-        size_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2) if os.path.exists(downloaded_path) else 0.0
-        rel_url = "/" + downloaded_path.replace(chr(92), "/")
+        rel_url = "/" + downloaded_path.replace("\\", "/")
 
         fetched_videos[vid_id] = {
             "path": downloaded_path,
             "title": title,
             "url": rel_url,
             "duration": round(float(actual_dur), 1),
-            "resolution_label": res_label,
-            "codec_label": codec_label,
-            "size_mb": size_mb,
             "auto_sub": sub_text,
         }
-        res_payload = {
-            "status": "done",
-            "progress": 100,
-            "raw_percent": 100.0,
-            "downloaded_mb": size_mb,
-            "total_mb": size_mb,
+        return JSONResponse({
             "fetched_id": vid_id,
-            "path": downloaded_path,
             "title": title,
             "video_url": rel_url,
             "duration": round(float(actual_dur), 1),
-            "width": w,
-            "height": h,
-            "resolution_label": res_label,
-            "codec_label": codec_label,
-            "capcut_iphone_compat": capcut_iphone_compat,
-            "size_mb": size_mb,
             "has_auto_sub": bool(sub_text.strip()),
-            "message": f"✅ Tải hoàn tất: {size_mb:.2f} MB ({res_label})",
-        }
-        _FETCH_URL_CACHE[cache_sig] = dict(res_payload)
-        if len(_FETCH_URL_CACHE) > 30:
-            _FETCH_URL_CACHE.pop(next(iter(_FETCH_URL_CACHE)))
-        jobs[vid_id].update(res_payload)
-    except Exception as e:
-        err_msg = str(e)
-        low_err = err_msg.lower()
-        if "sign in to confirm" in low_err or "bot" in low_err or "cookies" in low_err or "login required" in low_err or "authentication" in low_err:
-            friendly = (
-                "YouTube đang chặn IP máy chủ Render (yêu cầu xác minh không phải bot). "
-                "Hãy dán file cookies.txt YouTube thật vào biến YT_DLP_COOKIES trên Render (để không bị mất sau khi Deploy), "
-                "hoặc bấm nút tải nhanh trên trình duyệt máy bạn bên dưới rồi chọn file vào phòng thu!"
-            )
-        elif "403" in low_err or "forbidden" in low_err or "blocked" in low_err or "unavailable" in low_err:
-            friendly = (
-                "Nền tảng nguồn đang chặn luồng tải từ IP máy chủ đám mây Render cho video này. "
-                "Hãy dùng nguồn Bilibili / Dailymotion hoặc tải file về máy rồi nạp thẳng vào phòng thu!"
-            )
-        else:
-            friendly = f"Không tải được video từ link ({err_msg[:150]}). Hãy thử hạ mức chất lượng hoặc tải về máy rồi nạp vào phòng thu."
-        jobs[vid_id].update({
-            "status": "error",
-            "failed_url": url,
-            "is_yt_blocked": bool(is_yt),
-            "message": friendly,
         })
-
-
-@app.post("/api/fetch-url/start")
-async def start_fetch_video_from_url(background_tasks: BackgroundTasks, payload: Dict[str, Any] = Body(...)):
-    """Khởi chạy tác vụ tải video HyperSpeed 16 Luồng nền và trả về `fetch_job_id` để theo dõi MB & % trực tiếp."""
-    url = str(payload.get("url", "")).strip()
-    quality = str(payload.get("quality", "4k")).strip().lower()
-    raw_compat = payload.get("capcut_iphone_compat", True)
-    capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
-    if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
-
-    vid_id = str(uuid.uuid4())[:8]
-    jobs[vid_id] = {
-        "job_id": vid_id,
-        "kind": "fetch_url",
-        "status": "downloading",
-        "progress": 4,
-        "raw_percent": 0.0,
-        "downloaded_mb": 0.0,
-        "total_mb": 0.0,
-        "speed_mb_s": 0.0,
-        "eta_sec": 0,
-        "title": "Đang kết nối 16 luồng tải...",
-        "message": "⚡ Đang kết nối 16 luồng tải siêu tốc...",
-    }
-    background_tasks.add_task(_execute_fetch_url_pipeline, vid_id, url, quality, capcut_iphone_compat)
-    return JSONResponse({"fetch_job_id": vid_id, "status": "downloading"})
-
-
-@app.post("/api/fetch-url/browser-candidates")
-async def get_browser_relay_candidates(payload: Dict[str, Any] = Body(...)):
-    """Lấy danh sách link luồng trực tiếp để trình duyệt người dùng (IP mạng nhà sạch) tự tải 1 chạm."""
-    url = str(payload.get("url", "")).strip()
-    quality = str(payload.get("quality", "4k")).strip().lower()
-    height_cap_map = {
-        "max": None, "8k": None, "best": None,
-        "4k": 2160, "2160p": 2160, "uhd": 2160,
-        "2k": 1440, "1440p": 1440, "qhd": 1440,
-        "1080p": 1080, "720p": 720,
-    }
-    h_cap = height_cap_map.get(quality, 1080)
-    data = await asyncio.to_thread(_resolve_youtube_browser_candidates, url, quality, h_cap)
-    return JSONResponse(data)
-
-
-@app.post("/api/fetch-url/client-upload")
-async def register_browser_fetched_video(
-    file: UploadFile = File(...),
-    title: str = Form("Video_YouTube"),
-):
-    """Nhận tệp MP4 do trình duyệt người dùng tải qua IP mạng nhà và đăng ký ngay vào phòng thu."""
-    _cleanup_old_fetched_files(max_keep=12)
-    vid_id = str(uuid.uuid4())[:8]
-    ext = os.path.splitext(file.filename or ".mp4")[1] or ".mp4"
-    if ext.lower() not in (".mp4", ".webm", ".mkv", ".mov", ".m4a", ".mp3"):
-        ext = ".mp4"
-    dest_path = os.path.join("uploads", f"url_{vid_id}{ext}")
-    with open(dest_path, "wb") as out_f:
-        shutil.copyfileobj(file.file, out_f)
-
-    size_mb = round(os.path.getsize(dest_path) / (1024 * 1024), 2) if os.path.exists(dest_path) else 0.0
-    actual_dur = get_media_duration(dest_path)
-    w, h, base_res_lbl = get_video_resolution(dest_path)
-    v_c, _, c_lbl = get_media_codecs(dest_path)
-    codec_label = f"{c_lbl} (CapCut/iPhone)" if v_c in ("h264", "avc1") else c_lbl
-    res_label = f"{base_res_lbl} • {c_lbl}"
-    rel_url = "/" + dest_path.replace(chr(92), "/")
-    clean_title = str(title or "").strip()[:120] or f"Video_{vid_id}"
-
-    fetched_videos[vid_id] = {
-        "path": dest_path,
-        "title": clean_title,
-        "url": rel_url,
-        "duration": round(float(actual_dur), 1),
-        "resolution_label": res_label,
-        "codec_label": codec_label,
-        "size_mb": size_mb,
-        "auto_sub": "",
-    }
-    return JSONResponse({
-        "fetched_id": vid_id,
-        "title": clean_title,
-        "video_url": rel_url,
-        "duration": round(float(actual_dur), 1),
-        "width": w,
-        "height": h,
-        "resolution_label": res_label,
-        "codec_label": codec_label,
-        "size_mb": size_mb,
-    })
-
-
-@app.post("/api/fetch-url")
-async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
-    """Giữ tương thích đồng bộ nếu client gọi trực tiếp `/api/fetch-url`."""
-    url = str(payload.get("url", "")).strip()
-    quality = str(payload.get("quality", "4k")).strip().lower()
-    raw_compat = payload.get("capcut_iphone_compat", True)
-    capcut_iphone_compat = str(raw_compat).strip().lower() not in ("false", "0", "no", "off")
-    if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
-
-    vid_id = str(uuid.uuid4())[:8]
-    jobs[vid_id] = {
-        "job_id": vid_id,
-        "kind": "fetch_url",
-        "status": "downloading",
-        "progress": 4,
-        "raw_percent": 0.0,
-        "downloaded_mb": 0.0,
-        "total_mb": 0.0,
-        "title": "Đang tải video...",
-        "message": "⚡ Đang tải video...",
-    }
-    await asyncio.to_thread(_execute_fetch_url_pipeline, vid_id, url, quality, capcut_iphone_compat)
-    res = jobs.pop(vid_id, {})
-    if res.get("status") != "done":
-        return JSONResponse({"error": res.get("message") or "Không tải được video từ link"}, status_code=400)
-    return JSONResponse({
-        "fetched_id": res["fetched_id"],
-        "title": res["title"],
-        "video_url": res["video_url"],
-        "duration": res["duration"],
-        "width": res["width"],
-        "height": res["height"],
-        "resolution_label": res["resolution_label"],
-        "codec_label": res["codec_label"],
-        "capcut_iphone_compat": res["capcut_iphone_compat"],
-        "size_mb": res["size_mb"],
-        "has_auto_sub": res["has_auto_sub"],
-    })
+    except Exception as e:
+        return JSONResponse(
+            {"error": f"Không tải được video từ link ({str(e)}). Hãy thử link YouTube, Bilibili, TikTok hoặc tải file MP4 từ máy."},
+            status_code=400
+        )
 
 
 @app.post("/api/auto-dub")
 async def start_auto_dub(
-    request: Request,
     background_tasks: BackgroundTasks,
-    api_key: str = Form(""),
+    api_key: str = Form(...),
     groq_api_key: str = Form(""),
     video: Optional[UploadFile] = File(None),
     srt_file: Optional[UploadFile] = File(None),
@@ -5663,7 +2512,7 @@ async def start_auto_dub(
     style: str = Form("auto"),
     source_lang: str = Form("auto"),
     target_lang: str = Form("vi"),
-    voiceover_gender: str = Form("vi_hh3d_nam"),
+    voiceover_gender: str = Form("auto"),
     asr_engine: str = Form("auto"),
     whisper_size: str = Form("small"),
     gemini_model: str = Form("gemini-3.5-flash-lite"),
@@ -5689,16 +2538,6 @@ async def start_auto_dub(
     trim_start: float = Form(0.0),
     trim_end: float = Form(0.0),
 ):
-    sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize = resolve_system_api_keys(api_key, groq_api_key)
-    if not sys_g_key and not sys_q_key:
-        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI. Vui lòng liên hệ Quản trị viên!"}, status_code=400)
-    if not gemini_model or gemini_model.strip() in ("gemini-2.5-flash", "gemini-3.5-flash-lite"):
-        gemini_model = sys_model
-    if not asr_engine or asr_engine == "auto":
-        asr_engine = sys_asr
-    if not whisper_size or whisper_size == "small":
-        whisper_size = sys_wsize
-
     job_id = str(uuid.uuid4())[:8]
     provided_srt = ""
 
@@ -5756,222 +2595,27 @@ async def start_auto_dub(
     }
 
     jobs[job_id] = {
-        "job_id": job_id,
-        "owner": getattr(request.state, "username", ""),
-        "started_at": time.strftime("%H:%M:%S"),
         "status": "processing",
         "progress": 4,
         "step": 1,
         "title": title,
-        "message": "Đang khởi chạy phòng thu xử lý ngầm thông minh...",
+        "message": "Đang khởi chạy CineDub Pro Max v6 Pipeline...",
         "original_url": original_url,
         "settings": settings,
         "logs": [],
     }
-    add_log(job_id, f"Khởi tạo tác vụ chạy ngầm '{title}' (Chế độ: {mode}, ASR: {asr_engine}).")
-    persist_job_snapshot(job_id)
+    add_log(job_id, f"Khởi tạo dự án '{title}' (Chế độ: {mode}, ASR: {asr_engine}).")
 
-    q_pos = enqueue_dubbing_task(
+    background_tasks.add_task(
+        full_ai_pipeline,
         job_id,
         input_path,
-        sys_g_key,
-        sys_q_key,
+        api_key.strip(),
+        groq_api_key.strip(),
         settings,
         provided_srt,
     )
-    return JSONResponse({
-        "job_id": job_id,
-        "status": jobs[job_id].get("status", "processing"),
-        "queue_pos": jobs[job_id].get("queue_pos", 0),
-    })
-
-
-@app.post("/api/auto-dub-batch")
-async def start_auto_dub_batch(
-    request: Request,
-    api_key: str = Form(""),
-    groq_api_key: str = Form(""),
-    videos: Optional[List[UploadFile]] = File(None),
-    fetched_ids_json: str = Form("[]"),
-    mode: str = Form("voiceover"),
-    style: str = Form("review"),
-    source_lang: str = Form("auto"),
-    target_lang: str = Form("vi"),
-    voiceover_gender: str = Form("vi_hh3d_nam"),
-    asr_engine: str = Form("auto"),
-    whisper_size: str = Form("small"),
-    gemini_model: str = Form("gemini-3.5-flash-lite"),
-    idle_vol: float = Form(80.0),
-    duck_vol: float = Form(14.0),
-    broadcast_eq: bool = Form(True),
-    use_demucs: bool = Form(False),
-    burn_subtitles: bool = Form(False),
-    blur_orig_sub: bool = Form(False),
-    vertical_shorts: bool = Form(False),
-    strict_lip_sync: bool = Form(True),
-    global_speed: float = Form(1.15),
-    turbo_speed: bool = Form(True),
-    watermark_text: str = Form(""),
-    bgm_preset: str = Form("none"),
-    bgm_vol: float = Form(18.0),
-    auto_highlight: bool = Form(False),
-    sub_style: str = Form("white"),
-    sub_size: int = Form(20),
-    sub_margin: int = Form(24),
-    glossary: str = Form(""),
-):
-    """
-    Hàng Đợi Thuyết Minh Nhiều Video Tự Động (v18.5 Batch Queue):
-    - Nhận đồng thời nhiều file video tải lên từ máy và/hoặc nhiều video đã tải từ link/Kho Phim.
-    - Xếp vào hàng đợi chạy tuần tự trên máy chủ (chống tràn RAM 512MB) và tự lưu hết vào Kết Quả Đã Tạo.
-    """
-    sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize = resolve_system_api_keys(api_key, groq_api_key)
-    if not sys_g_key and not sys_q_key:
-        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI. Vui lòng liên hệ Quản trị viên!"}, status_code=400)
-    if not gemini_model or gemini_model.strip() in ("gemini-2.5-flash", "gemini-3.5-flash-lite"):
-        gemini_model = sys_model
-    if not asr_engine or asr_engine == "auto":
-        asr_engine = sys_asr
-    if not whisper_size or whisper_size == "small":
-        whisper_size = sys_wsize
-
-    try:
-        fetched_ids = json.loads(fetched_ids_json or "[]")
-        if not isinstance(fetched_ids, list):
-            fetched_ids = []
-    except Exception:
-        fetched_ids = []
-
-    sources_to_queue: List[Dict[str, Any]] = []
-    for fid in fetched_ids:
-        fid_s = str(fid).strip()
-        if fid_s and fid_s in fetched_videos:
-            finfo = fetched_videos[fid_s]
-            sources_to_queue.append({
-                "path": finfo["path"],
-                "original_url": finfo["url"],
-                "title": finfo["title"],
-                "auto_sub": "",
-            })
-
-    if videos:
-        for vf in videos:
-            if not vf or not vf.filename:
-                continue
-            tmp_jid = str(uuid.uuid4())[:8]
-            ext = os.path.splitext(vf.filename or ".mp4")[1] or ".mp4"
-            in_path = os.path.join("uploads", f"{tmp_jid}{ext}")
-            with open(in_path, "wb") as out_f:
-                shutil.copyfileobj(vf.file, out_f)
-            sources_to_queue.append({
-                "job_id": tmp_jid,
-                "path": in_path,
-                "original_url": f"/uploads/{tmp_jid}{ext}",
-                "title": os.path.splitext(vf.filename)[0] or f"Video_{tmp_jid}",
-                "auto_sub": "",
-            })
-
-    if not sources_to_queue:
-        return JSONResponse({"error": "Chưa có video nào trong hàng đợi! Hãy chọn ít nhất 1 video."}, status_code=400)
-
-    batch_id = "q_" + str(uuid.uuid4())[:6]
-    owner_name = getattr(request.state, "username", "")
-    created_jobs = []
-    total_batch = len(sources_to_queue)
-
-    for idx_b, src in enumerate(sources_to_queue, start=1):
-        jid = src.get("job_id") or str(uuid.uuid4())[:8]
-        settings = {
-            "mode": mode,
-            "style": style,
-            "source_lang": source_lang,
-            "target_lang": target_lang,
-            "voiceover_gender": voiceover_gender,
-            "asr_engine": asr_engine,
-            "whisper_size": whisper_size,
-            "gemini_model": gemini_model.strip() or "gemini-3.5-flash-lite",
-            "review_before_render": False,  # Hàng đợi luôn tự xuất hoàn chỉnh & tự lưu vào Kết Quả Đã Tạo
-            "idle_vol": idle_vol,
-            "duck_vol": duck_vol,
-            "broadcast_eq": broadcast_eq,
-            "use_demucs": use_demucs,
-            "burn_subtitles": burn_subtitles,
-            "blur_orig_sub": blur_orig_sub,
-            "vertical_shorts": vertical_shorts,
-            "strict_lip_sync": strict_lip_sync,
-            "global_speed": global_speed,
-            "turbo_speed": turbo_speed,
-            "watermark_text": watermark_text,
-            "bgm_preset": bgm_preset,
-            "bgm_vol": bgm_vol,
-            "auto_highlight": auto_highlight,
-            "sub_style": sub_style,
-            "sub_size": sub_size,
-            "sub_margin": sub_margin,
-            "glossary": glossary,
-            "trim_start": 0.0,
-            "trim_end": 0.0,
-        }
-
-        jobs[jid] = {
-            "job_id": jid,
-            "batch_id": batch_id,
-            "batch_index": idx_b,
-            "batch_total": total_batch,
-            "owner": owner_name,
-            "started_at": time.strftime("%H:%M:%S"),
-            "status": "queued",
-            "queue_pos": idx_b,
-            "progress": 2,
-            "step": 0,
-            "title": src["title"],
-            "message": f"🕒 Đã xếp vào hàng đợi ({idx_b}/{total_batch}) — Tự động chạy nối tiếp...",
-            "original_url": src["original_url"],
-            "settings": settings,
-            "logs": [],
-        }
-        add_log(jid, f"📋 Đã đưa vào hàng đợi ({idx_b}/{total_batch}): '{src['title']}'.")
-        persist_job_snapshot(jid)
-
-        enqueue_dubbing_task(
-            jid,
-            src["path"],
-            sys_g_key,
-            sys_q_key,
-            settings,
-            src.get("auto_sub", ""),
-        )
-        created_jobs.append({
-            "job_id": jid,
-            "title": src["title"],
-            "status": jobs[jid].get("status", "queued"),
-            "queue_pos": jobs[jid].get("queue_pos", idx_b),
-        })
-
-    return JSONResponse({
-        "batch_id": batch_id,
-        "count": len(created_jobs),
-        "job_ids": [x["job_id"] for x in created_jobs],
-        "jobs": created_jobs,
-    })
-
-
-@app.post("/api/jobs/{job_id}/cancel")
-async def api_cancel_queued_job(request: Request, job_id: str):
-    actor = getattr(request.state, "username", "")
-    is_adm = bool((getattr(request.state, "user", {}) or {}).get("is_admin", False))
-    j = jobs.get(job_id)
-    if not j:
-        return JSONResponse({"error": "Không tìm thấy tác vụ trong hàng đợi."}, status_code=404)
-    owner = str(j.get("owner") or "")
-    if actor and owner and owner != actor and not is_adm:
-        return JSONResponse({"error": "Bạn không có quyền hủy tác vụ này."}, status_code=403)
-    if j.get("status") != "queued":
-        return JSONResponse({"error": "Video này đang xử lý hoặc đã xong nên không thể gỡ khỏi hàng đợi."}, status_code=400)
-    ok = cancel_queued_job(job_id)
-    if not ok:
-        return JSONResponse({"error": "Không thể hủy tác vụ (đã bắt đầu chạy)."}, status_code=400)
-    return JSONResponse({"ok": True, "job_id": job_id})
+    return JSONResponse({"job_id": job_id})
 
 
 @app.post("/api/rerender/{job_id}")
@@ -5981,34 +2625,13 @@ async def rerender_job(
     payload: Dict[str, Any] = Body(...),
 ):
     if job_id not in jobs:
-        # Tự phục hồi thông tin dự án từ snapshot đĩa hoặc lịch sử Kết Quả Đã Tạo sau khi khởi động lại
-        snap = load_job_snapshot(job_id)
-        if not snap:
-            for p in load_projects_history():
-                if str(p.get("job_id") or "") == str(job_id):
-                    snap = dict(p)
-                    break
-        if not snap:
-            return JSONResponse({"error": "Không tìm thấy dự án"}, status_code=404)
-        orig_u = str(snap.get("original_url") or "")
-        rec_video = ""
-        if orig_u.startswith("/uploads/"):
-            cand_v = os.path.join("uploads", os.path.basename(orig_u.split("?", 1)[0]))
-            if os.path.isfile(cand_v):
-                rec_video = cand_v
-        jobs[job_id] = {
-            **snap,
-            "job_id": job_id,
-            "video_path": rec_video,
-            "cache_dir": os.path.join("cache", job_id),
-            "logs": snap.get("logs") or [],
-        }
+        return JSONResponse({"error": "Không tìm thấy dự án"}, status_code=404)
 
     job = jobs[job_id]
     video_path = job.get("video_path")
-    cache_dir = job.get("cache_dir") or os.path.join("cache", job_id)
+    cache_dir = job.get("cache_dir")
     if not video_path or not os.path.exists(video_path):
-        return JSONResponse({"error": "File video gốc không còn tồn tại trên máy chủ để xuất lại."}, status_code=400)
+        return JSONResponse({"error": "File gốc không còn tồn tại"}, status_code=400)
 
     updated_script = payload.get("script", job.get("script"))
     updated_settings = payload.get("settings", job.get("settings"))
@@ -6019,110 +2642,18 @@ async def rerender_job(
         "step": 3,
         "message": "Đang tạo giọng đọc phòng thu & xuất bản video..."
     })
-    add_log(job_id, "Bắt đầu xuất lại video chạy ngầm từ kịch bản đã chỉnh sửa...")
-    persist_job_snapshot(job_id)
+    add_log(job_id, "Bắt đầu xuất lại video từ kịch bản đã chỉnh sửa...")
 
-    enqueue_rerender_task(job_id, video_path, updated_script, updated_settings, cache_dir)
-    return JSONResponse({"job_id": job_id, "status": jobs[job_id].get("status", "processing")})
-
-
-@app.get("/api/jobs/active")
-async def get_active_background_jobs(request: Request):
-    """Trả về toàn bộ hàng đợi (đang xử lý + đang chờ + vừa hoàn tất) của người dùng."""
-    actor = getattr(request.state, "username", "")
-    is_adm = bool((getattr(request.state, "user", {}) or {}).get("is_admin", False))
-    active_list = []
-    recent_done = []
-    recent_errors = []
-
-    for jid, j in list(jobs.items()):
-        owner = str(j.get("owner") or "")
-        if actor and owner and owner != actor and not is_adm:
-            continue
-        st = j.get("status", "processing")
-        if st == "cancelled":
-            continue
-        item = {
-            "job_id": jid,
-            "batch_id": j.get("batch_id", ""),
-            "queue_pos": int(j.get("queue_pos") or 0),
-            "title": j.get("title", f"Dự án {jid}"),
-            "status": st,
-            "progress": int(j.get("progress") or 0),
-            "message": j.get("message", ""),
-            "started_at": j.get("started_at", ""),
-            "video_url": j.get("video_url", ""),
-            "audio_url": j.get("audio_url", ""),
-            "srt_url": j.get("srt_url", ""),
-        }
-        if st in ("processing", "queued", "review"):
-            active_list.append(item)
-        elif st == "done":
-            recent_done.append(item)
-        elif st == "error":
-            recent_errors.append(item)
-
-    rank_map = {"processing": 0, "review": 1, "queued": 2}
-    active_list.sort(key=lambda x: (rank_map.get(x["status"], 9), x["queue_pos"]))
-
-    return JSONResponse({
-        "active_jobs": active_list,
-        "recent_done": recent_done[-12:][::-1],
-        "recent_errors": recent_errors[-5:][::-1],
-        "counts": {
-            "processing": sum(1 for x in active_list if x["status"] == "processing"),
-            "queued": sum(1 for x in active_list if x["status"] == "queued"),
-            "done": len(recent_done),
-        },
-    })
+    background_tasks.add_task(render_from_script, job_id, video_path, updated_script, updated_settings, cache_dir)
+    return JSONResponse({"job_id": job_id, "status": "rerendering"})
 
 
 @app.get("/api/status/{job_id}")
 async def get_job_status(job_id: str):
-    if job_id in jobs:
-        safe_view = {k: v for k, v in jobs[job_id].items() if k not in ("video_path", "cache_dir", "_last_snap_ts")}
-        safe_view["job_id"] = job_id
-        return JSONResponse(safe_view)
-
-    # Fallback 1: Đọc ảnh chụp trạng thái đã lưu trên đĩa (phục hồi cả kịch bản sau khi người dùng rời tab lâu)
-    snap = load_job_snapshot(job_id)
-    if snap:
-        # Nếu container vừa restart khi đang processing, kiểm tra xem file đã kịp lưu vào lịch sử chưa
-        if snap.get("status") == "processing":
-            for p in load_projects_history():
-                if p.get("job_id") == job_id:
-                    snap.update({
-                        "status": "done",
-                        "progress": 100,
-                        "message": "Đã hoàn tất & tự động lưu vào Kết Quả Đã Tạo!",
-                        "video_url": p.get("video_url", ""),
-                        "audio_url": p.get("audio_url", ""),
-                        "srt_url": p.get("srt_url", ""),
-                        "original_url": p.get("original_url", ""),
-                    })
-                    break
-        return JSONResponse(snap)
-
-    # Fallback 2: Tìm trực tiếp trong Kết Quả Đã Tạo (projects_history.json)
-    for p in load_projects_history():
-        if p.get("job_id") == job_id:
-            return JSONResponse({
-                "job_id": job_id,
-                "status": "done",
-                "progress": 100,
-                "step": 4,
-                "title": p.get("title", f"Dự án {job_id}"),
-                "message": "Video đã hoàn tất và tự động lưu vào Kết Quả Đã Tạo!",
-                "video_url": p.get("video_url", ""),
-                "original_url": p.get("original_url", ""),
-                "audio_url": p.get("audio_url", ""),
-                "srt_url": p.get("srt_url", ""),
-                "duration": p.get("duration", 0),
-                "script": {"characters": {}, "dialogues": [], "genre": p.get("genre", "Phim Tiếng Việt")},
-                "meta": {"asr_engine": "Auto Saved", "dialogue_count": p.get("dialogue_count", 0)},
-            })
-
-    return JSONResponse({"status": "not_found"}, status_code=404)
+    if job_id not in jobs:
+        return JSONResponse({"status": "not_found"}, status_code=404)
+    safe_view = {k: v for k, v in jobs[job_id].items() if k not in ("video_path", "cache_dir")}
+    return JSONResponse(safe_view)
 
 
 @app.get("/api/projects")
@@ -6130,263 +2661,27 @@ async def list_projects():
     return JSONResponse(load_projects_history())
 
 
-def _safe_zip_filename(name: str, fallback: str = "video") -> str:
-    cleaned = re.sub(r'[\\/:*?"<>|\r\n\t]+', "_", str(name or "").strip())
-    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ._")
-    return (cleaned[:70] or fallback)
-
-
-def _resolve_output_file_safe(rel_url: str) -> Optional[str]:
-    if not rel_url or not isinstance(rel_url, str):
-        return None
-    base = os.path.basename(rel_url.split("?", 1)[0])
-    if not base:
-        return None
-    out_root = os.path.abspath("outputs")
-    cand = os.path.abspath(os.path.join(out_root, base))
-    if not cand.startswith(out_root + os.sep):
-        return None
-    return cand if os.path.isfile(cand) else None
-
-
-def _cleanup_old_batch_zips(keep_latest: int = 3):
-    try:
-        zips = []
-        for fn in os.listdir("outputs"):
-            if fn.startswith("QuangTMStudio_Batch_") and fn.endswith(".zip"):
-                fp = os.path.join("outputs", fn)
-                if os.path.isfile(fp):
-                    zips.append((os.path.getmtime(fp), fp))
-        zips.sort(reverse=True)
-        for _, old_fp in zips[keep_latest:]:
-            try:
-                os.remove(old_fp)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
-@app.post("/api/projects/download-zip")
-async def api_projects_download_zip(payload: Dict[str, Any] = Body(...)):
-    """
-    Đóng gói hàng loạt các video đã hoàn thành trong Kết Quả Đã Tạo thành 1 tệp ZIP duy nhất:
-    - Dùng ZIP_STORED (không nén lại video MP4 đã nén sẵn) để đóng gói cực nhanh (~0.1s) và tiết kiệm RAM trên Render 512MB.
-    - Hỗ trợ tùy chọn kèm file âm thanh MP3 và phụ đề SRT.
-    """
-    raw_ids = payload.get("job_ids")
-    req_ids = [str(x).strip() for x in raw_ids if str(x).strip()] if isinstance(raw_ids, list) else []
-    include_mp3 = bool(payload.get("include_mp3", False))
-    include_srt = bool(payload.get("include_srt", True))
-
-    history = load_projects_history()
-    if not history:
-        return JSONResponse({"error": "Chưa có video nào hoàn thành trong Kết Quả Đã Tạo!"}, status_code=400)
-
-    if req_ids:
-        req_set = set(req_ids)
-        selected = [p for p in history if str(p.get("job_id") or "") in req_set]
-    else:
-        selected = list(history)
-
-    if not selected:
-        return JSONResponse({"error": "Không tìm thấy video phù hợp để đóng gói ZIP."}, status_code=404)
-
-    _cleanup_old_batch_zips(keep_latest=2)
-
-    ts_label = time.strftime("%Y%m%d_%H%M%S")
-    uid = str(uuid.uuid4())[:6]
-    zip_filename = f"QuangTMStudio_Batch_{ts_label}_{uid}.zip"
-    zip_path = os.path.join("outputs", zip_filename)
-
-    def _build_zip_file():
-        used_arcnames = set()
-        video_cnt = 0
-        file_cnt = 0
-
-        def unique_arc(stem: str, ext: str) -> str:
-            cand = f"{stem}{ext}"
-            n = 2
-            while cand.lower() in used_arcnames:
-                cand = f"{stem}_{n}{ext}"
-                n += 1
-            used_arcnames.add(cand.lower())
-            return cand
-
-        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
-            for idx, proj in enumerate(selected, start=1):
-                jid = str(proj.get("job_id") or f"job{idx}")
-                stem = f"{idx:02d}_{_safe_zip_filename(proj.get('title') or jid, f'video_{idx}')}"
-
-                vid_fp = _resolve_output_file_safe(proj.get("video_url", ""))
-                if vid_fp:
-                    zf.write(vid_fp, arcname=unique_arc(stem, os.path.splitext(vid_fp)[1] or ".mp4"))
-                    video_cnt += 1
-                    file_cnt += 1
-
-                if include_mp3:
-                    aud_fp = _resolve_output_file_safe(proj.get("audio_url", ""))
-                    if aud_fp:
-                        zf.write(aud_fp, arcname=unique_arc(stem, os.path.splitext(aud_fp)[1] or ".mp3"))
-                        file_cnt += 1
-
-                if include_srt:
-                    srt_fp = os.path.join("outputs", f"sub_{jid}.srt")
-                    if os.path.isfile(srt_fp):
-                        zf.write(srt_fp, arcname=unique_arc(stem, ".srt"))
-                        file_cnt += 1
-
-        return video_cnt, file_cnt
-
-    try:
-        video_cnt, file_cnt = await asyncio.to_thread(_build_zip_file)
-        if file_cnt == 0 or not os.path.isfile(zip_path):
-            if os.path.exists(zip_path):
-                os.remove(zip_path)
-            return JSONResponse(
-                {"error": "Các tệp video đã bị máy chủ dọn dẹp sau lần khởi động lại trước đó nên không thể nén ZIP."},
-                status_code=404,
-            )
-
-        size_mb = round(os.path.getsize(zip_path) / (1024 * 1024), 2)
-        return JSONResponse({
-            "zip_url": f"/outputs/{zip_filename}",
-            "filename": zip_filename,
-            "video_count": video_cnt,
-            "file_count": file_cnt,
-            "size_mb": size_mb,
-        })
-    except Exception as ex:
-        if os.path.exists(zip_path):
-            try:
-                os.remove(zip_path)
-            except Exception:
-                pass
-        return JSONResponse({"error": f"Lỗi đóng gói ZIP: {str(ex)}"}, status_code=500)
-
-
-def _remove_project_artifacts(proj: dict) -> int:
-    """Xóa sạch file đầu ra (MP4, MP3, SRT, snapshot & cache) để giải phóng dung lượng đĩa máy chủ."""
-    freed_bytes = 0
-    jid = str(proj.get("job_id") or "").strip()
-
-    for url_key in ("video_url", "audio_url"):
-        fp = _resolve_output_file_safe(proj.get(url_key, ""))
-        if fp:
-            try:
-                freed_bytes += os.path.getsize(fp)
-                os.remove(fp)
-            except Exception:
-                pass
-
-    if jid and re.match(r"^[A-Za-z0-9_-]{3,40}$", jid):
-        srt_fp = os.path.join("outputs", f"sub_{jid}.srt")
-        if os.path.isfile(srt_fp):
-            try:
-                freed_bytes += os.path.getsize(srt_fp)
-                os.remove(srt_fp)
-            except Exception:
-                pass
-
-        snap_fp = os.path.join(JOBS_STORE_DIR, f"{jid}.json")
-        if os.path.isfile(snap_fp):
-            try:
-                freed_bytes += os.path.getsize(snap_fp)
-                os.remove(snap_fp)
-            except Exception:
-                pass
-
-        job_cache_dir = os.path.join("cache", jid)
-        if os.path.isdir(job_cache_dir):
-            try:
-                for root_d, _, fnames in os.walk(job_cache_dir):
-                    for fn in fnames:
-                        try:
-                            freed_bytes += os.path.getsize(os.path.join(root_d, fn))
-                        except Exception:
-                            pass
-                shutil.rmtree(job_cache_dir, ignore_errors=True)
-            except Exception:
-                pass
-
-        if jid in jobs and jobs[jid].get("status") != "processing":
-            jobs.pop(jid, None)
-
-    return freed_bytes
-
-
-@app.post("/api/projects/batch-delete")
-async def api_projects_batch_delete(payload: Dict[str, Any] = Body(...)):
-    """Xóa hàng loạt nhiều video đã chọn trong Kết Quả Đã Tạo và giải phóng dung lượng máy chủ."""
-    raw_ids = payload.get("job_ids")
-    req_ids = [str(x).strip() for x in raw_ids if str(x).strip()] if isinstance(raw_ids, list) else []
-    if not req_ids:
-        return JSONResponse({"error": "Vui lòng chọn ít nhất 1 video cần xóa!"}, status_code=400)
-
-    req_set = set(req_ids)
-    history = load_projects_history()
-    kept = []
-    to_remove = []
-    for item in history:
-        if str(item.get("job_id") or "") in req_set:
-            to_remove.append(item)
-        else:
-            kept.append(item)
-
-    if not to_remove:
-        return JSONResponse({"error": "Không tìm thấy video phù hợp để xóa."}, status_code=404)
-
-    freed_bytes = 0
-    for proj in to_remove:
-        freed_bytes += _remove_project_artifacts(proj)
-
-    tmp_db = PROJECTS_DB + ".tmp"
-    with open(tmp_db, "w", encoding="utf-8") as f:
-        json.dump(kept, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_db, PROJECTS_DB)
-
-    _cleanup_old_batch_zips(keep_latest=1)
-    gc.collect()
-
-    return JSONResponse({
-        "ok": True,
-        "deleted_count": len(to_remove),
-        "remaining_count": len(kept),
-        "freed_mb": round(freed_bytes / (1024 * 1024), 2),
-    })
-
-
 @app.delete("/api/projects/{job_id}")
 async def delete_project(job_id: str):
-    history = load_projects_history()
-    kept = []
-    freed_bytes = 0
-    for x in history:
-        if str(x.get("job_id") or "") == str(job_id):
-            freed_bytes += _remove_project_artifacts(x)
-        else:
-            kept.append(x)
-    tmp_db = PROJECTS_DB + ".tmp"
-    with open(tmp_db, "w", encoding="utf-8") as f:
-        json.dump(kept, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_db, PROJECTS_DB)
-    return JSONResponse({"ok": True, "freed_mb": round(freed_bytes / (1024 * 1024), 2)})
+    items = [x for x in load_projects_history() if x.get("job_id") != job_id]
+    with open(PROJECTS_DB, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=2)
+    return JSONResponse({"ok": True})
 
 
 @app.get("/api/srt/{job_id}")
 async def download_srt(job_id: str):
-    if not re.match(r"^[A-Za-z0-9_-]{3,40}$", str(job_id or "")):
-        return PlainTextResponse("Mã phụ đề không hợp lệ", status_code=400)
     srt_path = os.path.join("outputs", f"sub_{job_id}.srt")
-    if not os.path.isfile(srt_path):
+    if not os.path.exists(srt_path):
         return PlainTextResponse("Chưa có phụ đề", status_code=404)
     return FileResponse(srt_path, media_type="text/plain; charset=utf-8", filename=f"phude_{job_id}.srt")
 
 
 @app.post("/api/retranslate-line")
 async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
-    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
-    model_name = str(payload.get("model_name") or sys_m).strip()
+    api_key = str(payload.get("api_key", "")).strip()
+    groq_key = str(payload.get("groq_api_key", "")).strip()
+    model_name = str(payload.get("model_name", "gemini-3.5-flash-lite")).strip()
     orig_text = str(payload.get("text_orig", "")).strip()
     cur_trans = str(payload.get("text_trans", "")).strip()
     tone = str(payload.get("tone", "hay hơn, cuốn hút hơn")).strip()
@@ -6414,8 +2709,9 @@ async def generate_social_kit(job_id: str, payload: Dict[str, Any] = Body(...)):
     if job_id not in jobs or "script" not in jobs[job_id]:
         return JSONResponse({"error": "Chưa có dữ liệu kịch bản"}, status_code=404)
 
-    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
-    model_name = str(payload.get("model_name") or sys_m).strip()
+    api_key = str(payload.get("api_key", "")).strip()
+    groq_key = str(payload.get("groq_api_key", "")).strip()
+    model_name = str(payload.get("model_name", "gemini-3.5-flash-lite")).strip()
     script = jobs[job_id]["script"]
     sample_lines = "\n".join(d.get("text_trans", "") for d in script.get("dialogues", [])[:25])
 
@@ -6643,7 +2939,6 @@ async def api_stt_standalone(
     raw_wav = os.path.join(work_dir, "raw.wav")
     clean_wav = os.path.join(work_dir, "clean16k.wav")
 
-    api_key, groq_api_key, _, _, _ = resolve_system_api_keys(api_key, groq_api_key)
     try:
         with open(in_path, "wb") as f:
             shutil.copyfileobj(media.file, f)
@@ -6712,13 +3007,10 @@ async def api_translate_srt(
     if srt_file is not None and srt_file.filename:
         raw_content = (await srt_file.read()).decode("utf-8", errors="ignore")
 
-    api_key, groq_api_key, sys_m, _, _ = resolve_system_api_keys(api_key, groq_api_key)
-    if not model_name:
-        model_name = sys_m
     if not raw_content:
         return JSONResponse({"error": "Vui lòng tải lên file .SRT hoặc dán nội dung phụ đề vào!"}, status_code=400)
     if not api_key.strip() and not groq_api_key.strip():
-        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI!"}, status_code=400)
+        return JSONResponse({"error": "Vui lòng nhập Gemini API Key hoặc Groq API Key!"}, status_code=400)
 
     segs = parse_srt_text(raw_content)
     if not segs:
@@ -6744,11 +3036,7 @@ Chỉ trả về JSON:
 {{"items": [{{"id": 0, "trans": "Nội dung đã dịch"}}]}}
 """
             res = generate_json_resilient("srt_trans", api_key.strip(), groq_api_key.strip(), model_name, prompt, 0.25)
-            if isinstance(res, list):
-                res = {"items": res}
-            elif not isinstance(res, dict):
-                res = {}
-            tmap = {int(x["id"]): str(x.get("trans", "")).strip() for x in (res.get("items") or res.get("translations") or []) if isinstance(x, dict) and "id" in x}
+            tmap = {int(x["id"]): str(x.get("trans", "")).strip() for x in (res.get("items") or []) if "id" in x}
             for i, s in enumerate(batch):
                 gid = b_start + i
                 translated_all.append({
@@ -6825,7 +3113,7 @@ async def api_reup_video(
             import yt_dlp
             out_tmpl = os.path.join(work_dir, "dl.%(ext)s")
             with yt_dlp.YoutubeDL({
-                "format": "bestvideo[height<=2160]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[ext=mp4]/best",
+                "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
                 "merge_output_format": "mp4",
                 "outtmpl": out_tmpl,
                 "noplaylist": True,
@@ -7009,7 +3297,7 @@ async def api_reup_video(
         try:
             subprocess.run(build_reup_cmd(BEST_H264_ARGS), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
-            fallback_enc = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", FFMPEG_THREADS, "-crf", "22"]
+            fallback_enc = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22"]
             subprocess.run(build_reup_cmd(fallback_enc), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         out_dur = round(get_media_duration(out_path), 1)
@@ -7413,7 +3701,7 @@ async def api_merge_videos(
                 try:
                     subprocess.run(build_norm_cmd(item, out_p, BEST_H264_ARGS), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 except Exception:
-                    fb = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", FFMPEG_THREADS, "-crf", "22"]
+                    fb = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22"]
                     subprocess.run(build_norm_cmd(item, out_p, fb), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return item["idx"], out_p, get_media_duration(out_p), item["label"]
 
@@ -7485,7 +3773,7 @@ async def api_merge_videos(
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                     )
                 except Exception:
-                    fb = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", FFMPEG_THREADS, "-crf", "22"]
+                    fb = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22"]
                     subprocess.run(
                         xf_cmd + ["-filter_complex", fc_str, "-map", prev_v, "-map", prev_a, *fb, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", temp_merged],
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -7516,7 +3804,7 @@ async def api_merge_videos(
                         )
                     except Exception:
                         subprocess.run(
-                            ["ffmpeg", "-y", "-i", raw_cat, "-vf", wm_vf, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-threads", FFMPEG_THREADS, "-crf", "22", "-c:a", "copy", "-movflags", "+faststart", temp_merged],
+                            ["ffmpeg", "-y", "-i", raw_cat, "-vf", wm_vf, "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22", "-c:a", "copy", "-movflags", "+faststart", temp_merged],
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                         )
                 else:
@@ -7893,7 +4181,7 @@ async def api_capcut_export(
                     "-filter_complex", ";".join(extra_chains),
                     "-map", cur_v, "-map", "0:a?",
                     "-af", ",".join(af_parts),
-                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-threads", FFMPEG_THREADS, "-crf", "22",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22",
                     "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", part_out
                 ],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -7944,303 +4232,3 @@ async def api_capcut_export(
         return JSONResponse({"error": f"Lỗi xuất video CapCut Studio: {str(e)}"}, status_code=500)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
-
-
-
-# ==============================================================================
-# v19.4 PRO MAX: HIGHLIGHT CLIPPER, STORAGE MANAGER & FULL BACKUP / RESTORE
-# ==============================================================================
-
-@app.post("/api/highlight/{job_id}")
-async def api_extract_highlight_clip(job_id: str, payload: Dict[str, Any] = Body(default={})):
-    """Tự động tìm đoạn cao trào 30-45s nhiều thoại kịch tính nhất và cắt thành video Highlight Reels/Shorts."""
-    target_dur = clamp(float(payload.get("duration_sec", 40.0) or 40.0), 15.0, 90.0)
-    custom_start = payload.get("start_sec")
-
-    job_obj = jobs.get(job_id) or load_job_snapshot(job_id)
-    vid_rel = ""
-    script_obj = {}
-    if isinstance(job_obj, dict):
-        vid_rel = str(job_obj.get("video_url") or "")
-        script_obj = job_obj.get("script") or {}
-    if not vid_rel:
-        for p in load_projects_history():
-            if str(p.get("job_id") or "") == str(job_id):
-                vid_rel = str(p.get("video_url") or "")
-                break
-
-    src_video = _resolve_output_file_safe(vid_rel)
-    if not src_video:
-        return JSONResponse({"error": "Không tìm thấy tệp video đã xuất của dự án này."}, status_code=404)
-
-    total_dur = get_media_duration(src_video)
-    if total_dur <= 6.0:
-        return JSONResponse({"error": "Video quá ngắn để cắt đoạn Highlight."}, status_code=400)
-
-    dialogues = script_obj.get("dialogues") or []
-    best_start = 0.0
-    if custom_start is not None and str(custom_start).strip() != "":
-        best_start = clamp(float(custom_start), 0.0, max(0.0, total_dur - 10.0))
-    elif dialogues and total_dur > target_dur + 4.0:
-        best_score = -1.0
-        for d in dialogues:
-            st = float(d.get("start", 0.0))
-            if st + target_dur > total_dur:
-                break
-            # Tính điểm mật độ thoại + dấu chấm than / hỏi kịch tính trong cửa sổ target_dur
-            score = 0.0
-            for x in dialogues:
-                xs = float(x.get("start", 0.0))
-                if st <= xs <= st + target_dur:
-                    txt = str(x.get("text_trans") or "")
-                    score += 1.0 + (0.6 if ("!" in txt or "?" in txt) else 0.0)
-            if score > best_score:
-                best_score = score
-                best_start = st
-
-    hl_dur = min(target_dur, max(8.0, total_dur - best_start))
-    ts_tag = int(time.time())
-    hl_name = f"highlight_{job_id}_{ts_tag}.mp4"
-    hl_path = os.path.join("outputs", hl_name)
-
-    try:
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-ss", f"{best_start:.2f}", "-t", f"{hl_dur:.2f}",
-                "-i", src_video, "-c", "copy", "-movflags", "+faststart", hl_path
-            ],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
-        if not os.path.isfile(hl_path):
-            raise RuntimeError("Không tạo được file Highlight.")
-        size_mb = round(os.path.getsize(hl_path) / (1024 * 1024), 2)
-        return JSONResponse({
-            "highlight_url": f"/outputs/{hl_name}",
-            "start_sec": round(best_start, 1),
-            "end_sec": round(best_start + hl_dur, 1),
-            "duration": round(hl_dur, 1),
-            "size_mb": size_mb,
-        })
-    except Exception as ex:
-        return JSONResponse({"error": f"Lỗi cắt Highlight: {str(ex)}"}, status_code=500)
-
-
-def _dir_size_and_count(folder_path: str) -> Tuple[int, int]:
-    total_b = 0
-    cnt = 0
-    if not os.path.isdir(folder_path):
-        return 0, 0
-    for root_d, _, files in os.walk(folder_path):
-        for fn in files:
-            fp = os.path.join(root_d, fn)
-            try:
-                total_b += os.path.getsize(fp)
-                cnt += 1
-            except Exception:
-                pass
-    return total_b, cnt
-
-
-@app.get("/api/admin/storage-stats")
-async def api_admin_storage_stats():
-    """Thống kê dung lượng thực tế của uploads, outputs, cache, temp, previews trên máy chủ."""
-    folders = ["uploads", "outputs", "cache", "temp", "previews"]
-    breakdown = {}
-    grand_bytes = 0
-    grand_files = 0
-    for fld in folders:
-        b, c = _dir_size_and_count(fld)
-        breakdown[fld] = {
-            "mb": round(b / (1024 * 1024), 2),
-            "files": c,
-        }
-        grand_bytes += b
-        grand_files += c
-
-    disk_free_mb = 0.0
-    disk_total_mb = 0.0
-    try:
-        du = shutil.disk_usage(".")
-        disk_free_mb = round(du.free / (1024 * 1024), 1)
-        disk_total_mb = round(du.total / (1024 * 1024), 1)
-    except Exception:
-        pass
-
-    return JSONResponse({
-        "used_mb": round(grand_bytes / (1024 * 1024), 2),
-        "total_files": grand_files,
-        "breakdown": breakdown,
-        "disk_free_mb": disk_free_mb,
-        "disk_total_mb": disk_total_mb,
-        "is_cloud_low_ram": IS_CLOUD_LOW_RAM,
-    })
-
-
-@app.post("/api/admin/storage-cleanup")
-async def api_admin_storage_cleanup(payload: Dict[str, Any] = Body(default={})):
-    """
-    Dọn dẹp tệp tạm, preview cũ, cache và video upload cũ để giải phóng dung lượng & chống đầy RAM/Disk Render.
-    - mode="temp_cache": xóa temp, previews, tts_cache, uploads cũ, zip cũ (giữ nguyên video trong Kết Quả Đã Tạo).
-    - mode="deep": xóa thêm cả toàn bộ file cũ quá 24h trong outputs (trừ các video đang nằm trong lịch sử).
-    """
-    mode = str(payload.get("mode", "temp_cache")).strip().lower()
-    freed_bytes = 0
-    deleted_files = 0
-
-    # Giữ lại các file đang gắn với lịch sử dự án
-    protected_basenames = set()
-    for p in load_projects_history():
-        for k in ("video_url", "audio_url", "original_url"):
-            u = str(p.get(k) or "")
-            if u:
-                protected_basenames.add(os.path.basename(u.split("?", 1)[0]))
-        jid = str(p.get("job_id") or "")
-        if jid:
-            protected_basenames.add(f"sub_{jid}.srt")
-
-    # 1. Xóa sạch thư mục temp & previews
-    for fld in ("temp", "previews"):
-        if os.path.isdir(fld):
-            for fn in os.listdir(fld):
-                fp = os.path.join(fld, fn)
-                try:
-                    if os.path.isfile(fp):
-                        freed_bytes += os.path.getsize(fp)
-                        os.remove(fp)
-                        deleted_files += 1
-                    elif os.path.isdir(fp):
-                        b, c = _dir_size_and_count(fp)
-                        shutil.rmtree(fp, ignore_errors=True)
-                        freed_bytes += b
-                        deleted_files += c
-                except Exception:
-                    pass
-
-    # 2. Dọn uploads không còn dùng bởi tác vụ đang chạy
-    active_paths = set()
-    for j in jobs.values():
-        if j.get("status") in ("processing", "queued", "downloading"):
-            vp = str(j.get("video_path") or "")
-            if vp:
-                active_paths.add(os.path.abspath(vp))
-            ou = str(j.get("original_url") or "")
-            if ou:
-                protected_basenames.add(os.path.basename(ou.split("?", 1)[0]))
-
-    if os.path.isdir("uploads"):
-        for fn in os.listdir("uploads"):
-            fp = os.path.join("uploads", fn)
-            if os.path.abspath(fp) in active_paths:
-                continue
-            if mode == "temp_cache" and fn in protected_basenames:
-                continue
-            try:
-                if os.path.isfile(fp):
-                    freed_bytes += os.path.getsize(fp)
-                    os.remove(fp)
-                    deleted_files += 1
-            except Exception:
-                pass
-
-    # 3. Dọn cache TTS & translation cũ
-    for sub in ("tts_cache", "trans_cache"):
-        cdir = os.path.join("cache", sub)
-        if os.path.isdir(cdir):
-            for fn in os.listdir(cdir):
-                fp = os.path.join(cdir, fn)
-                try:
-                    if os.path.isfile(fp):
-                        freed_bytes += os.path.getsize(fp)
-                        os.remove(fp)
-                        deleted_files += 1
-                except Exception:
-                    pass
-
-    # 4. Dọn file dư trong outputs (file ZIP batch, TTS lẻ, Reup/Split/Merge lẻ không có trong lịch sử)
-    if os.path.isdir("outputs"):
-        for fn in os.listdir("outputs"):
-            fp = os.path.join("outputs", fn)
-            if fn in protected_basenames:
-                continue
-            try:
-                if os.path.isfile(fp):
-                    freed_bytes += os.path.getsize(fp)
-                    os.remove(fp)
-                    deleted_files += 1
-            except Exception:
-                pass
-
-    _FETCH_URL_CACHE.clear()
-    _FEED_TTL_CACHE.clear()
-    gc.collect()
-
-    return JSONResponse({
-        "ok": True,
-        "freed_mb": round(freed_bytes / (1024 * 1024), 2),
-        "deleted_files": deleted_files,
-    })
-
-
-@app.get("/api/admin/backup-export")
-async def api_admin_backup_export(request: Request):
-    """Xuất toàn bộ cấu hình hệ thống, tài khoản thành viên, cài đặt và lịch sử dự án thành 1 file JSON sao lưu."""
-    backup_payload = {
-        "schema": "QuangTMStudio_Backup_v1",
-        "exported_at": time.strftime("%d/%m/%Y %H:%M:%S"),
-        "exported_by": getattr(request.state, "username", "admin"),
-        "users": load_users_db(),
-        "admin_settings": load_admin_settings(),
-        "system_api_config": load_system_api_config(),
-        "projects_history": load_projects_history(),
-        "cloned_voices": load_cloned_voices(),
-        "live_stats": load_live_stats(),
-    }
-    raw_json = json.dumps(backup_payload, ensure_ascii=False, indent=2)
-    fname = f"QuangTMStudio_Backup_{time.strftime('%Y%m%d_%H%M%S')}.json"
-    return PlainTextResponse(
-        content=raw_json,
-        media_type="application/json; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
-    )
-
-
-@app.post("/api/admin/backup-restore")
-async def api_admin_backup_restore(payload: Dict[str, Any] = Body(...)):
-    """Khôi phục dữ liệu từ file JSON sao lưu (tài khoản, cài đặt Admin, API Keys, lịch sử dự án)."""
-    data = payload.get("backup") if isinstance(payload.get("backup"), dict) else payload
-    if not isinstance(data, dict) or data.get("schema") != "QuangTMStudio_Backup_v1":
-        return JSONResponse({"error": "Tệp sao lưu không hợp lệ hoặc không đúng định dạng QuangTMStudio_Backup_v1!"}, status_code=400)
-
-    restored_parts = []
-    if isinstance(data.get("users"), dict) and data["users"]:
-        save_users_db(data["users"])
-        load_users_db()  # Đảm bảo Admin mặc định luôn được bảo vệ
-        restored_parts.append(f"{len(data['users'])} tài khoản")
-
-    if isinstance(data.get("admin_settings"), dict):
-        save_admin_settings(data["admin_settings"])
-        restored_parts.append("cài đặt Admin")
-
-    if isinstance(data.get("system_api_config"), dict):
-        save_system_api_config(data["system_api_config"])
-        restored_parts.append("cấu hình API & Cookies")
-
-    if isinstance(data.get("projects_history"), list):
-        with open(PROJECTS_DB, "w", encoding="utf-8") as f:
-            json.dump(data["projects_history"], f, ensure_ascii=False, indent=2)
-        restored_parts.append(f"{len(data['projects_history'])} dự án")
-
-    if isinstance(data.get("cloned_voices"), dict):
-        save_cloned_voices(data["cloned_voices"])
-        restored_parts.append("giọng Clone")
-
-    return JSONResponse({
-        "ok": True,
-        "summary": ", ".join(restored_parts) or "dữ liệu hệ thống",
-    })
-
-
-if __name__ == "__main__":
-    import uvicorn
-    port = int(os.environ.get("PORT", "7860"))
-    uvicorn.run("app:app", host="0.0.0.0", port=port)
