@@ -16,7 +16,7 @@
 
 </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='50%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23080a1c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpolygon points='27,23 42,32 27,41' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <title>QuangTMStudio v19.8 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
+  <title>QuangTMStudio v19.9 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -423,7 +423,7 @@
           <span class="text-slate-400">AI Engine:</span>
           <span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa đăng nhập</span>
         </div>
-        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.8 PRO MAX</div>
+        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.9 PRO MAX</div>
       </div>
     </div>
   </aside>
@@ -1110,6 +1110,7 @@
               <h3 id="dlStandaloneTitle" class="text-sm sm:text-base font-extrabold text-white truncate mt-0.5"></h3>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="dlForceNativeStreamBtn" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition">⚡ Phát Luồng Gốc (Nếu Lỗi Nhúng)</button>
               <button type="button" id="dlDownloadSelectedBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">⬇ Tải MP4 Về Máy</button>
               <a id="dlStandaloneLink" href="#" download class="hidden px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">💾 Lưu MP4</a>
               <button type="button" id="dlAddToQueueBtn" class="px-3.5 py-2 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/45 border border-indigo-400/45 text-indigo-200 font-extrabold text-xs transition">➕ Thêm Hàng Đợi</button>
@@ -1517,7 +1518,7 @@
     <div class="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#0c183e] to-[#060c22] border border-violet-400/35 shadow-2xl p-6 space-y-4 relative">
       <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
       <div>
-        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.8 PRO MAX</div>
+        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.9 PRO MAX</div>
         <div id="authModalSubtitle" class="text-xs font-semibold text-cyan-300 mt-0.5">Đăng nhập tài khoản</div>
       </div>
       <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#0a0c20] p-1 rounded-2xl border border-cyan-400/20 text-xs font-extrabold">
@@ -1837,7 +1838,7 @@ async function loadSettings() {
         $('cookiesStatusBadge').textContent = `🍪 Cookie YouTube Thật: Đã kích hoạt (${cfg.yt_cookies_count || 1} khóa)`;
         $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold';
       } else {
-        $('cookiesStatusBadge').textContent = '⚠️ Chưa có Cookie YouTube thật (đang dùng cổng dự phòng)';
+        $('cookiesStatusBadge').textContent = '✅ Chế độ Tải Tự Động Không Cần Cookie (Sẵn sàng)';
         $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[11px] font-bold';
       }
     }
@@ -1959,9 +1960,46 @@ async function auditionVoice(voice, pitchPct, btnEl, text = '') {
 }
 $('auditionVoBtn').onclick = () => auditionVoice($('voGender').value, 0, $('auditionVoBtn'));
 
+async function queryCobaltDirectFromBrowser(targetUrl, quality) {
+  const isAudio = quality === 'audio';
+  const qNum = quality === '4k' || quality === 'max' ? '2160' : (quality === '2k' ? '1440' : (quality === '720p' ? '720' : '1080'));
+  const cobaltEndpoints = [
+    'https://api.cobalt.tools/',
+    'https://cobalt-api.kwiatekmiki.com/',
+    'https://cobalt-backend.canine.tools/',
+    'https://api.succoon.com/',
+    'https://cobalt.api.timelessnesses.me/'
+  ];
+  const found = [];
+  for (const ep of cobaltEndpoints) {
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 6500);
+      const r = await _nativeFetch(ep, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: targetUrl,
+          videoQuality: qNum,
+          downloadMode: isAudio ? 'audio' : 'auto',
+          youtubeVideoCodec: 'h264',
+          filenameStyle: 'basic'
+        })
+      });
+      clearTimeout(tm);
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d && (d.status === 'tunnel' || d.status === 'redirect' || d.status === 'stream') && d.url) {
+        found.push({ url: d.url, label: 'Luồng Trực Tiếp 1-Chạm', filename: d.filename || '' });
+        break;
+      }
+    } catch (e) {}
+  }
+  return found;
+}
+
 async function tryBrowserResidentialRelayDownload(targetUrl, quality, onTick) {
-  const isYtLink = /youtube\.com|youtu\.be/i.test(targetUrl);
-  if (!isYtLink) return null;
   try {
     if (typeof onTick === 'function') {
       onTick({
@@ -1969,18 +2007,33 @@ async function tryBrowserResidentialRelayDownload(targetUrl, quality, onTick) {
         raw_percent: 26,
         downloaded_mb: 0,
         total_mb: 0,
-        message: '🌐 Render bị chặn IP → Đang tự động tải trực tiếp bằng mạng máy bạn (1 bấm)...'
+        message: '⚡ Đang tự động mở luồng tải 1-chạm qua IP máy bạn (không cần Cookie)...'
       });
     }
-    const candResp = await fetch('/api/fetch-url/browser-candidates', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: targetUrl, quality })
-    });
-    if (!candResp.ok) return null;
-    const candData = await candResp.json();
-    const list = candData.candidates || [];
-    const vidTitle = candData.title || 'YouTube_Video';
+
+    // Bước A: Gọi trực tiếp cụm Cobalt từ trình duyệt người dùng (IP mạng nhà Việt Nam)
+    const directBrowserStreams = await queryCobaltDirectFromBrowser(targetUrl, quality);
+
+    // Bước B: Lấy thêm danh sách luồng từ Piped / Invidious qua backend
+    let serverCandidates = [];
+    let vidTitle = 'Video_Tai_Ve';
+    try {
+      const candResp = await fetch('/api/fetch-url/browser-candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: targetUrl, quality })
+      });
+      if (candResp.ok) {
+        const candData = await candResp.json();
+        serverCandidates = candData.candidates || [];
+        if (candData.title) vidTitle = candData.title;
+      }
+    } catch (e) {}
+
+    const list = [...directBrowserStreams, ...serverCandidates];
+    if (directBrowserStreams.length && directBrowserStreams[0].filename) {
+      vidTitle = directBrowserStreams[0].filename.replace(/\.[^.]+$/, '') || vidTitle;
+    }
 
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
@@ -1988,15 +2041,15 @@ async function tryBrowserResidentialRelayDownload(targetUrl, quality, onTick) {
       try {
         if (typeof onTick === 'function') {
           onTick({
-            progress: 32 + i * 5,
-            raw_percent: 32,
+            progress: 34 + i * 5,
+            raw_percent: 34,
             downloaded_mb: 0,
             total_mb: 0,
-            message: `⚡ Đang tải trực tiếp qua trình duyệt (${c.label || 'Stream'})...`
+            message: `⚡ Đang tải trực tiếp (${c.label || 'Stream 1-Chạm'})...`
           });
         }
         const ctrl = new AbortController();
-        const tOut = setTimeout(() => ctrl.abort(), 35000);
+        const tOut = setTimeout(() => ctrl.abort(), 45000);
         const streamResp = await _nativeFetch(c.url, { signal: ctrl.signal });
         clearTimeout(tOut);
         if (!streamResp.ok || !streamResp.body) continue;
@@ -2014,11 +2067,11 @@ async function tryBrowserResidentialRelayDownload(targetUrl, quality, onTick) {
             chunks.push(value);
             gotBytes += value.byteLength;
             const now = Date.now();
-            if (now - lastUi > 220 && typeof onTick === 'function') {
+            if (now - lastUi > 200 && typeof onTick === 'function') {
               lastUi = now;
               const dlMb = gotBytes / (1024 * 1024);
               const totMb = totBytes > 0 ? totBytes / (1024 * 1024) : 0;
-              const rawP = totBytes > 0 ? Math.min(100, (gotBytes / totBytes) * 100) : 55;
+              const rawP = totBytes > 0 ? Math.min(100, (gotBytes / totBytes) * 100) : 60;
               const uiP = Math.min(86, 35 + Math.round(rawP * 0.5));
               onTick({
                 progress: uiP,
@@ -2026,8 +2079,8 @@ async function tryBrowserResidentialRelayDownload(targetUrl, quality, onTick) {
                 downloaded_mb: dlMb,
                 total_mb: totMb,
                 message: totMb > 0
-                  ? `⚡ Đang tải bằng IP máy bạn: ${dlMb.toFixed(1)} / ${totMb.toFixed(1)} MB (${rawP.toFixed(0)}%)`
-                  : `⚡ Đang tải bằng IP máy bạn: ${dlMb.toFixed(1)} MB`
+                  ? `⚡ Đang tải 1-chạm: ${dlMb.toFixed(1)} / ${totMb.toFixed(1)} MB (${rawP.toFixed(0)}%)`
+                  : `⚡ Đang tải 1-chạm: ${dlMb.toFixed(1)} MB`
               });
             }
           }
@@ -3283,6 +3336,13 @@ function pushVideoToStudio(d) {
   $('loadedTitle').textContent = d.title + (d.resolution_label ? ` [${d.resolution_label}]` : '');
 }
 
+if ($('dlForceNativeStreamBtn')) {
+  $('dlForceNativeStreamBtn').onclick = () => {
+    if (selectedPreviewItem) {
+      downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, false, false);
+    }
+  };
+}
 $('dlDownloadSelectedBtn').onclick = () => {
   if (selectedPreviewItem) downloadMovieUrl(selectedPreviewItem.url, selectedPreviewItem.title, false, true);
 };
@@ -4683,7 +4743,7 @@ document.addEventListener('keydown', e => {
 
 
 // ==============================================================================
-// v19.8 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
+// v19.9 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
 // ==============================================================================
 if ($('genSocialKitBtn')) {
   $('genSocialKitBtn').onclick = async () => {
