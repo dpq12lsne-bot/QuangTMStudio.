@@ -3048,6 +3048,159 @@ def _stream_download_url_to_file(
     return os.path.isfile(dest_path) and os.path.getsize(dest_path) > 32768
 
 
+def _query_cobalt_instances(url: str, quality: str, h_cap: Optional[int], proxy_url: str = "") -> List[Tuple[str, str]]:
+    """
+    Truy vấn các máy chủ Cobalt API công khai để lấy link tải MP4/MP3 trực tiếp (tunnel/redirect)
+    mà không bị chặn IP datacenter Render.
+    Trả về danh sách [(stream_url, suggested_filename), ...].
+    """
+    cobalt_hosts = [
+        "https://api.cobalt.tools",
+        "https://cobalt-api.kwiatekmiki.com",
+        "https://cobalt-backend.canine.tools",
+        "https://api.succoon.com",
+        "https://cobalt.api.timelessnesses.me",
+        "https://co.wuk.sh/api/json",
+    ]
+    v_qual = str(h_cap or 1080)
+    if v_qual not in ("2160", "1440", "1080", "720", "480", "360"):
+        v_qual = "1080"
+
+    results: List[Tuple[str, str]] = []
+    client_kwargs: Dict[str, Any] = {"timeout": 7.0, "follow_redirects": True}
+    if proxy_url:
+        client_kwargs["proxy"] = proxy_url
+
+    with httpx.Client(**client_kwargs) as client:
+        for host in cobalt_hosts:
+            try:
+                is_legacy = host.endswith("/api/json")
+                endpoint = host if is_legacy else f"{host}/"
+                payload = (
+                    {
+                        "url": url,
+                        "vQuality": v_qual,
+                        "isAudioOnly": (quality == "audio"),
+                        "vCodec": "h264",
+                        "filenamePattern": "basic",
+                    }
+                    if is_legacy
+                    else {
+                        "url": url,
+                        "videoQuality": v_qual,
+                        "downloadMode": "audio" if quality == "audio" else "auto",
+                        "youtubeVideoCodec": "h264",
+                        "filenameStyle": "basic",
+                    }
+                )
+                resp = client.post(
+                    endpoint,
+                    headers={
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    },
+                    json=payload,
+                )
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                if not isinstance(data, dict):
+                    continue
+                st = str(data.get("status") or "").lower()
+                if st in ("tunnel", "redirect", "stream") and data.get("url"):
+                    results.append((str(data["url"]), str(data.get("filename") or "")))
+                elif st == "picker" and isinstance(data.get("picker"), list):
+                    for pk in data["picker"]:
+                        if isinstance(pk, dict) and pk.get("url"):
+                            results.append((str(pk["url"]), ""))
+                if results:
+                    break
+            except Exception:
+                continue
+    return results
+
+
+def _resolve_youtube_browser_candidates(url: str, quality: str, h_cap: Optional[int]) -> Dict[str, Any]:
+    """
+    Trả về danh sách link luồng trực tiếp (Cobalt tunnel / Piped / Invidious) để trình duyệt của người dùng
+    (sử dụng IP mạng nhà sạch tại Việt Nam) tự tải trực tiếp và nạp vào phòng thu chỉ với 1 bấm!
+    """
+    yt_vid = _extract_youtube_video_id(url)
+    target_h = h_cap or 1080
+    candidates: List[Dict[str, str]] = []
+    title = ""
+
+    # 1. Cobalt tunnels (CORS-friendly, hoạt động trực tiếp trong trình duyệt người dùng!)
+    for c_url, c_fn in _query_cobalt_instances(url, quality, h_cap):
+        candidates.append({"url": c_url, "label": "Cobalt Tunnel MP4", "kind": "muxed"})
+        if c_fn and not title:
+            title = os.path.splitext(c_fn)[0]
+
+    # 2. Piped public APIs (trả về progressive MP4 streams)
+    if yt_vid:
+        piped_hosts = [
+            "https://pipedapi.kavin.rocks",
+            "https://api.piped.private.coffee",
+            "https://pipedapi.adminforge.de",
+            "https://pipedapi.leptons.xyz",
+        ]
+        with httpx.Client(timeout=6.0, follow_redirects=True) as client:
+            for phost in piped_hosts:
+                try:
+                    r = client.get(f"{phost}/streams/{yt_vid}", headers={"Accept": "application/json"})
+                    if r.status_code != 200:
+                        continue
+                    d = r.json()
+                    if not isinstance(d, dict) or d.get("error"):
+                        continue
+                    if d.get("title") and not title:
+                        title = str(d["title"])
+                    if quality == "audio":
+                        ast = [x for x in (d.get("audioStreams") or []) if x.get("url")]
+                        ast.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
+                        for a in ast[:2]:
+                            candidates.append({"url": str(a["url"]), "label": "Piped Audio", "kind": "audio"})
+                    else:
+                        vst = [x for x in (d.get("videoStreams") or []) if x.get("url") and not x.get("videoOnly")]
+                        vst.sort(key=lambda x: int(x.get("height") or 0), reverse=True)
+                        for v in vst[:3]:
+                            candidates.append({"url": str(v["url"]), "label": f"Piped {v.get('height', '')}p MP4", "kind": "muxed"})
+                    if candidates:
+                        break
+                except Exception:
+                    continue
+
+    # 3. Invidious public APIs (formatStreams progressive MP4)
+    if yt_vid and len(candidates) < 2:
+        inv_hosts = [
+            "https://inv.nadeko.net",
+            "https://yewtu.be",
+            "https://invidious.nerdvpn.de",
+            "https://iv.datura.network",
+        ]
+        with httpx.Client(timeout=6.0, follow_redirects=True) as client:
+            for ihost in inv_hosts:
+                try:
+                    r = client.get(f"{ihost}/api/v1/videos/{yt_vid}", headers={"Accept": "application/json"})
+                    if r.status_code != 200:
+                        continue
+                    d = r.json()
+                    if not isinstance(d, dict) or d.get("error"):
+                        continue
+                    if d.get("title") and not title:
+                        title = str(d["title"])
+                    for fs in (d.get("formatStreams") or []):
+                        if fs.get("url"):
+                            candidates.append({"url": str(fs["url"]), "label": f"Invidious {fs.get('qualityLabel', 'MP4')}", "kind": "muxed"})
+                    if candidates:
+                        break
+                except Exception:
+                    continue
+
+    return {"title": title or (f"YouTube_{yt_vid}" if yt_vid else "Video"), "candidates": candidates[:6]}
+
+
 def _download_youtube_via_external_resolvers(
     url: str,
     vid_id: str,
@@ -3057,22 +3210,32 @@ def _download_youtube_via_external_resolvers(
 ) -> Optional[Tuple[str, str, float]]:
     """
     Lớp dự phòng vượt chặn IP Datacenter Render (Layer 3):
-    Khi YouTube báo 'Sign in to confirm you're not a bot' với IP Render, tự động truy vấn
-    các máy chủ trung gian công khai (Invidious API + Piped API + Cobalt API) để lấy luồng
-    MP4/audio sạch và tải trực tiếp về máy chủ.
-    Trả về (downloaded_file_path, title, duration_sec) hoặc None.
+    Thử lần lượt Cobalt API -> Invidious API -> Piped API để tải trực tiếp về máy chủ Render.
     """
     yt_vid = _extract_youtube_video_id(url)
-    if not yt_vid:
-        return None
-
     target_h = h_cap or 1080
     hdrs = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
         "Accept": "application/json",
     }
 
-    # 3A: Thử cụm máy chủ Invidious công khai (trả về formatStreams MP4 kèm âm thanh + adaptiveFormats)
+    # 3A: Cobalt API (tải thẳng file muxed MP4/MP3 không cần ghép)
+    if vid_id in jobs:
+        jobs[vid_id].update({
+            "progress": 23,
+            "message": "🔄 Đang mở luồng tải tốc độ cao qua cổng dự phòng 1 (Cobalt)...",
+        })
+    for c_url, c_fn in _query_cobalt_instances(url, quality, h_cap, proxy_url=proxy_url):
+        ext_c = ".mp3" if quality == "audio" else ".mp4"
+        out_c = os.path.join("uploads", f"url_{vid_id}{ext_c}")
+        if _stream_download_url_to_file(c_url, out_c, vid_id, "⚡ Tải trực tiếp (Cobalt)", 28, 60, proxy_url=proxy_url):
+            clean_t = os.path.splitext(c_fn)[0] if c_fn else (f"YouTube_{yt_vid}" if yt_vid else f"Video_{vid_id}")
+            return out_c, clean_t, get_media_duration(out_c)
+
+    if not yt_vid:
+        return None
+
+    # 3B: Invidious public APIs
     invidious_hosts = [
         "https://inv.nadeko.net",
         "https://yewtu.be",
@@ -3082,8 +3245,8 @@ def _download_youtube_via_external_resolvers(
     ]
     if vid_id in jobs:
         jobs[vid_id].update({
-            "progress": 24,
-            "message": "🔄 YouTube chặn IP Render → Đang tự động đổi luồng qua cổng dự phòng 1 (Invidious)...",
+            "progress": 26,
+            "message": "🔄 Đang chuyển luồng qua cổng dự phòng 2 (Invidious)...",
         })
 
     for host in invidious_hosts:
@@ -3103,11 +3266,10 @@ def _download_youtube_via_external_resolvers(
                     afmts.sort(key=lambda x: int(x.get("bitrate") or 0), reverse=True)
                     if afmts:
                         out_a = os.path.join("uploads", f"url_{vid_id}_res.m4a")
-                        if _stream_download_url_to_file(afmts[0]["url"], out_a, vid_id, "⚡ Tải âm thanh (Cổng dự phòng)", 32, 56, proxy_url=proxy_url):
+                        if _stream_download_url_to_file(afmts[0]["url"], out_a, vid_id, "⚡ Tải âm thanh (Invidious)", 32, 56, proxy_url=proxy_url):
                             return out_a, title, dur
                     continue
 
-                # Ưu tiên adaptive video H.264 + audio m4a nếu có chất lượng cao hơn 720p, fallback sang formatStreams (MP4 sẵn tiếng)
                 af_list = data.get("adaptiveFormats") or []
                 v_cands = []
                 a_cands = []
@@ -3131,8 +3293,8 @@ def _download_youtube_via_external_resolvers(
                     v_tmp = os.path.join("uploads", f"url_{vid_id}_iv_v.mp4")
                     a_tmp = os.path.join("uploads", f"url_{vid_id}_iv_a.m4a")
                     out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    ok_v = _stream_download_url_to_file(v_cands[0][2], v_tmp, vid_id, f"⚡ Tải hình {v_cands[0][0]}p (Cổng dự phòng)", 30, 44, proxy_url=proxy_url)
-                    ok_a = ok_v and _stream_download_url_to_file(a_cands[0][2], a_tmp, vid_id, "⚡ Tải âm thanh (Cổng dự phòng)", 75, 14, proxy_url=proxy_url)
+                    ok_v = _stream_download_url_to_file(v_cands[0][2], v_tmp, vid_id, f"⚡ Tải hình {v_cands[0][0]}p (Invidious)", 30, 44, proxy_url=proxy_url)
+                    ok_a = ok_v and _stream_download_url_to_file(a_cands[0][2], a_tmp, vid_id, "⚡ Tải âm thanh (Invidious)", 75, 14, proxy_url=proxy_url)
                     if ok_a:
                         try:
                             subprocess.run(
@@ -3153,17 +3315,16 @@ def _download_youtube_via_external_resolvers(
                             except Exception:
                                 pass
 
-                # Fallback sang formatStreams (progressive MP4 có sẵn hình+tiếng 720p/360p)
                 f_streams = [x for x in (data.get("formatStreams") or []) if x.get("url")]
                 f_streams.sort(key=lambda x: int(re.sub(r"[^0-9]", "", str(x.get("qualityLabel") or "0")) or "0"), reverse=True)
                 for fs in f_streams:
                     out_m = os.path.join("uploads", f"url_{vid_id}.mp4")
-                    if _stream_download_url_to_file(fs["url"], out_m, vid_id, "⚡ Tải MP4 (Cổng dự phòng)", 32, 56, proxy_url=proxy_url):
+                    if _stream_download_url_to_file(fs["url"], out_m, vid_id, "⚡ Tải MP4 (Invidious)", 32, 56, proxy_url=proxy_url):
                         return out_m, title, dur
         except Exception:
             continue
 
-    # 3B: Thử cụm máy chủ Piped API công khai
+    # 3C: Piped public APIs
     piped_hosts = [
         "https://pipedapi.kavin.rocks",
         "https://api.piped.private.coffee",
@@ -3172,8 +3333,8 @@ def _download_youtube_via_external_resolvers(
     ]
     if vid_id in jobs:
         jobs[vid_id].update({
-            "progress": 28,
-            "message": "🔄 Đang chuyển luồng sang cổng dự phòng 2 (Piped Stream)...",
+            "progress": 29,
+            "message": "🔄 Đang chuyển luồng qua cổng dự phòng 3 (Piped Stream)...",
         })
 
     for phost in piped_hosts:
@@ -3198,7 +3359,6 @@ def _download_youtube_via_external_resolvers(
                     continue
 
                 vstreams = [x for x in (data.get("videoStreams") or []) if x.get("url")]
-                # Ưu tiên progressive (videoOnly == False) hoặc ghép videoOnly + audio
                 prog = [x for x in vstreams if not x.get("videoOnly") and str(x.get("format") or "").upper() == "MPEG_4"]
                 prog.sort(key=lambda x: int(x.get("height") or 0), reverse=True)
                 for ps in prog:
@@ -4736,7 +4896,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio v19.7 PRO MAX",
+        "version": "QuangTMStudio v19.8 PRO MAX",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -5445,6 +5605,69 @@ async def start_fetch_video_from_url(background_tasks: BackgroundTasks, payload:
     }
     background_tasks.add_task(_execute_fetch_url_pipeline, vid_id, url, quality, capcut_iphone_compat)
     return JSONResponse({"fetch_job_id": vid_id, "status": "downloading"})
+
+
+@app.post("/api/fetch-url/browser-candidates")
+async def get_browser_relay_candidates(payload: Dict[str, Any] = Body(...)):
+    """Lấy danh sách link luồng trực tiếp để trình duyệt người dùng (IP mạng nhà sạch) tự tải 1 chạm."""
+    url = str(payload.get("url", "")).strip()
+    quality = str(payload.get("quality", "4k")).strip().lower()
+    height_cap_map = {
+        "max": None, "8k": None, "best": None,
+        "4k": 2160, "2160p": 2160, "uhd": 2160,
+        "2k": 1440, "1440p": 1440, "qhd": 1440,
+        "1080p": 1080, "720p": 720,
+    }
+    h_cap = height_cap_map.get(quality, 1080)
+    data = await asyncio.to_thread(_resolve_youtube_browser_candidates, url, quality, h_cap)
+    return JSONResponse(data)
+
+
+@app.post("/api/fetch-url/client-upload")
+async def register_browser_fetched_video(
+    file: UploadFile = File(...),
+    title: str = Form("Video_YouTube"),
+):
+    """Nhận tệp MP4 do trình duyệt người dùng tải qua IP mạng nhà và đăng ký ngay vào phòng thu."""
+    _cleanup_old_fetched_files(max_keep=12)
+    vid_id = str(uuid.uuid4())[:8]
+    ext = os.path.splitext(file.filename or ".mp4")[1] or ".mp4"
+    if ext.lower() not in (".mp4", ".webm", ".mkv", ".mov", ".m4a", ".mp3"):
+        ext = ".mp4"
+    dest_path = os.path.join("uploads", f"url_{vid_id}{ext}")
+    with open(dest_path, "wb") as out_f:
+        shutil.copyfileobj(file.file, out_f)
+
+    size_mb = round(os.path.getsize(dest_path) / (1024 * 1024), 2) if os.path.exists(dest_path) else 0.0
+    actual_dur = get_media_duration(dest_path)
+    w, h, base_res_lbl = get_video_resolution(dest_path)
+    v_c, _, c_lbl = get_media_codecs(dest_path)
+    codec_label = f"{c_lbl} (CapCut/iPhone)" if v_c in ("h264", "avc1") else c_lbl
+    res_label = f"{base_res_lbl} • {c_lbl}"
+    rel_url = "/" + dest_path.replace(chr(92), "/")
+    clean_title = str(title or "").strip()[:120] or f"Video_{vid_id}"
+
+    fetched_videos[vid_id] = {
+        "path": dest_path,
+        "title": clean_title,
+        "url": rel_url,
+        "duration": round(float(actual_dur), 1),
+        "resolution_label": res_label,
+        "codec_label": codec_label,
+        "size_mb": size_mb,
+        "auto_sub": "",
+    }
+    return JSONResponse({
+        "fetched_id": vid_id,
+        "title": clean_title,
+        "video_url": rel_url,
+        "duration": round(float(actual_dur), 1),
+        "width": w,
+        "height": h,
+        "resolution_label": res_label,
+        "codec_label": codec_label,
+        "size_mb": size_mb,
+    })
 
 
 @app.post("/api/fetch-url")
