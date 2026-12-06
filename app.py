@@ -7,6 +7,8 @@ import uuid
 import shutil
 import wave
 import hashlib
+import hmac
+import base64
 import asyncio
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +33,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v17.6")
+app = FastAPI(title="QuangTMStudio — Studio Thuyet Minh & Long Tieng")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -2430,6 +2432,8 @@ def load_system_api_config() -> Dict[str, Any]:
         "gemini_model": "gemini-3.5-flash-lite",
         "asr_engine": "auto",
         "whisper_size": "base",
+        "yt_dlp_cookies": os.environ.get("YT_DLP_COOKIES", "").strip(),
+        "outbound_proxy_url": os.environ.get("OUTBOUND_PROXY_URL", "").strip(),
         "updated_at": "",
         "updated_by": "",
     }
@@ -2458,6 +2462,59 @@ def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") 
     asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
     w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
     return g_key, q_key, g_mod, asr_e, w_sz
+
+
+def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
+    """
+    Trả về (cookie_file_path, proxy_url, http_headers) dùng cho yt-dlp.
+    Hỗ trợ đồng thời biến môi trường trên Render (YT_DLP_COOKIES, OUTBOUND_PROXY_URL)
+    và cấu hình Admin lưu trực tiếp trong trang Cài Đặt.
+    """
+    cfg = load_system_api_config()
+    raw_cookies = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
+    proxy_url = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
+
+    cookie_file = ""
+    if raw_cookies:
+        # Hỗ trợ cả Netscape cookies.txt thô lẫn chuỗi Base64 (tiện dán vào Render Env Var)
+        decoded_cookies = raw_cookies
+        if "\t" not in raw_cookies and "\n" not in raw_cookies and not raw_cookies.startswith("#"):
+            try:
+                cand = base64.b64decode(raw_cookies).decode("utf-8", errors="ignore")
+                if "\t" in cand or "Netscape" in cand or "." in cand:
+                    decoded_cookies = cand
+            except Exception:
+                pass
+        decoded_cookies = decoded_cookies.replace("\\n", "\n").replace("\\t", "\t")
+        os.makedirs("temp", exist_ok=True)
+        cookie_file = os.path.join("temp", "cookies_runtime.txt")
+        try:
+            with open(cookie_file, "w", encoding="utf-8") as cf:
+                cf.write(decoded_cookies)
+        except Exception:
+            cookie_file = ""
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7,zh-CN;q=0.6",
+    }
+    low_u = (target_url or "").lower()
+    if "bilibili.com" in low_u or "b23.tv" in low_u:
+        headers["Referer"] = "https://www.bilibili.com/"
+    elif "douyin.com" in low_u:
+        headers["Referer"] = "https://www.douyin.com/"
+    elif "tiktok.com" in low_u:
+        headers["Referer"] = "https://www.tiktok.com/"
+    elif "facebook.com" in low_u or "fb.watch" in low_u:
+        headers["Referer"] = "https://www.facebook.com/"
+    elif "vimeo.com" in low_u:
+        headers["Referer"] = "https://vimeo.com/"
+    elif "dailymotion.com" in low_u:
+        headers["Referer"] = "https://www.dailymotion.com/"
+    return cookie_file, proxy_url, headers
 
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
@@ -2560,20 +2617,60 @@ def revoke_user_sessions(username: str) -> int:
         save_sessions_db(sessions)
     return len(to_del)
 
+def _get_session_secret() -> bytes:
+    raw = os.environ.get("QUANGTM_SESSION_SECRET") or f"{DEFAULT_ADMIN_USERNAME}:{DEFAULT_ADMIN_PASSWORD}:quangtm_v17"
+    return hashlib.sha256(raw.encode("utf-8")).digest()
+
+
+def issue_persistent_session_token(user_rec: dict) -> str:
+    """Tạo token phiên có chữ ký HMAC (vẫn hợp lệ nếu container Render khởi động lại, nhưng tự hủy khi đổi mật khẩu)."""
+    uname = str(user_rec.get("username") or "").strip()
+    pwd_fp = str(user_rec.get("password_hash") or "")[:16]
+    exp_ts = int(time.time()) + 14 * 86400
+    nonce = secrets.token_hex(8)
+    payload_str = f"{uname}|{exp_ts}|{pwd_fp}|{nonce}"
+    b64_payload = base64.urlsafe_b64encode(payload_str.encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_session_secret(), b64_payload.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    return f"qtm2.{b64_payload}.{sig}"
+
+
 def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict], str]:
-    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản."""
+    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản (hỗ trợ cả session file và HMAC chống văng khi Render restart)."""
     tok = str(token or "").strip()
     if not tok:
         return None, None, "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"
+
+    uname = ""
+    pwd_fp_claim = ""
     sessions = load_sessions_db()
     sess = sessions.get(tok)
-    if not isinstance(sess, dict):
+    if isinstance(sess, dict):
+        uname = str(sess.get("username") or "").strip()
+    elif tok.startswith("qtm2."):
+        parts = tok.split(".")
+        if len(parts) == 3:
+            b64_p, sig = parts[1], parts[2]
+            expected_sig = hmac.new(_get_session_secret(), b64_p.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+            if hmac.compare_digest(sig, expected_sig):
+                try:
+                    pad = "=" * (-len(b64_p) % 4)
+                    decoded = base64.urlsafe_b64decode((b64_p + pad).encode("ascii")).decode("utf-8")
+                    u_c, exp_c, pfp_c, _ = decoded.split("|", 3)
+                    if time.time() <= int(exp_c):
+                        uname = u_c.strip()
+                        pwd_fp_claim = pfp_c
+                except Exception:
+                    uname = ""
+
+    if not uname:
         return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
-    uname = str(sess.get("username") or "").strip()
+
     users = load_users_db()
     u = users.get(uname)
     if not u:
         return None, None, "Tài khoản không tồn tại hoặc đã bị xóa."
+    if pwd_fp_claim and str(u.get("password_hash") or "")[:16] != pwd_fp_claim:
+        return None, None, "Mật khẩu đã thay đổi. Vui lòng đăng nhập lại!"
     st = u.get("status", "active")
     if st == "locked":
         revoke_user_sessions(uname)
@@ -2597,7 +2694,7 @@ PUBLIC_API_EXACT = {
     "/api/auth/registration-policy",
     "/api/live-stats",
     "/api/system-info",
-    "/api/anime-posters",
+    "/api/live-feed",
 }
 
 @app.middleware("http")
@@ -2718,7 +2815,7 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
             "message": "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) duyệt trước khi sử dụng.",
         })
 
-    token = secrets.token_urlsafe(32)
+    token = issue_persistent_session_token(user_rec)
     sessions = load_sessions_db()
     sessions[token] = {"username": username, "created_at": time.time()}
     save_sessions_db(sessions)
@@ -2756,7 +2853,7 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
     users[found_user["username"]] = found_user
     save_users_db(users)
 
-    token = secrets.token_urlsafe(32)
+    token = issue_persistent_session_token(found_user)
     sessions = load_sessions_db()
     sessions[token] = {"username": found_user["username"], "created_at": time.time()}
     save_sessions_db(sessions)
@@ -2934,14 +3031,20 @@ async def api_get_system_api_config(request: Request):
     cfg = load_system_api_config()
     g_raw = str(cfg.get("gemini_api_key") or "").strip()
     q_raw = str(cfg.get("groq_api_key") or "").strip()
+    c_raw = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
+    p_raw = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
     g_count = len(_split_api_keys(g_raw))
     q_count = len(_split_api_keys(q_raw))
     return JSONResponse({
         "ready": (g_count > 0 or q_count > 0),
         "gemini_count": g_count,
         "groq_count": q_count,
+        "cookies_ready": bool(c_raw),
+        "proxy_ready": bool(p_raw),
         "gemini_api_key": g_raw if is_adm else "",
         "groq_api_key": q_raw if is_adm else "",
+        "yt_dlp_cookies": c_raw if is_adm else "",
+        "outbound_proxy_url": p_raw if is_adm else "",
         "gemini_model": cfg.get("gemini_model") or "gemini-3.5-flash-lite",
         "asr_engine": cfg.get("asr_engine") or "auto",
         "whisper_size": cfg.get("whisper_size") or "base",
@@ -2955,6 +3058,10 @@ async def api_save_system_api_config(request: Request, payload: Dict[str, Any] =
         cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
     if "groq_api_key" in payload:
         cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
+    if "yt_dlp_cookies" in payload:
+        cfg["yt_dlp_cookies"] = str(payload["yt_dlp_cookies"]).strip()
+    if "outbound_proxy_url" in payload:
+        cfg["outbound_proxy_url"] = str(payload["outbound_proxy_url"]).strip()
     if payload.get("gemini_model"):
         cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
     if payload.get("asr_engine"):
@@ -3176,173 +3283,170 @@ async def serve_home():
 
 
 
-ANIME_POSTER_CACHE_FILE = "cache/anime_posters_cache.json"
+@app.post("/api/live-feed")
+async def api_live_feed(payload: Dict[str, Any] = Body(...)):
+    query = str(payload.get("query", "")).strip()
+    category = str(payload.get("category", "phim_le")).strip()
+    sort_mode = str(payload.get("sort_mode", "newest")).strip().lower()
+    tick = max(0, int(payload.get("tick", 0) or 0))
+    page = max(1, min(10, int(payload.get("page", 1) or 1)))
+    per_page = 16
 
-def _svg_poster_data_uri(title: str, subtitle: str, c1: str, c2: str, accent: str) -> str:
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">'
-        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0%" stop-color="{c1}"/><stop offset="100%" stop-color="{c2}"/></linearGradient></defs>'
-        f'<rect width="300" height="400" fill="url(#g)"/>'
-        f'<circle cx="150" cy="145" r="95" fill="{accent}" fill-opacity="0.22"/>'
-        f'<circle cx="150" cy="145" r="58" fill="none" stroke="{accent}" stroke-width="3" stroke-opacity="0.75"/>'
-        f'<text x="150" y="310" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="18">{title}</text>'
-        f'<text x="150" y="338" text-anchor="middle" fill="{accent}" font-family="sans-serif" font-weight="700" font-size="12">{subtitle}</text>'
-        f'</svg>'
-    )
-    import urllib.parse
-    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
+    topic_streams = {
+        "phim_le": [
+            "phim le moi nhat 2026",
+            "phim chieu rap thuyet minh moi",
+            "phim hanh dong kich tinh full",
+            "phim tam ly tinh cam hay nhat",
+            "phim vien tuong phieu luu moi",
+            "phim hinh su dieu tra hap dan",
+        ],
+        "phim_bo": [
+            "phim bo moi nhat 2026",
+            "phim truyen hinh tap moi",
+            "phim dai tap tron bo",
+            "phim gia dinh cam dong moi",
+            "phim co trang dai tap moi",
+            "phim hien dai do thi moi",
+        ],
+        "phim_ngan": [
+            "phim ngan moi nhat 2026",
+            "phim ngan kich tinh tap moi",
+            "phim ngan tinh cam nhe nhang",
+            "phim ngan hai huoc vui nhon",
+            "phim ngan bi an bat ngo",
+            "phim ngan doi thuong hay",
+        ],
+        "review_phim": [
+            "tom tat phim moi nhat 2026",
+            "ke chuyen phim cuon hut moi",
+            "gioi thieu phim hay nen xem",
+            "phan tich phim moi nhat",
+            "tom tat phim hanh dong hay",
+            "tom tat phim tam ly kich tinh",
+        ],
+        "tai_lieu": [
+            "phim tai lieu kham pha moi nhat",
+            "kham pha thien nhien the gioi moi",
+            "khoa hoc doi song thu vi moi",
+            "lich su van hoa the gioi moi",
+            "du lich trai nghiem thuc te moi",
+            "ky nang song kien thuc moi",
+        ],
+    }
 
-@app.get("/api/anime-posters")
-async def api_get_anime_posters():
-    """Trả về ảnh bìa chính thức thật của từng bộ phim Donghua / Anime để hiển thị đẹp mắt trên trang chủ."""
-    if os.path.exists(ANIME_POSTER_CACHE_FILE):
-        try:
-            with open(ANIME_POSTER_CACHE_FILE, "r", encoding="utf-8") as f:
-                cached = json.load(f)
-            if isinstance(cached, dict) and cached.get("items") and (time.time() - float(cached.get("ts", 0)) < 86400 * 7):
-                return JSONResponse(cached)
-        except Exception:
-            pass
-
-    catalog_specs = [
-        {
-            "key": "dptk",
-            "title": "Đấu Phá Thương Khung",
-            "short": "ĐẤU PHÁ THƯƠNG KHUNG",
-            "tag": "🔥 HH3D",
-            "genre": "Hành Động • Huyền Huyễn",
-            "score": "9.6",
-            "kw": "Đấu Phá Thương Khung HH3D",
-            "mal_q": "Doupo Cangqiong",
-            "yt_q": "斗破苍穹 年番 官方",
-            "fallback": _svg_poster_data_uri("ĐẤU PHÁ THƯƠNG KHUNG", "VIÊM ĐẾ TIÊU VIÊM", "#0c4a6e", "#1e1b4b", "#38bdf8"),
-        },
-        {
-            "key": "onepiece",
-            "title": "One Piece — Đảo Hải Tặc",
-            "short": "ONE PIECE",
-            "tag": "ANIME",
-            "genre": "Phiêu Lưu • Hành Động",
-            "score": "9.5",
-            "kw": "One Piece Đảo Hải Tặc",
-            "mal_q": "One Piece",
-            "yt_q": "One Piece official anime",
-            "fallback": _svg_poster_data_uri("ONE PIECE", "VUA HẢI TẶC LUFFY", "#78350f", "#1e1b4b", "#fbbf24"),
-        },
-        {
-            "key": "action",
-            "title": "Phim Hành Động — Siêu Anh Hùng",
-            "short": "PHIM HÀNH ĐỘNG",
-            "tag": "ACTION",
-            "genre": "Hành Động • Viễn Tưởng",
-            "score": "9.3",
-            "kw": "Phim Hành Động Viễn Tưởng",
-            "mal_q": "Batman Ninja",
-            "yt_q": "The Batman official movie poster",
-            "fallback": _svg_poster_data_uri("PHIM HÀNH ĐỘNG", "ĐIỆN ẢNH BOM TẤN", "#1e293b", "#090d16", "#818cf8"),
-        },
-        {
-            "key": "pntt",
-            "title": "Phàm Nhân Tu Tiên — Hàn Lập Trúc Cơ",
-            "short": "PHÀM NHÂN TU TIÊN",
-            "tag": "HH3D",
-            "genre": "Tiên Hiệp • Tu Chân",
-            "score": "9.4",
-            "kw": "Phàm Nhân Tu Tiên HH3D",
-            "mal_q": "Fanren Xiu Xian Chuan",
-            "yt_q": "凡人修仙传 动漫",
-            "fallback": _svg_poster_data_uri("PHÀM NHÂN TU TIÊN", "HÀN LẬP TU ĐẠO", "#064e3b", "#0f172a", "#34d399"),
-        },
-        {
-            "key": "tiennghich",
-            "title": "Tiên Nghịch — Vương Lâm Nghịch Thiên",
-            "short": "TIÊN NGHỊCH",
-            "tag": "HH3D",
-            "genre": "Huyền Huyễn • Kịch Tính",
-            "score": "9.3",
-            "kw": "Tiên Nghịch HH3D",
-            "mal_q": "Xian Ni",
-            "yt_q": "仙逆 动画",
-            "fallback": _svg_poster_data_uri("TIÊN NGHỊCH", "VƯƠNG LÂM NGHỊCH THIÊN", "#4c1d95", "#090d16", "#c084fc"),
-        },
-        {
-            "key": "tghm",
-            "title": "Thế Giới Hoàn Mỹ — Thạch Hạo Chí Tôn",
-            "short": "THẾ GIỚI HOÀN MỸ",
-            "tag": "HH3D",
-            "genre": "Phiêu Lưu • Thần Thoại",
-            "score": "9.2",
-            "kw": "Thế Giới Hoàn Mỹ HH3D",
-            "mal_q": "Wanmei Shijie",
-            "yt_q": "完美世界 动画",
-            "fallback": _svg_poster_data_uri("THẾ GIỚI HOÀN MỸ", "HOANG THIÊN ĐẾ", "#7f1d1d", "#0f172a", "#f87171"),
-        },
-        {
-            "key": "mucthanky",
-            "title": "Mục Thần Ký — Tần Mục Khai Thiên",
-            "short": "MỤC THẦN KÝ",
-            "tag": "HH3D",
-            "genre": "Hoạt Hình 3D • Kỳ Ảo",
-            "score": "9.1",
-            "kw": "Mục Thần Ký HH3D",
-            "mal_q": "Mu Shen Ji",
-            "yt_q": "牧神记 动画",
-            "fallback": _svg_poster_data_uri("MỤC THẦN KÝ", "TẦN MỤC KHAI THIÊN", "#1e3a8a", "#090d16", "#60a5fa"),
-        },
+    stream_list = topic_streams.get(category, topic_streams["phim_le"])
+    suffix_pool = [
+        "moi nhat",
+        "vua cap nhat",
+        "hay hom nay",
+        "tuyen chon moi",
+        "cap nhat lien tuc",
+        "noi bat tuan nay",
     ]
+    idx_stream = (tick + page - 1) % len(stream_list)
+    idx_suffix = (tick * 2 + page) % len(suffix_pool)
 
-    def fetch_one_poster(spec: dict) -> dict:
-        img_url = ""
-        try:
-            with httpx.Client(timeout=6.0) as hc:
-                r = hc.get(
-                    "https://api.jikan.moe/v4/anime",
-                    params={"q": spec["mal_q"], "limit": 1},
-                    headers={"User-Agent": "QuangTMStudio/1.0"},
-                )
-                if r.status_code == 200:
-                    arr = r.json().get("data") or []
-                    if arr and isinstance(arr[0], dict):
-                        imgs = (arr[0].get("images") or {}).get("jpg") or {}
-                        img_url = imgs.get("large_image_url") or imgs.get("image_url") or ""
-        except Exception:
-            pass
+    if query:
+        search_kw = query if tick == 0 else f"{query} {suffix_pool[idx_suffix]}"
+    else:
+        base_q = stream_list[idx_stream]
+        search_kw = base_q if tick % 2 == 0 else f"{base_q} {suffix_pool[idx_suffix]}"
 
-        if not img_url:
-            try:
-                import yt_dlp
-                with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True, "socket_timeout": 6}) as ydl:
-                    info = ydl.extract_info(f"ytsearch1:{spec['yt_q']}", download=False)
-                    ents = info.get("entries") or []
-                    if ents and isinstance(ents[0], dict):
-                        vid_id = ents[0].get("id") or ""
-                        if vid_id:
-                            img_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
-            except Exception:
-                pass
-
-        return {
-            "key": spec["key"],
-            "title": spec["title"],
-            "short": spec["short"],
-            "tag": spec["tag"],
-            "genre": spec["genre"],
-            "score": spec["score"],
-            "kw": spec["kw"],
-            "image": img_url or spec["fallback"],
-            "fallback": spec["fallback"],
-        }
-
-    items = await asyncio.to_thread(lambda: list(ThreadPoolExecutor(max_workers=4).map(fetch_one_poster, catalog_specs)))
-    payload_out = {"ts": time.time(), "items": items}
     try:
-        with open(ANIME_POSTER_CACHE_FILE, "w", encoding="utf-8") as f:
-            json.dump(payload_out, f, ensure_ascii=False)
-    except Exception:
-        pass
-    return JSONResponse(payload_out)
+        import yt_dlp
 
+        cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras("https://www.youtube.com")
+
+        def run_fetch():
+            prefixes = ["ytsearchdate", "ytsearch"] if sort_mode == "newest" else ["ytsearch"]
+            fetch_n = per_page if not query else min(64, per_page * page)
+            last_ex = None
+            for search_prefix in prefixes:
+                ydl_opts = {
+                    "quiet": True,
+                    "no_warnings": True,
+                    "extract_flat": True,
+                    "skip_download": True,
+                    "socket_timeout": 18,
+                    "retries": 2,
+                    "geo_bypass": True,
+                    "nocheckcertificate": True,
+                    "http_headers": headers,
+                }
+                if cookie_file and os.path.exists(cookie_file):
+                    ydl_opts["cookiefile"] = cookie_file
+                if proxy_url:
+                    ydl_opts["proxy"] = proxy_url
+                try:
+                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                        info = ydl.extract_info(f"{search_prefix}{fetch_n}:{search_kw}", download=False)
+                        ents = info.get("entries") or []
+                        if query and len(ents) > per_page:
+                            s_i = (page - 1) * per_page
+                            sliced = ents[s_i:s_i + per_page]
+                            if sliced:
+                                ents = sliced
+                        if ents:
+                            return ents[:per_page]
+                except Exception as ex:
+                    last_ex = ex
+                    continue
+            if last_ex:
+                raise last_ex
+            return []
+
+        entries = await asyncio.to_thread(run_fetch)
+        items = []
+        seen = set()
+        now_clock = time.strftime("%H:%M:%S")
+
+        for i, it in enumerate(entries):
+            if not it:
+                continue
+            vid_url = it.get("url") or it.get("webpage_url") or ""
+            vid_id = str(it.get("id") or "")
+            if vid_id and not vid_url.startswith("http"):
+                vid_url = f"https://www.youtube.com/watch?v={vid_id}"
+            if not vid_url.startswith("http") or vid_url in seen:
+                continue
+            seen.add(vid_url)
+
+            thumbs = it.get("thumbnails") or []
+            thumb = it.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
+            if not thumb and vid_id:
+                thumb = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+
+            embed_url = f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0" if vid_id else ""
+            dur = int(it.get("duration") or 0)
+            if dur > 0:
+                mm, ss = divmod(dur, 60)
+                hh, mm2 = divmod(mm, 60)
+                dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
+            else:
+                dur_label = "Moi"
+
+            items.append({
+                "id": vid_id or f"vid_{page}_{tick}_{i}",
+                "title": it.get("title") or "Video phim",
+                "url": vid_url,
+                "embed_url": embed_url,
+                "thumbnail": thumb,
+                "duration_label": dur_label,
+                "channel": it.get("uploader") or it.get("channel") or "Kenh phim",
+                "badge": "MOI" if tick > 0 else "PHIM",
+                "fetched_at": now_clock,
+            })
+
+        return JSONResponse({
+            "items": items,
+            "query": search_kw,
+            "page": page,
+            "tick": tick,
+            "updated_at": now_clock,
+        })
+    except Exception as e:
+        return JSONResponse({"error": f"Khong the cap nhat danh sach phim ({str(e)[:120]})"}, status_code=400)
 
 @app.get("/api/live-stats")
 async def api_get_live_stats():
@@ -3363,7 +3467,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "HyperSpeed Dual-Compare v14.0",
+        "version": "QuangTMStudio Live Feed",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -3405,6 +3509,12 @@ async def preview_voice(payload: Dict[str, Any] = Body(...)):
 
 @app.post("/api/fetch-url")
 async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
+    """
+    Bộ tải video đa nền tảng chống chặn (v17.6 Multi-Platform Fix):
+    - Tự động thử lần lượt nhiều client giả lập (Android/Web, iOS/Mobile Web, TV Embedded, Mặc định) và nhiều định dạng fallback.
+    - Hỗ trợ biến môi trường YT_DLP_COOKIES / OUTBOUND_PROXY_URL (hoặc cài trực tiếp trong mục Admin).
+    - Tự động chuyển đổi sang MP4 chuẩn (hoặc MP3 nếu chọn Audio) để phát và đưa vào phòng thu mượt mà.
+    """
     url = str(payload.get("url", "")).strip()
     quality = str(payload.get("quality", "720p")).strip().lower()
     if not url or not (url.startswith("http://") or url.startswith("https://")):
@@ -3414,39 +3524,94 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
     out_template = os.path.join("uploads", f"url_{vid_id}.%(ext)s")
 
     if quality == "1080p":
-        fmt_str = "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best"
+        fmt_candidates = [
+            "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
+            "best",
+        ]
     elif quality == "audio":
-        fmt_str = "bestaudio/best"
+        fmt_candidates = [
+            "bestaudio[ext=m4a]/bestaudio/best",
+            "best",
+        ]
     else:
-        fmt_str = "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[ext=mp4]/best"
+        fmt_candidates = [
+            "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best",
+            "best[height<=480]/best",
+            "best",
+        ]
+
+    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
+    is_yt = ("youtube.com" in url.lower()) or ("youtu.be" in url.lower())
+
+    def _run_ydl_with_fallbacks():
+        import yt_dlp
+        last_err = None
+        client_profiles = (
+            [
+                {"youtube": {"player_client": ["android", "web"]}},
+                {"youtube": {"player_client": ["ios", "mweb"]}},
+                {"youtube": {"player_client": ["tv_embedded", "web"]}},
+                {},
+            ]
+            if is_yt
+            else [{}]
+        )
+        for fmt_str in fmt_candidates:
+            for ext_args in client_profiles:
+                # Dọn file dở dang nếu lần thử trước thất bại giữa chừng
+                for old_fn in os.listdir("uploads"):
+                    if old_fn.startswith(f"url_{vid_id}."):
+                        try:
+                            os.remove(os.path.join("uploads", old_fn))
+                        except Exception:
+                            pass
+
+                ydl_opts = {
+                    "format": fmt_str,
+                    "merge_output_format": "mp4",
+                    "outtmpl": out_template,
+                    "noplaylist": True,
+                    "quiet": True,
+                    "no_warnings": True,
+                    "socket_timeout": 30,
+                    "retries": 3,
+                    "fragment_retries": 3,
+                    "geo_bypass": True,
+                    "nocheckcertificate": True,
+                    "http_headers": headers,
+                    "writesubtitles": True,
+                    "subtitleslangs": ["vi", "zh-Hans", "zh-CN", "zh", "en"],
+                    "subtitlesformat": "srt/vtt/best",
+                }
+                if ext_args:
+                    ydl_opts["extractor_args"] = ext_args
+                if cookie_file and os.path.exists(cookie_file):
+                    ydl_opts["cookiefile"] = cookie_file
+                if proxy_url:
+                    ydl_opts["proxy"] = proxy_url
+                try:
+                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                        return ydl.extract_info(url, download=True)
+                except Exception as ex:
+                    last_err = ex
+                    continue
+        raise last_err or RuntimeError("Không thể trích xuất video từ liên kết này.")
 
     try:
-        import yt_dlp
-        ydl_opts = {
-            "format": fmt_str,
-            "merge_output_format": "mp4",
-            "outtmpl": out_template,
-            "noplaylist": True,
-            "quiet": True,
-            "no_warnings": True,
-            "socket_timeout": 25,
-            "writesubtitles": True,
-            "subtitleslangs": ["zh-Hans", "zh-CN", "zh", "en", "vi"],
-            "subtitlesformat": "srt/vtt/best",
-        }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            title = info.get("title") or f"Video_{vid_id}"
-            duration = info.get("duration") or 0
+        info = await asyncio.to_thread(_run_ydl_with_fallbacks)
+        title = (info.get("title") if isinstance(info, dict) else None) or f"Video_{vid_id}"
+        duration = (info.get("duration") if isinstance(info, dict) else 0) or 0
 
         downloaded_path = None
         sub_text = ""
+        media_exts = (".mp4", ".mkv", ".webm", ".mov", ".ts", ".flv", ".m4a", ".mp3", ".opus", ".ogg", ".wav")
         for fname in os.listdir("uploads"):
             if fname.startswith(f"url_{vid_id}."):
                 fpath = os.path.join("uploads", fname)
-                if fname.endswith((".mp4", ".mkv", ".webm", ".mov")):
+                low_f = fname.lower()
+                if low_f.endswith(media_exts) and not low_f.endswith(".part"):
                     downloaded_path = fpath
-                elif fname.endswith((".srt", ".vtt")) and not sub_text:
+                elif low_f.endswith((".srt", ".vtt")) and not sub_text:
                     try:
                         with open(fpath, "r", encoding="utf-8", errors="ignore") as sf:
                             sub_text = sf.read()
@@ -3454,15 +3619,39 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                         pass
 
         if not downloaded_path or not os.path.exists(downloaded_path):
-            return JSONResponse({"error": "Không thể lưu video từ đường link này."}, status_code=500)
-
-        final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
-        if not downloaded_path.endswith(".mp4"):
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "copy", "-c:a", "aac", final_mp4],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            return JSONResponse(
+                {"error": "Nền tảng nguồn từ chối trả về tệp video. Hãy thử dán link khác, cài YT_DLP_COOKIES hoặc tải file MP4 từ máy lên."},
+                status_code=400,
             )
-            os.remove(downloaded_path)
+
+        if quality == "audio":
+            final_audio = os.path.join("uploads", f"url_{vid_id}_audio.mp3")
+            if not downloaded_path.lower().endswith(".mp3"):
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", downloaded_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", final_audio],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+                try:
+                    os.remove(downloaded_path)
+                except Exception:
+                    pass
+                downloaded_path = final_audio
+        elif not downloaded_path.lower().endswith(".mp4"):
+            final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "copy", "-c:a", "aac", "-movflags", "+faststart", final_mp4],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+            except Exception:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", final_mp4],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+            try:
+                os.remove(downloaded_path)
+            except Exception:
+                pass
             downloaded_path = final_mp4
 
         actual_dur = duration or get_media_duration(downloaded_path)
@@ -3483,10 +3672,22 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             "has_auto_sub": bool(sub_text.strip()),
         })
     except Exception as e:
-        return JSONResponse(
-            {"error": f"Không tải được video từ link ({str(e)}). Hãy thử link YouTube, Bilibili, TikTok hoặc tải file MP4 từ máy."},
-            status_code=400
-        )
+        err_msg = str(e)
+        low_err = err_msg.lower()
+        if "sign in to confirm" in low_err or "cookies" in low_err or "login required" in low_err or "authentication" in low_err:
+            friendly = (
+                "Nền tảng yêu cầu xác thực đăng nhập (Cookie) trên máy chủ đám mây. "
+                "Admin hãy dán Cookies vào mục 'Cài Đặt API Key' (hoặc biến YT_DLP_COOKIES trên Render), "
+                "hoặc tải file MP4 về máy rồi chọn tệp trực tiếp."
+            )
+        elif "403" in low_err or "forbidden" in low_err or "blocked" in low_err or "unavailable" in low_err:
+            friendly = (
+                "Nền tảng nguồn đang chặn IP máy chủ đám mây hoặc giới hạn khu vực cho video này. "
+                "Bạn có thể mở nền tảng bằng tab mới để tải về máy trước rồi chọn tệp trực tiếp lên phòng thu."
+            )
+        else:
+            friendly = f"Không tải được video từ link ({err_msg[:150]}). Hãy thử link khác hoặc chọn file MP4 từ máy."
+        return JSONResponse({"error": friendly}, status_code=400)
 
 
 @app.post("/api/auto-dub")
