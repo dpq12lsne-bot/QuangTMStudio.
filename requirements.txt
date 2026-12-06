@@ -6,7 +6,6 @@ edge-tts
 gTTS
 pydub
 audioop-lts; python_version >= "3.13"
-yt-dlp[default]
-curl-cffi
+yt-dlp
 httpx
 numpy

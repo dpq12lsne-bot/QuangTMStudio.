@@ -1,9 +1,23 @@
-# QuangTMStudio v19.9 PRO MAX — Zero-Cookie 1-Click Download & All-Platform Player (Đủ 8 Tệp)
+---
+title: QuangTMStudio
+emoji: 🎬
+colorFrom: blue
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+---
 
-## Các nâng cấp trong v19.9 PRO MAX
-1. **Xem được 100% phim trên tất cả 17 nền tảng ngay trong web:**
-   - Kết hợp nguồn phát nhúng chuẩn **Dailymotion Player API** + **YouTube No-Cookie Embed** cho toàn bộ 17 danh mục (Trung Quốc, Tencent/WeTV, iQIYI, Youku, MangoTV, Bilibili CN, Đoản Kịch TQ, Douyin, Kuaishou, Donghua 3D, CCTV, Hàn Quốc, Nhật Bản, Âu Mỹ, Thái Lan, Dailymotion, Vimeo).
-   - Bổ sung nút **⚡ Phát Luồng Gốc (Nếu Lỗi Nhúng)** ngay trên trình phát để tải và phát trực tiếp bằng thẻ `<video>` HTML5 nếu nguồn nhúng bị chặn.
-2. **Tải video 1 bấm không cần Cookie hay phần mềm ngoài:**
-   - Tự động gọi cụm **Cobalt API + Piped + Invidious** trực tiếp từ cả Backend lẫn trình duyệt người dùng (dùng IP mạng nhà sạch) để tải MP4/MP3 không cần cài cookie.
-3. **Đủ 8 tệp triển khai Render:** `app.py`, `index.html`, `requirements.txt`, `render.yaml`, `Dockerfile`, `.dockerignore`, `.gitignore`, `README.md`.
+# QuangTMStudio v17.6 — Bản Đóng Gói Triển Khai Web Công Khai (Cloud Deploy)
+
+Gói mã nguồn này đã được tối ưu sẵn để chạy **không gặp lỗi** trên **Hugging Face Spaces (16GB RAM miễn phí)** hoặc **Render.com (Docker)**:
+- Đã có sẵn **`Dockerfile`** tích hợp **FFmpeg + Font tiếng Việt** (không bị lỗi thiếu FFmpeg hay lỗi font phụ đề).
+- Đã sửa `requirements.txt` (`audioop-lts; python_version >= "3.13"`) để cài mượt trên Docker Python 3.11.
+- Đã cấu hình sẵn quyền ghi `UID 1000` (chống lỗi `Permission denied` trên Hugging Face Spaces) và cổng động `${PORT:-7860}` (tự khớp cả Hugging Face lẫn Render).
+- Tích hợp sẵn endpoint `/health`, quyền chỉnh API Key chỉ dành cho Admin và model mặc định `gemini-3.5-flash-lite`.
+
+## Biến môi trường nên cài trên Cloud (Settings -> Variables and secrets)
+- `GEMINI_API_KEY`: Dán 1 hoặc nhiều Gemini API Key (cách nhau bằng dấu phẩy) để không mất key khi server khởi động lại.
+- `GROQ_API_KEY`: (Tùy chọn) Dán Groq API Key nếu có.
+- `QUANGTM_ADMIN_USER`: `dpq12lsne` (hoặc đổi theo ý muốn).
+- `QUANGTM_ADMIN_PASS`: Đặt mật khẩu Admin mới cho bản công khai.
