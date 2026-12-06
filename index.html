@@ -13,300 +13,10 @@
       } catch (e) {}
     })();
   
-// ==============================================================================
-// v19.6 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
-// ==============================================================================
-if ($('genSocialKitBtn')) {
-  $('genSocialKitBtn').onclick = async () => {
-    if (!currentJobId) return showToast('Chưa có dự án nào được chọn!', 'error');
-    const btn = $('genSocialKitBtn');
-    const orig = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '⏳ Đang viết Caption & SEO...';
-    try {
-      const r = await fetch(`/api/social-kit/${encodeURIComponent(currentJobId)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          api_key: $('apiKey') ? $('apiKey').value.trim() : '',
-          groq_api_key: $('groqApiKey') ? $('groqApiKey').value.trim() : '',
-          model_name: $('geminiModel') ? $('geminiModel').value.trim() : 'gemini-3.5-flash-lite'
-        })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Không thể tạo nội dung SEO');
-      if ($('skTiktok')) $('skTiktok').value = d.tiktok_caption || '';
-      if ($('skFacebook')) $('skFacebook').value = d.facebook_post || '';
-      if ($('skYtTitle')) $('skYtTitle').value = d.youtube_title || '';
-      if ($('skChapters')) $('skChapters').value = d.chapters || '';
-      if ($('socialKitResultBox')) $('socialKitResultBox').classList.remove('hidden');
-      showToast('✨ Đã tạo xong trọn bộ Caption TikTok/FB & Tiêu đề YouTube SEO!', 'success');
-    } catch (e) {
-      showToast(e.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = orig;
-    }
-  };
-}
-
-document.querySelectorAll('[data-copy-target]').forEach(btn => {
-  btn.onclick = () => {
-    const el = $(btn.dataset.copyTarget);
-    if (!el) return;
-    navigator.clipboard.writeText(el.value || '');
-    showToast('📋 Đã sao chép vào bộ nhớ tạm!', 'success');
-  };
-});
-
-if ($('extractHighlightBtn')) {
-  $('extractHighlightBtn').onclick = async () => {
-    if (!currentJobId) return showToast('Chưa có video nào để cắt Highlight!', 'error');
-    const btn = $('extractHighlightBtn');
-    const orig = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '⏳ Đang tìm cảnh cao trào...';
-    try {
-      const r = await fetch(`/api/highlight/${encodeURIComponent(currentJobId)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ duration_sec: 40 })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Lỗi cắt đoạn Highlight');
-      if ($('highlightInfoLabel')) {
-        $('highlightInfoLabel').textContent = `🔥 Highlight Cao Trào (${d.start_sec}s → ${d.end_sec}s • ${d.size_mb} MB)`;
-      }
-      if ($('downloadHighlightBtn')) $('downloadHighlightBtn').href = d.highlight_url;
-      if ($('highlightPreviewVideo')) {
-        $('highlightPreviewVideo').src = d.highlight_url;
-        $('highlightPreviewVideo').play().catch(() => {});
-      }
-      if ($('highlightResultBox')) $('highlightResultBox').classList.remove('hidden');
-      showToast(`🔥 Đã cắt xong đoạn Highlight ${d.duration}s siêu kịch tính!`, 'success');
-    } catch (e) {
-      showToast(e.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = orig;
-    }
-  };
-}
-
-// Reup & Post-Production Studio
-if ($('reupVideoFileInp')) {
-  $('reupVideoFileInp').onchange = () => {
-    const f = $('reupVideoFileInp').files[0];
-    if (!f) return;
-    if ($('reupFileName')) $('reupFileName').textContent = f.name;
-    if ($('reupPreviewPlayer')) $('reupPreviewPlayer').src = URL.createObjectURL(f);
-  };
-}
-
-document.querySelectorAll('[data-reup-preset]').forEach(btn => {
-  btn.onclick = () => {
-    const p = btn.dataset.reupPreset;
-    if (p === 'reels916') {
-      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
-      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
-      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
-      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
-      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
-      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
-      if ($('reupSpeedShift')) $('reupSpeedShift').value = '1.03';
-      showToast('📱 Đã áp dụng cấu hình chuẩn Reels / TikTok 9:16!', 'info');
-    } else if (p === 'cn_clean') {
-      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
-      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
-      if ($('reupBlurHeight')) $('reupBlurHeight').value = '17';
-      if ($('reupMirrorFlip')) $('reupMirrorFlip').checked = true;
-      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
-      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
-      showToast('🇨🇳 Đã áp dụng cấu hình Che Sub Trung + Đổi Hash!', 'info');
-    } else if (p === 'safe_fast') {
-      if ($('reupAspectMode')) $('reupAspectMode').value = 'original';
-      if ($('reupBlurSub')) $('reupBlurSub').checked = false;
-      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
-      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
-      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
-      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
-      showToast('🛡️ Đã áp dụng cấu hình Lách Bản Quyền Nhẹ!', 'info');
-    }
-  };
-});
-
-let lastReupOutputUrl = '';
-if ($('runReupStudioBtn')) {
-  $('runReupStudioBtn').onclick = async () => {
-    if (!requireLoginOrPrompt('login')) return;
-    const f = $('reupVideoFileInp') && $('reupVideoFileInp').files[0];
-    const u = ($('reupVideoUrlInp') ? $('reupVideoUrlInp').value : '').trim();
-    if (!f && !u) return showToast('Vui lòng chọn tệp video hoặc dán link cần hậu kỳ!', 'error');
-
-    const btn = $('runReupStudioBtn');
-    const orig = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '⏳ Đang render hậu kỳ & chống bản quyền...';
-    if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = 'Đang xử lý FFmpeg...';
-
-    const fd = new FormData();
-    if (f) fd.append('video', f);
-    if (u) fd.append('video_url_input', u);
-    fd.append('aspect_mode', $('reupAspectMode') ? $('reupAspectMode').value : '9:16');
-    fd.append('trim_head_sec', $('reupTrimHead') ? $('reupTrimHead').value : '0');
-    fd.append('trim_tail_sec', $('reupTrimTail') ? $('reupTrimTail').value : '0');
-    fd.append('speed_shift', $('reupSpeedShift') ? $('reupSpeedShift').value : '1.03');
-    fd.append('blur_orig_sub', String(!!($('reupBlurSub') && $('reupBlurSub').checked)));
-    fd.append('blur_sub_height_pct', $('reupBlurHeight') ? $('reupBlurHeight').value : '15');
-    fd.append('mirror_flip', String(!!($('reupMirrorFlip') && $('reupMirrorFlip').checked)));
-    fd.append('zoom_crop', String(!!($('reupZoomCrop') && $('reupZoomCrop').checked)));
-    fd.append('color_boost', String(!!($('reupColorBoost') && $('reupColorBoost').checked)));
-    fd.append('film_grain', String(!!($('reupFilmGrain') && $('reupFilmGrain').checked)));
-    fd.append('audio_echo_anti_id', String(!!($('reupAudioAntiId') && $('reupAudioAntiId').checked)));
-    fd.append('top_banner_text', $('reupTopBanner') ? $('reupTopBanner').value.trim() : '');
-    fd.append('watermark_text', $('reupWatermark') ? $('reupWatermark').value.trim() : '');
-    fd.append('mute_orig_audio', String(!!($('reupMuteOrig') && $('reupMuteOrig').checked)));
-    const bgmF = $('reupBgmInp') && $('reupBgmInp').files[0];
-    if (bgmF) fd.append('bgm_audio', bgmF);
-
-    try {
-      const r = await fetch('/api/reup-video', { method: 'POST', body: fd });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Lỗi xử lý hậu kỳ video');
-      lastReupOutputUrl = d.video_url;
-      if ($('reupPreviewPlayer')) {
-        $('reupPreviewPlayer').src = d.video_url;
-        $('reupPreviewPlayer').play().catch(() => {});
-      }
-      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = `✅ ${d.duration}s • ${d.size_mb} MB`;
-      if ($('reupAppliedTags')) {
-        $('reupAppliedTags').innerHTML = (d.applied_tags || []).map(t =>
-          `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold">✓ ${escapeHtmlSafe(t)}</span>`
-        ).join('');
-      }
-      if ($('reupDownloadBtn')) $('reupDownloadBtn').href = d.video_url;
-      if ($('reupExportActions')) $('reupExportActions').classList.remove('hidden');
-      showToast(`✅ Xuất video hậu kỳ thành công (${d.size_mb} MB)!`, 'success');
-      refreshRealtimeStats();
-    } catch (e) {
-      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = '⚠️ Lỗi';
-      showToast(e.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = orig;
-    }
-  };
-}
-
-if ($('reupSendToDubBtn')) {
-  $('reupSendToDubBtn').onclick = () => {
-    if (!lastReupOutputUrl) return;
-    const fullUrl = window.location.origin + lastReupOutputUrl;
-    switchNav('review');
-    if ($('videoUrlInput')) $('videoUrlInput').value = fullUrl;
-    showToast('🎙️ Đã chuyển link video hậu kỳ sang Phòng Thu — bấm Tải để nạp vào!', 'info');
-  };
-}
-
-// Admin Storage Manager & Full Backup / Restore
-async function loadAdminStorageStats() {
-  if (!(currentAuthUser && currentAuthUser.is_admin)) return;
-  try {
-    const r = await fetch('/api/admin/storage-stats');
-    if (!r.ok) return;
-    const d = await r.json();
-    const used = Number(d.used_mb || 0);
-    const free = Number(d.disk_free_mb || 0);
-    const total = Number(d.disk_total_mb || 0);
-    if ($('admStorageSummaryTxt')) {
-      $('admStorageSummaryTxt').textContent = `Dự án đang dùng: ${used.toFixed(1)} MB (${d.total_files || 0} tệp) • Ổ đĩa trống: ${free.toFixed(0)} MB`;
-    }
-    if ($('admStorageBar')) {
-      const pct = total > 0 ? Math.min(100, Math.max(4, Math.round(((total - free) / total) * 100))) : Math.min(100, Math.max(5, Math.round(used / 5)));
-      $('admStorageBar').style.width = `${pct}%`;
-    }
-    if ($('admStorageBreakdown') && d.breakdown) {
-      $('admStorageBreakdown').innerHTML = Object.entries(d.breakdown).map(([k, v]) =>
-        `<div class="bg-[#050819] border border-violet-500/20 rounded-lg p-1.5 text-center"><div class="text-slate-400">${k}</div><div class="text-white font-bold">${v.mb} MB</div></div>`
-      ).join('');
-    }
-  } catch (e) {}
-}
-
-async function runAdminStorageCleanup(mode) {
-  try {
-    const r = await fetch('/api/admin/storage-cleanup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode })
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Dọn rác thất bại');
-    showToast(`🧹 Đã dọn ${d.deleted_files} tệp rác • Giải phóng ${d.freed_mb} MB!`, 'success');
-    loadAdminStorageStats();
-  } catch (e) {
-    showToast(e.message, 'error');
-  }
-}
-
-if ($('admRefreshStorageBtn')) $('admRefreshStorageBtn').onclick = loadAdminStorageStats;
-if ($('admCleanTempBtn')) $('admCleanTempBtn').onclick = () => runAdminStorageCleanup('temp_cache');
-if ($('admCleanDeepBtn')) $('admCleanDeepBtn').onclick = () => {
-  if (confirm('Dọn sâu sẽ xóa cả các tệp tạm và video dư không nằm trong danh sách Kết Quả Đã Tạo. Tiếp tục?')) {
-    runAdminStorageCleanup('deep');
-  }
-};
-
-if ($('admExportBackupBtn')) {
-  $('admExportBackupBtn').onclick = async () => {
-    try {
-      const r = await fetch('/api/admin/backup-export');
-      if (!r.ok) throw new Error('Không thể xuất sao lưu');
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `QuangTMStudio_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast('⬇️ Đã tải xuống tệp sao lưu toàn bộ hệ thống (.JSON)!', 'success');
-    } catch (e) {
-      showToast(e.message, 'error');
-    }
-  };
-}
-
-if ($('admRestoreBackupInp')) {
-  $('admRestoreBackupInp').onchange = async () => {
-    const f = $('admRestoreBackupInp').files[0];
-    if (!f) return;
-    try {
-      const rawTxt = await f.text();
-      const parsed = JSON.parse(rawTxt);
-      const r = await fetch('/api/admin/backup-restore', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backup: parsed })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Khôi phục thất bại');
-      showToast(`✅ Đã khôi phục thành công: ${d.summary}!`, 'success');
-      loadAdminUsers();
-      loadSettings();
-      loadProjects();
-    } catch (e) {
-      showToast('Lỗi tệp sao lưu: ' + e.message, 'error');
-    } finally {
-      $('admRestoreBackupInp').value = '';
-    }
-  };
-}
 
 </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%238b5cf6'/%3E%3Cstop offset='50%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23080a1c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpolygon points='27,23 42,32 27,41' fill='%23ffffff'/%3E%3C/svg%3E" />
-  <title>QuangTMStudio v19.6 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
+  <title>QuangTMStudio v19.7 PRO MAX — AI Video Studio &amp; Thuyết Minh 4K</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -713,7 +423,7 @@ if ($('admRestoreBackupInp')) {
           <span class="text-slate-400">AI Engine:</span>
           <span id="sideGeminiBadge" class="font-bold text-amber-300">Chưa đăng nhập</span>
         </div>
-        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.6 PRO MAX</div>
+        <div class="text-[9.5px] text-slate-500 font-mono">● Phiên bản: v19.7 PRO MAX</div>
       </div>
     </div>
   </aside>
@@ -931,11 +641,15 @@ if ($('admRestoreBackupInp')) {
                 <!-- LIVE TURBO FETCH MB & % PROGRESS -->
                 <div id="studioFetchProgressWrap" class="hidden rounded-xl bg-[#090c22] border border-cyan-400/40 p-2.5 space-y-1.5 text-[10.5px]">
                   <div class="flex items-center justify-between gap-2">
-                    <span id="studioFetchStatusTxt" class="text-cyan-300 font-bold truncate">⚡ Đang chuẩn bị tải 16 luồng...</span>
+                    <span id="studioFetchStatusTxt" class="text-cyan-300 font-bold truncate">⚡ Đang chuẩn bị tải đa luồng...</span>
                     <span id="studioFetchMbBadge" class="font-mono font-extrabold text-emerald-300 shrink-0">0.0 / -- MB (0%)</span>
                   </div>
                   <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-violet-500/25">
-                    <div id="studioFetchProgressBar" class="bg-gradient-to-r from-cyan-400 via-indigo-400 to-emerald-400 h-2 rounded-full transition-all duration-200" style="width: 4%"></div>
+                    <div id="studioFetchProgressBar" class="bg-gradient-to-r from-cyan-400 via-indigo-400 to-emerald-400 h-2 rounded-full transition-all duration-200" style="width: 6%"></div>
+                  </div>
+                  <div id="studioFetchFallbackBar" class="hidden flex flex-wrap items-center gap-1.5 pt-1 border-t border-rose-500/25">
+                    <a id="studioFallbackExtDl" href="https://cobalt.tools" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[10px]">⬇ Tải MP4 Trên Máy (Cobalt)</a>
+                    <button type="button" onclick="document.getElementById('videoInput').click()" class="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-bold text-[10px]">📁 Chọn File Vừa Tải</button>
                   </div>
                 </div>
               </div>
@@ -1372,14 +1086,19 @@ if ($('admRestoreBackupInp')) {
         <!-- LIVE TURBO MOVIE DOWNLOAD MB & % BAR -->
         <div id="dlLiveFetchProgressBox" class="hidden rounded-2xl bg-[#08102b] border border-emerald-400/50 p-3.5 space-y-2 text-xs shadow-xl">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="dlLiveFetchStatusText" class="text-cyan-300 font-bold truncate">⚡ Đang kết nối 16 luồng tải siêu tốc...</span>
+            <span id="dlLiveFetchStatusText" class="text-cyan-300 font-bold truncate">⚡ Đang kết nối tải đa lớp...</span>
             <div class="flex items-center gap-2 shrink-0 font-mono">
               <span id="dlLiveFetchMbText" class="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-extrabold text-[11px]">0.0 / -- MB</span>
               <span id="dlLiveFetchPctText" class="text-amber-300 font-extrabold text-xs">0%</span>
             </div>
           </div>
           <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-800">
-            <div id="dlLiveFetchBar" class="bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 h-2.5 rounded-full transition-all duration-200" style="width: 4%"></div>
+            <div id="dlLiveFetchBar" class="bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-300 h-2.5 rounded-full transition-all duration-200" style="width: 6%"></div>
+          </div>
+          <div id="dlLiveFallbackBar" class="hidden flex flex-wrap items-center gap-2 pt-1.5 border-t border-rose-500/30 text-[11px]">
+            <span class="text-rose-200 font-semibold">YouTube chặn IP Render?</span>
+            <button type="button" id="dlCopyBlockedUrlBtn" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px]">📋 Chép Link &amp; Mở Cobalt Tải Về Máy</button>
+            <button type="button" onclick="switchNav('review'); setTimeout(() => document.getElementById('videoInput').click(), 200)" class="px-3 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/45 text-emerald-200 font-bold text-[11px]">📁 Đưa File Từ Máy Vào Phòng Thu</button>
           </div>
         </div>
 
@@ -1798,7 +1517,7 @@ if ($('admRestoreBackupInp')) {
     <div class="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#0c183e] to-[#060c22] border border-violet-400/35 shadow-2xl p-6 space-y-4 relative">
       <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
       <div>
-        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.6 PRO MAX</div>
+        <div class="font-tech text-base font-extrabold text-white">QuangTMStudio v19.7 PRO MAX</div>
         <div id="authModalSubtitle" class="text-xs font-semibold text-cyan-300 mt-0.5">Đăng nhập tài khoản</div>
       </div>
       <div id="authModeTabs" class="grid grid-cols-2 gap-1.5 bg-[#0a0c20] p-1 rounded-2xl border border-cyan-400/20 text-xs font-extrabold">
@@ -2114,8 +1833,13 @@ async function loadSettings() {
       if ($('outboundProxyUrl') && document.activeElement !== $('outboundProxyUrl')) $('outboundProxyUrl').value = cfg.outbound_proxy_url || '';
     }
     if ($('cookiesStatusBadge')) {
-      $('cookiesStatusBadge').textContent = '🍪 Cookie: Đã kích hoạt (Đa nền tảng)';
-      $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold';
+      if (cfg.cookies_ready) {
+        $('cookiesStatusBadge').textContent = `🍪 Cookie YouTube Thật: Đã kích hoạt (${cfg.yt_cookies_count || 1} khóa)`;
+        $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold';
+      } else {
+        $('cookiesStatusBadge').textContent = '⚠️ Chưa có Cookie YouTube thật (đang dùng cổng dự phòng)';
+        $('cookiesStatusBadge').className = 'px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[11px] font-bold';
+      }
     }
     if ($('geminiModel') && document.activeElement !== $('geminiModel') && cfg.gemini_model) $('geminiModel').value = cfg.gemini_model;
     if ($('asrEngine') && document.activeElement !== $('asrEngine') && cfg.asr_engine) $('asrEngine').value = cfg.asr_engine;
@@ -2139,7 +1863,7 @@ if ($('cookiesFileUploadInp')) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Lỗi tải file cookie');
       await loadSettings();
-      showToast(`Đã nạp file ${f.name} thành công!`, 'success');
+      showToast(d.yt_cookies_valid ? `🍪 Đã nạp Cookie YouTube thật (${d.yt_cookies_count} khóa đăng nhập) từ ${f.name}!` : `⚠️ File ${f.name} đã lưu nhưng KHÔNG thấy phiên đăng nhập YouTube (SID/LOGIN_INFO). Hãy đăng nhập YouTube trước khi Export!`, d.yt_cookies_valid ? 'success' : 'error');
     } catch (e) {
       showToast(e.message, 'error');
     } finally {
@@ -2326,7 +2050,8 @@ $('fetchUrlBtn').onclick = async () => {
   const pStat = $('studioFetchStatusTxt');
   const pMb = $('studioFetchMbBadge');
   if (pWrap) pWrap.classList.remove('hidden');
-  if (pBar) pBar.style.width = '5%';
+  if ($('studioFetchFallbackBar')) $('studioFetchFallbackBar').classList.add('hidden');
+  if (pBar) pBar.style.width = '8%';
   if (pStat) pStat.textContent = '⚡ Đang kết nối 16 luồng tải siêu tốc...';
   if (pMb) pMb.textContent = '0.0 / -- MB (0%)';
 
@@ -2380,6 +2105,13 @@ $('fetchUrlBtn').onclick = async () => {
     if (pStat) pStat.textContent = '⚠️ ' + e.message;
     if (pMb) pMb.textContent = 'Dừng (0.0 MB)';
     if (pBar) pBar.style.width = '0%';
+    if ($('studioFetchFallbackBar')) {
+      $('studioFetchFallbackBar').classList.remove('hidden');
+      const aEl = $('studioFallbackExtDl');
+      if (aEl) {
+        aEl.onclick = () => { try { navigator.clipboard.writeText(url); showToast('📋 Đã chép link — dán vào Cobalt để tải MP4 siêu nhanh!', 'info'); } catch (ex) {} };
+      }
+    }
     showToast(e.message, 'error');
   } finally {
     $('fetchUrlBtn').disabled = false;
@@ -3328,7 +3060,8 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
   const livePct = $('dlLiveFetchPctText');
   const liveBar = $('dlLiveFetchBar');
   if (liveBox) liveBox.classList.remove('hidden');
-  if (liveBar) liveBar.style.width = '5%';
+  if ($('dlLiveFallbackBar')) $('dlLiveFallbackBar').classList.add('hidden');
+  if (liveBar) liveBar.style.width = '8%';
   if (livePct) livePct.textContent = '5%';
   if (liveMb) liveMb.textContent = '0.0 / -- MB';
   if (liveStat) liveStat.textContent = `⚡ Đang kết nối 16 luồng tải: ${customTitle || targetUrl}...`;
@@ -3394,7 +3127,18 @@ async function downloadMovieUrl(targetUrl, customTitle = '', sendToStudio = fals
     if (liveMb) liveMb.textContent = 'Dừng (0 MB)';
     $('dlBottomProgressBar').style.width = '0%';
     $('dlBottomProgressPct').textContent = '0%';
-    $('dlCatalogStatusText').textContent = '⚠️ ' + errTxt + ' — Mẹo: nếu YouTube chặn IP server, hãy tải video về máy rồi bấm "📁 Chọn 1 Hoặc Nhiều Video" ở trang Thuyết Minh!';
+    $('dlCatalogStatusText').textContent = '⚠️ ' + errTxt;
+    if ($('dlLiveFallbackBar')) {
+      $('dlLiveFallbackBar').classList.remove('hidden');
+      const cpBtn = $('dlCopyBlockedUrlBtn');
+      if (cpBtn) {
+        cpBtn.onclick = () => {
+          try { navigator.clipboard.writeText(targetUrl); } catch (ex) {}
+          showToast('📋 Đã chép link video! Dán vào trang Cobalt vừa mở để tải MP4 về máy.', 'info');
+          window.open('https://cobalt.tools/', '_blank', 'noopener');
+        };
+      }
+    }
     showToast(errTxt, 'error');
   } finally {
     if (dlBtn) { dlBtn.disabled = false; dlBtn.textContent = '⬇ Tải MP4 Về Máy'; }
@@ -4823,6 +4567,298 @@ document.addEventListener('keydown', e => {
     }
   }
 });
+
+
+// ==============================================================================
+// v19.7 PRO MAX: SOCIAL KIT, AUTO HIGHLIGHT, REUP 9:16 STUDIO & STORAGE/BACKUP
+// ==============================================================================
+if ($('genSocialKitBtn')) {
+  $('genSocialKitBtn').onclick = async () => {
+    if (!currentJobId) return showToast('Chưa có dự án nào được chọn!', 'error');
+    const btn = $('genSocialKitBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang viết Caption & SEO...';
+    try {
+      const r = await fetch(`/api/social-kit/${encodeURIComponent(currentJobId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_key: $('apiKey') ? $('apiKey').value.trim() : '',
+          groq_api_key: $('groqApiKey') ? $('groqApiKey').value.trim() : '',
+          model_name: $('geminiModel') ? $('geminiModel').value.trim() : 'gemini-3.5-flash-lite'
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Không thể tạo nội dung SEO');
+      if ($('skTiktok')) $('skTiktok').value = d.tiktok_caption || '';
+      if ($('skFacebook')) $('skFacebook').value = d.facebook_post || '';
+      if ($('skYtTitle')) $('skYtTitle').value = d.youtube_title || '';
+      if ($('skChapters')) $('skChapters').value = d.chapters || '';
+      if ($('socialKitResultBox')) $('socialKitResultBox').classList.remove('hidden');
+      showToast('✨ Đã tạo xong trọn bộ Caption TikTok/FB & Tiêu đề YouTube SEO!', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+document.querySelectorAll('[data-copy-target]').forEach(btn => {
+  btn.onclick = () => {
+    const el = $(btn.dataset.copyTarget);
+    if (!el) return;
+    navigator.clipboard.writeText(el.value || '');
+    showToast('📋 Đã sao chép vào bộ nhớ tạm!', 'success');
+  };
+});
+
+if ($('extractHighlightBtn')) {
+  $('extractHighlightBtn').onclick = async () => {
+    if (!currentJobId) return showToast('Chưa có video nào để cắt Highlight!', 'error');
+    const btn = $('extractHighlightBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang tìm cảnh cao trào...';
+    try {
+      const r = await fetch(`/api/highlight/${encodeURIComponent(currentJobId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration_sec: 40 })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lỗi cắt đoạn Highlight');
+      if ($('highlightInfoLabel')) {
+        $('highlightInfoLabel').textContent = `🔥 Highlight Cao Trào (${d.start_sec}s → ${d.end_sec}s • ${d.size_mb} MB)`;
+      }
+      if ($('downloadHighlightBtn')) $('downloadHighlightBtn').href = d.highlight_url;
+      if ($('highlightPreviewVideo')) {
+        $('highlightPreviewVideo').src = d.highlight_url;
+        $('highlightPreviewVideo').play().catch(() => {});
+      }
+      if ($('highlightResultBox')) $('highlightResultBox').classList.remove('hidden');
+      showToast(`🔥 Đã cắt xong đoạn Highlight ${d.duration}s siêu kịch tính!`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+// Reup & Post-Production Studio
+if ($('reupVideoFileInp')) {
+  $('reupVideoFileInp').onchange = () => {
+    const f = $('reupVideoFileInp').files[0];
+    if (!f) return;
+    if ($('reupFileName')) $('reupFileName').textContent = f.name;
+    if ($('reupPreviewPlayer')) $('reupPreviewPlayer').src = URL.createObjectURL(f);
+  };
+}
+
+document.querySelectorAll('[data-reup-preset]').forEach(btn => {
+  btn.onclick = () => {
+    const p = btn.dataset.reupPreset;
+    if (p === 'reels916') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
+      if ($('reupSpeedShift')) $('reupSpeedShift').value = '1.03';
+      showToast('📱 Đã áp dụng cấu hình chuẩn Reels / TikTok 9:16!', 'info');
+    } else if (p === 'cn_clean') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = '9:16';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = true;
+      if ($('reupBlurHeight')) $('reupBlurHeight').value = '17';
+      if ($('reupMirrorFlip')) $('reupMirrorFlip').checked = true;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      showToast('🇨🇳 Đã áp dụng cấu hình Che Sub Trung + Đổi Hash!', 'info');
+    } else if (p === 'safe_fast') {
+      if ($('reupAspectMode')) $('reupAspectMode').value = 'original';
+      if ($('reupBlurSub')) $('reupBlurSub').checked = false;
+      if ($('reupZoomCrop')) $('reupZoomCrop').checked = true;
+      if ($('reupColorBoost')) $('reupColorBoost').checked = true;
+      if ($('reupFilmGrain')) $('reupFilmGrain').checked = true;
+      if ($('reupAudioAntiId')) $('reupAudioAntiId').checked = true;
+      showToast('🛡️ Đã áp dụng cấu hình Lách Bản Quyền Nhẹ!', 'info');
+    }
+  };
+});
+
+let lastReupOutputUrl = '';
+if ($('runReupStudioBtn')) {
+  $('runReupStudioBtn').onclick = async () => {
+    if (!requireLoginOrPrompt('login')) return;
+    const f = $('reupVideoFileInp') && $('reupVideoFileInp').files[0];
+    const u = ($('reupVideoUrlInp') ? $('reupVideoUrlInp').value : '').trim();
+    if (!f && !u) return showToast('Vui lòng chọn tệp video hoặc dán link cần hậu kỳ!', 'error');
+
+    const btn = $('runReupStudioBtn');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang render hậu kỳ & chống bản quyền...';
+    if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = 'Đang xử lý FFmpeg...';
+
+    const fd = new FormData();
+    if (f) fd.append('video', f);
+    if (u) fd.append('video_url_input', u);
+    fd.append('aspect_mode', $('reupAspectMode') ? $('reupAspectMode').value : '9:16');
+    fd.append('trim_head_sec', $('reupTrimHead') ? $('reupTrimHead').value : '0');
+    fd.append('trim_tail_sec', $('reupTrimTail') ? $('reupTrimTail').value : '0');
+    fd.append('speed_shift', $('reupSpeedShift') ? $('reupSpeedShift').value : '1.03');
+    fd.append('blur_orig_sub', String(!!($('reupBlurSub') && $('reupBlurSub').checked)));
+    fd.append('blur_sub_height_pct', $('reupBlurHeight') ? $('reupBlurHeight').value : '15');
+    fd.append('mirror_flip', String(!!($('reupMirrorFlip') && $('reupMirrorFlip').checked)));
+    fd.append('zoom_crop', String(!!($('reupZoomCrop') && $('reupZoomCrop').checked)));
+    fd.append('color_boost', String(!!($('reupColorBoost') && $('reupColorBoost').checked)));
+    fd.append('film_grain', String(!!($('reupFilmGrain') && $('reupFilmGrain').checked)));
+    fd.append('audio_echo_anti_id', String(!!($('reupAudioAntiId') && $('reupAudioAntiId').checked)));
+    fd.append('top_banner_text', $('reupTopBanner') ? $('reupTopBanner').value.trim() : '');
+    fd.append('watermark_text', $('reupWatermark') ? $('reupWatermark').value.trim() : '');
+    fd.append('mute_orig_audio', String(!!($('reupMuteOrig') && $('reupMuteOrig').checked)));
+    const bgmF = $('reupBgmInp') && $('reupBgmInp').files[0];
+    if (bgmF) fd.append('bgm_audio', bgmF);
+
+    try {
+      const r = await fetch('/api/reup-video', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Lỗi xử lý hậu kỳ video');
+      lastReupOutputUrl = d.video_url;
+      if ($('reupPreviewPlayer')) {
+        $('reupPreviewPlayer').src = d.video_url;
+        $('reupPreviewPlayer').play().catch(() => {});
+      }
+      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = `✅ ${d.duration}s • ${d.size_mb} MB`;
+      if ($('reupAppliedTags')) {
+        $('reupAppliedTags').innerHTML = (d.applied_tags || []).map(t =>
+          `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold">✓ ${escapeHtmlSafe(t)}</span>`
+        ).join('');
+      }
+      if ($('reupDownloadBtn')) $('reupDownloadBtn').href = d.video_url;
+      if ($('reupExportActions')) $('reupExportActions').classList.remove('hidden');
+      showToast(`✅ Xuất video hậu kỳ thành công (${d.size_mb} MB)!`, 'success');
+      refreshRealtimeStats();
+    } catch (e) {
+      if ($('reupResultMetaBadge')) $('reupResultMetaBadge').textContent = '⚠️ Lỗi';
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  };
+}
+
+if ($('reupSendToDubBtn')) {
+  $('reupSendToDubBtn').onclick = () => {
+    if (!lastReupOutputUrl) return;
+    const fullUrl = window.location.origin + lastReupOutputUrl;
+    switchNav('review');
+    if ($('videoUrlInput')) $('videoUrlInput').value = fullUrl;
+    showToast('🎙️ Đã chuyển link video hậu kỳ sang Phòng Thu — bấm Tải để nạp vào!', 'info');
+  };
+}
+
+// Admin Storage Manager & Full Backup / Restore
+async function loadAdminStorageStats() {
+  if (!(currentAuthUser && currentAuthUser.is_admin)) return;
+  try {
+    const r = await fetch('/api/admin/storage-stats');
+    if (!r.ok) return;
+    const d = await r.json();
+    const used = Number(d.used_mb || 0);
+    const free = Number(d.disk_free_mb || 0);
+    const total = Number(d.disk_total_mb || 0);
+    if ($('admStorageSummaryTxt')) {
+      $('admStorageSummaryTxt').textContent = `Dự án đang dùng: ${used.toFixed(1)} MB (${d.total_files || 0} tệp) • Ổ đĩa trống: ${free.toFixed(0)} MB`;
+    }
+    if ($('admStorageBar')) {
+      const pct = total > 0 ? Math.min(100, Math.max(4, Math.round(((total - free) / total) * 100))) : Math.min(100, Math.max(5, Math.round(used / 5)));
+      $('admStorageBar').style.width = `${pct}%`;
+    }
+    if ($('admStorageBreakdown') && d.breakdown) {
+      $('admStorageBreakdown').innerHTML = Object.entries(d.breakdown).map(([k, v]) =>
+        `<div class="bg-[#050819] border border-violet-500/20 rounded-lg p-1.5 text-center"><div class="text-slate-400">${k}</div><div class="text-white font-bold">${v.mb} MB</div></div>`
+      ).join('');
+    }
+  } catch (e) {}
+}
+
+async function runAdminStorageCleanup(mode) {
+  try {
+    const r = await fetch('/api/admin/storage-cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Dọn rác thất bại');
+    showToast(`🧹 Đã dọn ${d.deleted_files} tệp rác • Giải phóng ${d.freed_mb} MB!`, 'success');
+    loadAdminStorageStats();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+if ($('admRefreshStorageBtn')) $('admRefreshStorageBtn').onclick = loadAdminStorageStats;
+if ($('admCleanTempBtn')) $('admCleanTempBtn').onclick = () => runAdminStorageCleanup('temp_cache');
+if ($('admCleanDeepBtn')) $('admCleanDeepBtn').onclick = () => {
+  if (confirm('Dọn sâu sẽ xóa cả các tệp tạm và video dư không nằm trong danh sách Kết Quả Đã Tạo. Tiếp tục?')) {
+    runAdminStorageCleanup('deep');
+  }
+};
+
+if ($('admExportBackupBtn')) {
+  $('admExportBackupBtn').onclick = async () => {
+    try {
+      const r = await fetch('/api/admin/backup-export');
+      if (!r.ok) throw new Error('Không thể xuất sao lưu');
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `QuangTMStudio_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('⬇️ Đã tải xuống tệp sao lưu toàn bộ hệ thống (.JSON)!', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  };
+}
+
+if ($('admRestoreBackupInp')) {
+  $('admRestoreBackupInp').onchange = async () => {
+    const f = $('admRestoreBackupInp').files[0];
+    if (!f) return;
+    try {
+      const rawTxt = await f.text();
+      const parsed = JSON.parse(rawTxt);
+      const r = await fetch('/api/admin/backup-restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backup: parsed })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Khôi phục thất bại');
+      showToast(`✅ Đã khôi phục thành công: ${d.summary}!`, 'success');
+      loadAdminUsers();
+      loadSettings();
+      loadProjects();
+    } catch (e) {
+      showToast('Lỗi tệp sao lưu: ' + e.message, 'error');
+    } finally {
+      $('admRestoreBackupInp').value = '';
+    }
+  };
+}
 
 </script>
 </body>
