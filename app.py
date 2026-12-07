@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v18.9-NoApiKey-ZeroLimit-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.0-RenderAndWindows-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -689,8 +689,16 @@ def transcribe_with_local_whisper(
         "message": f"Whisper Offline ({size}) đang nhận diện chính xác từng câu nói..."
     })
 
+    # Tự động hạ xuống model 'tiny' nếu chạy trên máy chủ đám mây RAM thấp (< 1.5 GB) như Render Free Tier
+    try:
+        mem_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        if mem_bytes < 1.6 * (1024 ** 3) and size not in ("tiny",):
+            size = "tiny"
+    except Exception:
+        pass
+
     if size not in local_whisper_cache:
-        local_whisper_cache[size] = WhisperModel(size, device="cpu", compute_type="int8", cpu_threads=max(4, os.cpu_count() or 4), num_workers=2)
+        local_whisper_cache[size] = WhisperModel(size, device="cpu", compute_type="int8", cpu_threads=min(4, max(2, os.cpu_count() or 2)), num_workers=1)
 
     model = local_whisper_cache[size]
     audio_np = load_wav_16k_float32(clean_wav)
@@ -1031,7 +1039,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v18.9-NoApiKey-ZeroLimit-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v19.0-RenderAndWindows-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1205,7 +1213,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v18.9-NoApiKey-ZeroLimit-Pro):
+    Bộ điều phối AI bất tử (v19.0-RenderAndWindows-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -1842,7 +1850,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v18.9-NoApiKey-ZeroLimit-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v19.0-RenderAndWindows-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2801,7 +2809,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v18.9-NoApiKey-ZeroLimit-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.0-RenderAndWindows-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
