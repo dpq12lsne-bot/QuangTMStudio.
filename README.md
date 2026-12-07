@@ -1,18 +1,16 @@
-# QuangTMStudio v17.6 — Bản Triển Khai Đa Nền Tảng Chống Chặn & Cập Nhật Phim Liên Tục
+# QuangTMStudio v18.9 — Bản Thuyết Minh AI 100% Không Cần API Key + MP4 Chuẩn Facebook
 
-## Những nâng cấp chính trong gói này
-1. **Đã gỡ hoàn toàn mục phim AI & poster AI**, thay bằng mục **Cập Nhật Phim Mới** cho phim bình thường (`Phim lẻ`, `Phim bộ`, `Phim ngắn`, `Tóm tắt phim`, `Tài liệu`) tự động xoay vòng làm mới liên tục.
-2. **Sửa lỗi không truy cập được các nền tảng khác:** Mở trực tiếp YouTube, TikTok, Douyin, Bilibili, Facebook Watch, Dailymotion, Vimeo, X/Twitter sang tab mới bằng IP cá nhân của người dùng (không bị lỗi chặn nhúng iframe) kèm nút **↗ Mở trang gốc** trong trình xem.
-3. **Sửa lỗi tải video đa nền tảng (`/api/fetch-url`):**
-   - Tích hợp `yt-dlp` bản mới nhất trong `Dockerfile`.
-   - Cơ chế thử lại nhiều client giả lập (`android/web`, `ios/mweb`, `tv_embedded`) và nhiều định dạng dự phòng, tự động chuyển đổi sang MP4 chuẩn qua FFmpeg.
-   - Hỗ trợ **`YT_DLP_COOKIES`** (Netscape `cookies.txt` hoặc Base64) và **`OUTBOUND_PROXY_URL`** qua biến môi trường Render hoặc dán trực tiếp trong mục **Cài Đặt API Key** của Admin.
-4. **Chống văng đăng nhập khi Render khởi động lại:** Phiên đăng nhập sử dụng token ký HMAC (`qtm2.*`) giữ trạng thái đăng nhập bền vững khi container khởi động lại, nhưng vẫn tự động hủy ngay khi đổi mật khẩu hoặc bị Admin khóa.
+## Điểm nâng cấp chính trong bản v18.9
+1. **Chạy thuyết minh 100% KHÔNG CẦN API KEY (Không giới hạn lượt, không bao giờ lỗi 429/503)**:
+   - Không cần nhập Gemini API Key hay Groq API Key — bấm là chạy ngay!
+   - **Bóc tách lời thoại:** Dùng **Whisper Offline (`faster-whisper`)** chạy trực tiếp bằng CPU trên laptop.
+   - **Dịch sang tiếng Việt:** Dùng **Google Neural Translate** tự động áp dụng **Từ điển tên nhân vật/thuật ngữ** và căn chỉnh tốc độ đọc khớp khung hình.
+   - **Đọc giọng thuyết minh:** Dùng **Microsoft Edge Neural TTS** (`NamMinhNeural`, `HoaiMyNeural`) chất lượng cao miễn phí.
+   - *(Nếu sau này bạn nhập thêm Gemini/Groq API Key trong mục Cài Đặt, hệ thống vẫn tự động kết hợp AI biên tập văn phong).*
+2. **Xuất & tải MP4 chuẩn đăng thẳng Facebook 100%**:
+   - H.264 8-bit `yuv420p`, kích thước chẵn tối đa 1080p, AAC Stereo 44.1kHz, `+faststart`.
 
-## Biến môi trường trên Render (Environment Variables)
-- `QUANGTM_ADMIN_USER`: `dpq12lsne`
-- `QUANGTM_ADMIN_PASS`: Đặt mật khẩu Admin mới
-- `GEMINI_API_KEY`: Dán 1 hoặc nhiều Gemini API Key (cách nhau bằng dấu phẩy)
-- `GROQ_API_KEY`: *(Tùy chọn)* Groq API Key
-- `YT_DLP_COOKIES`: *(Tùy chọn)* Nội dung `cookies.txt` (hoặc Base64) để tải video giới hạn đăng nhập trên YouTube/TikTok/Bilibili/Facebook
-- `OUTBOUND_PROXY_URL`: *(Tùy chọn)* Proxy nếu cần vượt chặn IP vùng
+## Cách cài đặt và chạy
+1. Tắt cửa sổ CMD cũ, giải nén **`QuangTMStudio-v18.9-NoApiKey-ZeroLimit-Pro.zip`** ra thư mục riêng (ví dụ `D:\QuangTMStudio-v18.9`).
+2. Bấm đúp **`start_windows.bat`** (lần đầu tiên sẽ tự cài đặt `faster-whisper` khoảng 30–60 giây).
+3. Mở `http://127.0.0.1:8090`, nhấn **`Ctrl + F5`**, đăng nhập Admin (`dpq12lsne` / `0797738108`) và chọn video để thuyết minh ngay mà không cần nhập API Key.

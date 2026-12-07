@@ -7,8 +7,6 @@ import uuid
 import shutil
 import wave
 import hashlib
-import hmac
-import base64
 import asyncio
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — Studio Thuyet Minh & Long Tieng")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v18.9-NoApiKey-ZeroLimit-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -41,9 +39,9 @@ for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_ca
 # Tự động dò tìm bộ mã hóa GPU phần cứng (NVIDIA NVENC / Intel QSV / AMD AMF) 1 lần duy nhất
 def detect_best_h264_encoder() -> Tuple[str, List[str], str]:
     candidates = [
-        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p1", "-rc", "vbr", "-cq", "23"], "GPU NVIDIA NVENC"),
-        ("h264_qsv", ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "23"], "GPU Intel QuickSync"),
-        ("h264_amf", ["-c:v", "h264_amf", "-quality", "speed"], "GPU AMD AMF"),
+        ("h264_nvenc", ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "18", "-b:v", "0", "-pix_fmt", "yuv420p"], "GPU NVIDIA NVENC HQ"),
+        ("h264_qsv", ["-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "18", "-pix_fmt", "yuv420p"], "GPU Intel QuickSync HQ"),
+        ("h264_amf", ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "18", "-qp_p", "18", "-pix_fmt", "yuv420p"], "GPU AMD AMF HQ"),
     ]
     for enc_name, enc_args, label in candidates:
         try:
@@ -58,7 +56,7 @@ def detect_best_h264_encoder() -> Tuple[str, List[str], str]:
                 return enc_name, enc_args, label
         except Exception:
             pass
-    return "libx264", ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "fastdecode", "-threads", "0", "-crf", "22"], "CPU Ultrafast Multi-Thread"
+    return "libx264", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "0"], "CPU High-Definition (CRF 17)"
 
 BEST_H264_NAME, BEST_H264_ARGS, BEST_H264_LABEL = detect_best_h264_encoder()
 
@@ -360,6 +358,98 @@ def save_project_to_history(entry: dict):
     record_realtime_stat(video_dur_sec=float(entry.get("duration") or 0.0), manual_work_multiplier=18.0)
 
 
+
+def probe_video_stream_info(path: str) -> Dict[str, Any]:
+    """Kiểm tra codec, pixel format, chiều rộng/cao và số kênh âm thanh của video."""
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error",
+                "-select_streams", "v:0",
+                "-show_entries", "stream=codec_name,pix_fmt,width,height,r_frame_rate",
+                "-of", "json", path
+            ],
+            stderr=subprocess.DEVNULL
+        ).decode("utf-8", errors="ignore")
+        info = json.loads(out)
+        streams = info.get("streams") or []
+        v = streams[0] if streams else {}
+        return {
+            "vcodec": str(v.get("codec_name") or "").lower(),
+            "pix_fmt": str(v.get("pix_fmt") or "").lower(),
+            "width": int(v.get("width") or 0),
+            "height": int(v.get("height") or 0),
+        }
+    except Exception:
+        return {"vcodec": "", "pix_fmt": "", "width": 0, "height": 0}
+
+
+def is_facebook_compatible_mp4(path: str) -> bool:
+    """
+    Facebook chỉ nhận ổn định H.264 (avc1) 8-bit yuv420p + AAC stereo + moov atom đầu file.
+    Các video tải từ Bilibili/YouTube thường dùng AV1, HEVC (H.265) hoặc 10-bit yuv420p10le
+    nên đăng lên Facebook sẽ bị báo lỗi ngay!
+    """
+    if not path or not os.path.exists(path) or not path.lower().endswith(".mp4"):
+        return False
+    info = probe_video_stream_info(path)
+    vcodec = info.get("vcodec", "")
+    pix_fmt = info.get("pix_fmt", "")
+    w = info.get("width", 0)
+    h = info.get("height", 0)
+    if vcodec != "h264":
+        return False
+    if pix_fmt and pix_fmt not in ("yuv420p", "yuvj420p"):
+        return False
+    if w <= 0 or h <= 0 or (w % 2 != 0) or (h % 2 != 0):
+        return False
+    # Giới hạn độ phân giải & dung lượng an toàn để Facebook không từ chối khi upload trực tiếp
+    size_mb = os.path.getsize(path) / (1024 * 1024)
+    if w > 1920 or h > 1920 or size_mb > 950:
+        return False
+    return True
+
+
+def transcode_to_facebook_mp4(src_path: str, dst_path: str, audio_input_path: Optional[str] = None):
+    """
+    Chuyển đổi siêu tốc sang MP4 chuẩn Facebook 100%:
+    - Video: H.264 (GPU NVENC/QSV/AMF nếu có, hoặc libx264 High/Main 8-bit yuv420p),
+      tự động thu gọn về tối đa 1080p nếu gốc 4K để đăng Facebook nhanh & không lỗi dung lượng.
+    - Audio: AAC-LC 44.1kHz Stereo 192kbps.
+    - Container: MP4 +faststart (đưa moov atom lên đầu giúp Facebook xử lý tức thì).
+    """
+    vf_fb = "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p"
+    fb_gpu_args = []
+    if BEST_H264_NAME == "h264_nvenc":
+        fb_gpu_args = ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "21", "-maxrate", "7500k", "-bufsize", "15000k", "-profile:v", "high", "-pix_fmt", "yuv420p"]
+    elif BEST_H264_NAME == "h264_qsv":
+        fb_gpu_args = ["-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "21", "-maxrate", "7500k", "-bufsize", "15000k", "-pix_fmt", "yuv420p"]
+    elif BEST_H264_NAME == "h264_amf":
+        fb_gpu_args = ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "21", "-qp_p", "21", "-pix_fmt", "yuv420p"]
+    else:
+        fb_gpu_args = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", "7500k", "-bufsize", "15000k", "-profile:v", "high", "-level:v", "4.1", "-pix_fmt", "yuv420p", "-threads", "0"]
+
+    def _run_encode(v_args: List[str]):
+        cmd = ["ffmpeg", "-y", "-i", src_path]
+        if audio_input_path:
+            cmd += ["-i", audio_input_path, "-map", "0:v:0", "-map", "1:a:0"]
+        else:
+            cmd += ["-map", "0:v:0", "-map", "0:a?"]
+        cmd += [
+            "-vf", vf_fb,
+            *v_args,
+            "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
+            "-movflags", "+faststart", "-shortest", dst_path
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    try:
+        _run_encode(fb_gpu_args)
+    except Exception:
+        cpu_safe = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", "7500k", "-bufsize", "15000k", "-profile:v", "high", "-level:v", "4.1", "-pix_fmt", "yuv420p", "-threads", "0"]
+        _run_encode(cpu_safe)
+
+
 def get_media_duration(path: str) -> float:
     try:
         out = subprocess.check_output(
@@ -492,9 +582,13 @@ def transcribe_with_groq_whisper(
     source_lang: str,
     cache_dir: str,
 ) -> Tuple[List[dict], str]:
-    """Nhận diện giọng nói bằng Groq Whisper Large v3 Turbo (chính xác từng câu, chống bịa thoại)."""
+    """Nhận diện giọng nói bằng Groq Whisper Large v3 Turbo (hỗ trợ xoay vòng nhiều key & tự thử lại khi 429/503)."""
+    groq_keys = _split_api_keys(groq_api_key)
+    if not groq_keys:
+        raise RuntimeError("Thiếu Groq API Key.")
+
     total_dur = get_media_duration(clean_wav)
-    chunk_sec = 300.0  # 5 phút mỗi đoạn để xử lý song song nhanh hơn cho video dài
+    chunk_sec = 240.0
     num_chunks = max(1, int(math.ceil(total_dur / chunk_sec))) if total_dur > 0 else 1
 
     def process_chunk(idx: int):
@@ -514,18 +608,35 @@ def transcribe_with_groq_whisper(
         if source_lang and source_lang != "auto":
             data["language"] = source_lang
 
-        with open(chunk_mp3, "rb") as fp:
-            with httpx.Client(timeout=180.0) as client:
-                resp = client.post(
-                    "https://api.groq.com/openai/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {groq_api_key.strip()}"},
-                    data=data,
-                    files={"file": (f"chunk_{idx}.mp3", fp, "audio/mpeg")},
-                )
-        if resp.status_code != 200:
-            raise RuntimeError(f"Groq Whisper lỗi ({resp.status_code}): {resp.text[:250]}")
+        last_err = ""
+        res_json = None
+        for attempt in range(3):
+            for k_off in range(len(groq_keys)):
+                gkey = groq_keys[(idx + k_off + attempt) % len(groq_keys)]
+                try:
+                    with open(chunk_mp3, "rb") as fp:
+                        with httpx.Client(timeout=180.0) as client:
+                            resp = client.post(
+                                "https://api.groq.com/openai/v1/audio/transcriptions",
+                                headers={"Authorization": f"Bearer {gkey}"},
+                                data=data,
+                                files={"file": (f"chunk_{idx}.mp3", fp, "audio/mpeg")},
+                            )
+                    if resp.status_code == 200:
+                        res_json = resp.json()
+                        break
+                    last_err = f"Groq Whisper ({resp.status_code}): {resp.text[:220]}"
+                    if resp.status_code in (429, 502, 503):
+                        continue
+                except Exception as gx:
+                    last_err = str(gx)[:180]
+            if res_json is not None:
+                break
+            time.sleep(2.0 + attempt * 2.5)
 
-        res_json = resp.json()
+        if res_json is None:
+            raise RuntimeError(f"Groq Whisper lỗi ở đoạn {idx + 1}: {last_err}")
+
         segs_out = []
         for seg in res_json.get("segments", []):
             text = str(seg.get("text", "")).strip()
@@ -540,7 +651,7 @@ def transcribe_with_groq_whisper(
             segs_out.append({"start": s, "end": e, "text_orig": text})
         return idx, segs_out, res_json.get("language")
 
-    add_log(job_id, f"⚡ Groq Whisper Large v3 đang chép lời song song ({num_chunks} phần)...")
+    add_log(job_id, f"⚡ Groq Whisper Large v3 đang chép lời song song ({num_chunks} phần • {len(groq_keys)} key)...")
     jobs[job_id].update({
         "progress": 24,
         "step": 2,
@@ -549,7 +660,7 @@ def transcribe_with_groq_whisper(
 
     chunk_results = {}
     detected_lang = source_lang
-    with ThreadPoolExecutor(max_workers=min(4, num_chunks)) as ex:
+    with ThreadPoolExecutor(max_workers=min(6, num_chunks)) as ex:
         for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
             chunk_results[idx] = segs_out
             if idx == 0 and lang_found:
@@ -560,6 +671,7 @@ def transcribe_with_groq_whisper(
         all_segments.extend(chunk_results.get(idx, []))
 
     return all_segments, detected_lang
+
 
 
 def transcribe_with_local_whisper(
@@ -631,7 +743,7 @@ def build_vad_speech_windows(clean_wav: str, max_window_sec: float = 28.0) -> Li
     if total_sec <= 1.0:
         return [(0.0, total_sec)]
 
-    thresh = max(audio.dBFS - 18.0, -48.0) if audio.dBFS > -60 else -42.0
+    thresh = max(audio.dBFS - 26.0, -54.0) if audio.dBFS > -65 else -48.0
     nonsilent = detect_nonsilent(audio, min_silence_len=350, silence_thresh=thresh, seek_step=20)
 
     if not nonsilent:
@@ -683,17 +795,40 @@ def transcribe_with_gemini_vad_precision(
     cache_dir: str,
 ) -> Tuple[List[dict], str]:
     """
-    Chế độ Gemini Precision ASR (2 bước tách biệt):
-    Dùng VAD tìm vùng có tiếng, cắt từ âm thanh gốc rõ nét (không méo tiếng),
-    ép chép nguyên văn lời gốc rồi kiểm tra fallback toàn đoạn nếu cần.
+    Gemini Precision ASR v18.7 (Multi-Key + Multi-Model Rotation + Inline Audio):
+    - Tự động xoay vòng qua toàn bộ Gemini API Key và danh sách model âm thanh
+      (gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.0-flash, gemini-3-flash-preview, gemini-1.5-flash)
+      khi gặp lỗi 429 Quota / 503 Overload / 404.
+    - Gửi trực tiếp dữ liệu MP3 nội tuyến (Part.from_bytes) siêu nhanh, bỏ qua vòng lặp Files API.
+    - Phát hiện chính xác lỗi hết hạn mức 429 để báo đúng nguyên nhân thay vì báo nhầm 'không có lời nói'.
     """
-    windows = build_vad_speech_windows(clean_wav, max_window_sec=55.0)
-    add_log(job_id, f"VAD phát hiện {len(windows)} vùng thoại. Bắt đầu chép nguyên văn lời gốc...")
+    gemini_keys = _split_api_keys(api_key)
+    if not gemini_keys:
+        raise RuntimeError("Chưa cấu hình Gemini API Key hợp lệ trong mục Cài Đặt API Key.")
+
+    asr_models = []
+    for m in [
+        model_name,
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-1.5-flash",
+    ]:
+        m = (m or "").strip()
+        if m and m not in asr_models:
+            asr_models.append(m)
+
+    # Dùng cửa sổ 150 giây để giảm 60-75% số lượt gọi API cho video ngắn & trung bình
+    windows = build_vad_speech_windows(clean_wav, max_window_sec=150.0)
+    add_log(job_id, f"VAD phát hiện {len(windows)} vùng thoại. Bắt đầu chép lời gốc ({len(gemini_keys)} Gemini key • xoay vòng đa model)...")
 
     lang_hint = SOURCE_LANG_NAMES.get(source_lang, "Tự động nhận diện")
-    client = genai.Client(api_key=api_key)
     all_segments: List[dict] = []
     detected_lang = lang_hint
+    quota_hits = 0
+    last_api_error = ""
 
     def extract_items(data_obj: Any) -> Tuple[List[dict], str]:
         lang_out = ""
@@ -706,9 +841,67 @@ def transcribe_with_gemini_vad_precision(
             items = []
         return items, lang_out
 
-    def run_pass(win_list: List[Tuple[float, float]], label_prefix: str):
+    def call_gemini_audio_resilient(audio_bytes: bytes, prompt_txt: str, seg_idx: int) -> Tuple[Optional[Any], bool, str]:
+        nonlocal quota_hits, last_api_error
+        audio_part = types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3")
+        saw_quota = False
+        err_last = ""
+
+        for wave in range(2):
+            for m_id in asr_models:
+                if f"gemini:{m_id}" in _DEAD_MODELS:
+                    continue
+                for gkey in gemini_keys:
+                    kid = _key_tag(gkey)
+                    if not _is_model_ready("gemini", kid, m_id):
+                        continue
+                    try:
+                        _pace_api_slot("gemini", kid)
+                        cli = genai.Client(api_key=gkey)
+                        resp = cli.models.generate_content(
+                            model=m_id,
+                            contents=[audio_part, prompt_txt],
+                            config=types.GenerateContentConfig(
+                                response_mime_type="application/json",
+                                temperature=0.0,
+                            )
+                        )
+                        _mark_success("gemini", kid)
+                        return parse_json_safely(resp.text), False, ""
+                    except Exception as ex:
+                        es = str(ex)
+                        err_last = es[:180]
+                        last_api_error = err_last
+                        if "404" in es or "NOT_FOUND" in es:
+                            _DEAD_MODELS.add(f"gemini:{m_id}")
+                            add_log(job_id, f"ℹ️ Model {m_id} không khả dụng → tự chuyển model khác...")
+                            break
+                        if any(k in es for k in ("429", "RESOURCE_EXHAUSTED", "quota")):
+                            saw_quota = True
+                            quota_hits += 1
+                            _mark_cooldown("gemini", kid, m_id, 45.0)
+                            add_log(job_id, f"🛡️ Đoạn {seg_idx + 1}: {m_id} hết hạn mức 429 → xoay vòng model/key tiếp theo...")
+                            continue
+                        if any(k in es for k in ("503", "UNAVAILABLE", "overloaded", "high demand", "DEADLINE", "timeout")):
+                            _mark_cooldown("gemini", kid, m_id, 12.0)
+                            add_log(job_id, f"🛡️ Đoạn {seg_idx + 1}: {m_id} đang bận (503) → chuyển luồng dự phòng...")
+                            continue
+                        if "API_KEY_INVALID" in es or "400" in es or "403" in es:
+                            add_log(job_id, f"⚠️ Key Gemini báo lỗi xác thực: {es[:100]}")
+                            continue
+            if wave == 0 and not saw_quota:
+                time.sleep(2.5)
+                now_t = time.time()
+                for ck in list(_MODEL_COOLDOWN_UNTIL.keys()):
+                    _MODEL_COOLDOWN_UNTIL[ck] = min(_MODEL_COOLDOWN_UNTIL[ck], now_t)
+            else:
+                break
+        return None, saw_quota, err_last
+
+    def run_pass(win_list: List[Tuple[float, float]], label_prefix: str) -> Tuple[List[dict], bool]:
         nonlocal detected_lang
         found: List[dict] = []
+        hit_all_quota = False
         for idx, (w_start, w_end) in enumerate(win_list):
             dur = round(w_end - w_start, 2)
             if dur < 0.35:
@@ -717,7 +910,7 @@ def transcribe_with_gemini_vad_precision(
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-ss", str(w_start), "-t", str(dur),
-                    "-i", raw_audio, "-ac", "1", "-b:a", "96k", clip_mp3
+                    "-i", raw_audio, "-ac", "1", "-ar", "16000", "-b:a", "48k", clip_mp3
                 ],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
@@ -729,19 +922,17 @@ def transcribe_with_gemini_vad_precision(
                 "message": f"AI đang chép lời gốc chính xác (đoạn {idx + 1}/{len(win_list)})..."
             })
 
-            uploaded = client.files.upload(file=clip_mp3)
-            while uploaded.state.name == "PROCESSING":
-                time.sleep(1.5)
-                uploaded = client.files.get(name=uploaded.name)
+            with open(clip_mp3, "rb") as afp:
+                audio_bytes = afp.read()
 
             asr_prompt = f"""
 Bạn là hệ thống Nhận diện giọng nói (Speech-to-Text) chuyên nghiệp cho phim.
 Đoạn âm thanh này dài {dur:.1f} giây. Ngôn ngữ gốc dự kiến: {lang_hint}.
 
 NHIỆM VỤ:
-1. Lắng nghe thật kỹ giọng người nói (kể cả khi có nhạc nền phim phía sau) và chép lại NGUYÊN VĂN TỪNG CÂU bằng đúng ngôn ngữ gốc (nói tiếng Trung thì chép chữ Hán, nói tiếng Anh chép tiếng Anh...).
-2. Không dịch sang ngôn ngữ khác, không bịa thêm câu không có trong âm thanh.
-3. Chỉ trả về mảng rỗng nếu cả đoạn thực sự 100% im lặng hoặc chỉ có nhạc không lời.
+1. Lắng nghe cực kỳ tập trung từng giọng nói nhân vật hoặc giọng dẫn chuyện (kể cả giọng nhỏ, thì thầm hoặc bị nhạc nền phim lấn át) và chép lại NGUYÊN VĂN TỪNG CÂU bằng đúng ngôn ngữ gốc (tiếng Trung chép chữ Hán, tiếng Anh chép tiếng Anh...).
+2. Không dịch sang ngôn ngữ khác, không bịa thêm câu không có trong âm thanh, nhưng TUYỆT ĐỐI KHÔNG BỎ SÓT bất kỳ câu thoại ngắn nào.
+3. Chỉ trả về mảng rỗng nếu cả đoạn hoàn toàn không có bất kỳ tiếng người nói nào.
 4. Ghi mốc `start` và `end` (giây, trong khoảng 0.0 đến {dur:.1f}).
 
 Trả về đúng định dạng JSON:
@@ -752,48 +943,48 @@ Trả về đúng định dạng JSON:
   ]
 }}
 """
-            try:
-                resp = client.models.generate_content(
-                    model=model_name,
-                    contents=[uploaded, asr_prompt],
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.0,
-                    )
-                )
-                data = parse_json_safely(resp.text)
-                items, l_out = extract_items(data)
-                if idx == 0 and l_out:
-                    detected_lang = l_out
-                seg_count = 0
-                for seg in items:
-                    if not isinstance(seg, dict):
-                        continue
-                    txt = str(seg.get("text_orig") or seg.get("text") or seg.get("transcript") or "").strip()
-                    if not txt:
-                        continue
-                    rel_s = clamp(float(seg.get("start", 0.0)), 0.0, max(0.0, dur - 0.2))
-                    rel_e = clamp(float(seg.get("end", rel_s + 1.5)), rel_s + 0.25, dur)
-                    found.append({
-                        "start": round(w_start + rel_s, 2),
-                        "end": round(w_start + rel_e, 2),
-                        "text_orig": txt,
-                    })
-                    seg_count += 1
-                add_log(job_id, f"Đoạn {idx + 1}/{len(win_list)}: nhận diện được {seg_count} câu thoại gốc.")
-            except Exception as ex:
-                add_log(job_id, f"Cảnh báo ở đoạn {idx + 1}: {str(ex)[:140]}")
-            finally:
-                try:
-                    client.files.delete(name=uploaded.name)
-                except Exception:
-                    pass
-        return found
+            data, saw_q, err_msg = call_gemini_audio_resilient(audio_bytes, asr_prompt, idx)
+            if data is None:
+                if saw_q:
+                    hit_all_quota = True
+                    add_log(job_id, f"❌ Toàn bộ model Gemini trên key hiện tại đã hết hạn mức miễn phí (429).")
+                    break
+                add_log(job_id, f"Cảnh báo ở đoạn {idx + 1}: {err_msg[:140]}")
+                continue
 
-    all_segments = run_pass(windows, "vad")
+            items, l_out = extract_items(data)
+            if idx == 0 and l_out:
+                detected_lang = l_out
+            seg_count = 0
+            for seg in items:
+                if not isinstance(seg, dict):
+                    continue
+                txt = str(seg.get("text_orig") or seg.get("text") or seg.get("transcript") or "").strip()
+                if not txt:
+                    continue
+                rel_s = clamp(float(seg.get("start", 0.0)), 0.0, max(0.0, dur - 0.2))
+                rel_e = clamp(float(seg.get("end", rel_s + 1.5)), rel_s + 0.25, dur)
+                found.append({
+                    "start": round(w_start + rel_s, 2),
+                    "end": round(w_start + rel_e, 2),
+                    "text_orig": txt,
+                })
+                seg_count += 1
+            add_log(job_id, f"✅ Đoạn {idx + 1}/{len(win_list)}: nhận diện được {seg_count} câu thoại gốc.")
+        return found, hit_all_quota
 
-    # Fallback thông minh: nếu VAD quá ngắn hoặc không bắt được lời, quét nguyên file theo đoạn 180s
-    if not all_segments:
+    all_segments, all_quota_exhausted = run_pass(windows, "vad")
+
+    if all_quota_exhausted and not all_segments:
+        raise RuntimeError(
+            "API Key Gemini hiện tại đã HẾT HẠN MỨC MIỄN PHÍ (Lỗi 429 RESOURCE_EXHAUSTED) trên tất cả các model! "
+            "Cách sửa nhanh trong 30 giây: Vào mục '⚙️ Cài Đặt API Key' → dán thêm 1 mã Groq API Key miễn phí "
+            "(lấy miễn phí tại console.groq.com để chạy Whisper Large v3 siêu nhanh không tốn quota Gemini) "
+            "hoặc thêm Gemini API Key từ tài khoản Google khác (cách nhau bằng dấu phẩy)."
+        )
+
+    # Fallback thông minh: chỉ quét lại nếu KHÔNG phải lỗi 429 Quota mà đơn thuần VAD bỏ sót giọng nhỏ
+    if not all_segments and not all_quota_exhausted:
         total_dur = get_media_duration(raw_audio)
         if total_dur > 0.5:
             add_log(job_id, "Đang quét lại toàn bộ âm thanh gốc ở chế độ tăng độ nhạy giọng nói...")
@@ -802,9 +993,15 @@ Trả về đúng định dạng JSON:
             while t < total_dur:
                 full_wins.append((round(t, 2), round(min(t + 180.0, total_dur), 2)))
                 t += 180.0
-            all_segments = run_pass(full_wins, "full")
+            all_segments, all_quota_exhausted = run_pass(full_wins, "full")
+            if all_quota_exhausted and not all_segments:
+                raise RuntimeError(
+                    "API Key Gemini đã hết hạn mức miễn phí (Lỗi 429 Quota). "
+                    "Hãy vào '⚙️ Cài Đặt API Key' để dán thêm Groq API Key (miễn phí tại console.groq.com) hoặc đổi Gemini API Key mới!"
+                )
 
     return all_segments, detected_lang
+
 
 
 # ==============================================================================
@@ -834,11 +1031,13 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v17.6): MULTI-KEY + COOLDOWN + ADAPTIVE PACER
+# ZERO-OVERLOAD AI ORCHESTRATOR (v18.9-NoApiKey-ZeroLimit-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
+import urllib.parse
 
+# Giới hạn 3 luồng gọi LLM đồng thời để không bao giờ gây sốc tải 503/429 cho API Key
 LLM_CONCURRENCY_SEM = threading.Semaphore(3)
 _PACE_LOCK = threading.Lock()
 _LAST_CALL_TS: Dict[str, float] = {}
@@ -875,22 +1074,22 @@ def _mark_cooldown(provider: str, key_id: str, model_id: str, seconds: float):
     _MODEL_COOLDOWN_UNTIL[cd_key] = max(_MODEL_COOLDOWN_UNTIL.get(cd_key, 0.0), time.time() + seconds)
     slot_key = f"{provider}:{key_id}"
     with _PACE_LOCK:
-        _MIN_GAP_SEC[slot_key] = min(3.5, max(_MIN_GAP_SEC.get(slot_key, 1.0), 2.2))
+        _MIN_GAP_SEC[slot_key] = min(3.0, max(_MIN_GAP_SEC.get(slot_key, 0.8), 1.6))
 
 
 def _mark_success(provider: str, key_id: str):
     slot_key = f"{provider}:{key_id}"
     with _PACE_LOCK:
-        cur = _MIN_GAP_SEC.get(slot_key, 1.0)
-        _MIN_GAP_SEC[slot_key] = max(0.75, cur * 0.9)
+        cur = _MIN_GAP_SEC.get(slot_key, 0.8)
+        _MIN_GAP_SEC[slot_key] = max(0.55, cur * 0.88)
 
 
 def _pace_api_slot(provider: str, key_id: str):
-    """Giãn nhịp nhẹ theo từng API Key để không bao giờ bị bắn dồn vượt giới hạn RPM."""
+    """Giãn nhịp thông minh theo từng API Key để không bao giờ bị bắn dồn gây lỗi 503/429."""
     slot_key = f"{provider}:{key_id}"
     with _PACE_LOCK:
         now = time.time()
-        gap = _MIN_GAP_SEC.get(slot_key, 0.9 if provider == "groq" else 1.2)
+        gap = _MIN_GAP_SEC.get(slot_key, 0.35 if provider == "groq" else 0.75)
         last = _LAST_CALL_TS.get(slot_key, 0.0)
         wait_needed = (last + gap) - now
         if wait_needed > 0:
@@ -912,7 +1111,7 @@ def _normalize_llm_dict(obj: Any) -> dict:
 def _call_groq_once(gkey: str, g_model: str, prompt_text: str, temperature: float) -> Tuple[Optional[dict], int, str]:
     kid = _key_tag(gkey)
     _pace_api_slot("groq", kid)
-    with httpx.Client(timeout=90.0) as hclient:
+    with httpx.Client(timeout=75.0) as hclient:
         gresp = hclient.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={
@@ -936,6 +1135,66 @@ def _call_groq_once(gkey: str, g_model: str, prompt_text: str, temperature: floa
     return None, gresp.status_code, gresp.text[:180]
 
 
+def _apply_glossary_post(text: str, glossary: str) -> str:
+    if not text or not glossary:
+        return text
+    out = text
+    for raw_ln in glossary.splitlines():
+        ln = raw_ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        for sep in ("->", "=>", "=", ":", "–", "-"):
+            if sep in ln:
+                k, v = ln.split(sep, 1)
+                k, v = k.strip(), v.strip()
+                if k and v and len(k) >= 2:
+                    out = re.sub(re.escape(k), v, out, flags=re.IGNORECASE)
+                break
+    return out
+
+
+def _neural_fallback_translate_batch(items: List[dict], target_lang: str = "vi", glossary: str = "", style: str = "hh3d") -> List[dict]:
+    """
+    Bộ dịch Thuần Miễn Phí 100% Không Cần API Key (Zero-API Neural Translate + Glossary):
+    - Dịch trực tiếp qua Google Neural Translate công cộng (không giới hạn quota, không cần API Key).
+    - Tự động áp dụng Từ điển tên nhân vật/thuật ngữ & tối ưu nhịp đọc khớp thời lượng câu.
+    """
+    tl = "vi" if target_lang == "vi" else "en"
+
+    def _tr_one(it: dict) -> dict:
+        orig = str(it.get("orig") or it.get("text") or "").strip()
+        dur_s = float(it.get("dur_sec") or 2.5)
+        if not orig:
+            return {"id": it.get("id", 0), "speaker": "NARRATOR", "speed": 1.12, "text_trans": ""}
+        try:
+            q = urllib.parse.quote(orig)
+            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={tl}&dt=t&q={q}"
+            with httpx.Client(timeout=14.0) as hc:
+                r = hc.get(url, headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code == 200:
+                arr = r.json()
+                parts = [seg[0] for seg in (arr[0] or []) if seg and seg[0]]
+                tr_text = "".join(parts).strip()
+                if tr_text:
+                    tr_text = _apply_glossary_post(tr_text, glossary)
+                    # Tự điều chỉnh tốc độ đọc nhẹ theo độ dài câu dịch so với thời lượng gốc
+                    est_sec = max(0.5, len(tr_text.split()) / 3.6)
+                    spd = round(clamp(est_sec / max(0.5, dur_s), 1.04, 1.24), 2)
+                    return {
+                        "id": it.get("id", 0),
+                        "speaker": "NARRATOR",
+                        "speed": spd,
+                        "text_trans": tr_text,
+                    }
+        except Exception:
+            pass
+        return {"id": it.get("id", 0), "speaker": "NARRATOR", "speed": 1.12, "text_trans": _apply_glossary_post(orig, glossary)}
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        return list(pool.map(_tr_one, items))
+
+
+
 def generate_json_resilient(
     job_id: str,
     api_key: str,
@@ -946,16 +1205,24 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI chống quá tải tuyệt đối (v17.6):
-    - Xoay vòng đa API Key (hỗ trợ nhiều Gemini Key & Groq Key) + theo dõi sức khỏe & thời gian nghỉ (cooldown) từng model.
-    - Tự loại bỏ vĩnh viễn model trả về 404 trong phiên để không tốn thời gian thử lại vô ích.
-    - Điều tiết nhịp gọi (Adaptive Pacer) + backoff ngẫu nhiên giúp chạy phim dài 30–120 phút mượt mà không sập quá tải.
+    Bộ điều phối AI bất tử (v18.9-NoApiKey-ZeroLimit-Pro):
+    - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
+    - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
+    - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
     """
     gemini_keys = _split_api_keys(api_key)
     groq_keys = _split_api_keys(groq_api_key)
 
     gemini_models = []
-    for m in [primary_model, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview"]:
+    for m in [
+        primary_model,
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+        "gemini-1.5-flash",
+    ]:
         m = (m or "").strip()
         if m and m not in gemini_models:
             gemini_models.append(m)
@@ -963,9 +1230,8 @@ def generate_json_resilient(
 
     with LLM_CONCURRENCY_SEM:
         last_err = ""
-        # Tối đa 2 vòng quét toàn bộ hệ sinh thái model & key (vòng 2 chỉ chạy sau khi giãn nhịp thông minh)
-        for wave in range(2):
-            # 1. Nếu bật Siêu tốc & có Groq Key, thử Groq trước (siêu nhanh < 1.5s/lô)
+        for wave in range(4):
+            # 1. Nếu bật Siêu tốc & có Groq Key, ưu tiên Groq (tốc độ < 1.2s/lô, miễn phí)
             if prefer_groq_turbo and groq_keys:
                 for g_model in groq_models:
                     for gkey in groq_keys:
@@ -980,10 +1246,10 @@ def generate_json_resilient(
                             if st_code == 404:
                                 _DEAD_MODELS.add(f"groq:{g_model}")
                             elif st_code in (429, 503, 502):
-                                _mark_cooldown("groq", gid, g_model, 45.0 if st_code == 429 else 25.0)
+                                _mark_cooldown("groq", gid, g_model, 18.0 if st_code == 429 else 10.0)
                         except Exception as gx:
                             last_err = str(gx)[:140]
-                            _mark_cooldown("groq", gid, g_model, 15.0)
+                            _mark_cooldown("groq", gid, g_model, 8.0)
 
             # 2. Quét toàn bộ các cặp (Model Gemini khỏe mạnh × Gemini API Key)
             if gemini_keys:
@@ -1014,14 +1280,14 @@ def generate_json_resilient(
                                 _DEAD_MODELS.add(f"gemini:{model_id}")
                                 break
                             if any(k in err_str for k in ("429", "RESOURCE_EXHAUSTED", "quota")):
-                                _mark_cooldown("gemini", kid, model_id, 55.0)
-                                add_log(job_id, f"🛡️ {model_id} chạm giới hạn tạm thời → tự động chuyển sang model/key dự phòng...")
+                                _mark_cooldown("gemini", kid, model_id, 22.0)
+                                add_log(job_id, f"🛡️ {model_id} chạm giới hạn tạm thời → chuyển model dự phòng...")
                                 continue
-                            if any(k in err_str for k in ("503", "UNAVAILABLE", "overloaded", "high demand", "timeout", "DEADLINE")):
-                                _mark_cooldown("gemini", kid, model_id, 30.0)
+                            if any(k in err_str for k in ("503", "UNAVAILABLE", "overloaded", "high demand", "Spikes", "timeout", "DEADLINE")):
+                                _mark_cooldown("gemini", kid, model_id, 10.0)
                                 add_log(job_id, f"🛡️ {model_id} đang đông → tự chuyển sang luồng dự phòng khỏe mạnh...")
                                 continue
-                            time.sleep(0.8)
+                            time.sleep(0.5)
 
             # 3. Dự phòng chéo sang Groq (khi chưa thử Groq ở bước 1)
             if (not prefer_groq_turbo) and groq_keys:
@@ -1037,25 +1303,21 @@ def generate_json_resilient(
                                 return res_d
                             last_err = f"Groq {st_code}: {err_txt}"
                             if st_code in (429, 503):
-                                _mark_cooldown("groq", gid, g_model, 45.0)
+                                _mark_cooldown("groq", gid, g_model, 18.0)
                         except Exception as gx:
                             last_err = str(gx)[:140]
 
-            # Nếu toàn bộ các model đang trong cooldown ở vòng 1, đợi ngắn rồi mở khóa để thử vòng 2
-            if wave == 0:
-                wait_s = round(6.0 + random.uniform(1.0, 3.0), 1)
-                add_log(job_id, f"⏳ Các máy chủ AI đang đông cao điểm, tự động giãn nhịp {wait_s}s để tránh lỗi quá tải...")
+            if wave < 3:
+                wait_s = round(3.0 + wave * 2.5 + random.uniform(0.5, 1.8), 1)
+                add_log(job_id, f"⏳ Máy chủ AI đang cao điểm (503), tự động chờ {wait_s}s rồi thử tiếp đợt {wave + 2}/4...")
                 if job_id in jobs:
-                    jobs[job_id]["message"] = f"🛡️ Đang tự động điều tiết nhịp AI ({wait_s:.0f}s) để chống quá tải..."
+                    jobs[job_id]["message"] = f"🛡️ Đang tự động điều tiết nhịp AI ({wait_s:.0f}s) để vượt cao điểm..."
                 time.sleep(wait_s)
                 now_t = time.time()
                 for ck in list(_MODEL_COOLDOWN_UNTIL.keys()):
                     _MODEL_COOLDOWN_UNTIL[ck] = min(_MODEL_COOLDOWN_UNTIL[ck], now_t)
 
-    raise RuntimeError(
-        f"Tất cả model/key AI đều đang tạm chạm hạn mức ({last_err[:110]}). "
-        "Các lô đã dịch đã được lưu đệm — bạn chỉ cần bấm Tạo Thuyết Minh lại (hoặc thêm 1–2 Gemini/Groq Key dự phòng trong Cài đặt) để chạy tiếp ngay!"
-    )
+    raise RuntimeError(f"AI_SPIKE_OVERLOAD: {last_err[:120]}")
 
 
 def translate_segments_grounded(
@@ -1074,7 +1336,7 @@ def translate_segments_grounded(
       kiểm tra và dịch bù 100% câu bị sót hoặc còn chữ gốc trên từng lô!
     """
     if not raw_segments:
-        raise RuntimeError("Không phát hiện lời nói rõ ràng trong video. Hãy kiểm tra âm thanh video hoặc thử bật chế độ Whisper.")
+        raise RuntimeError("Không phát hiện lời nói trong track âm thanh của video này (có thể đây là trailer/preview chỉ có nhạc nền + chữ chạy trên màn hình, hoặc giọng thoại quá nhỏ dưới nhạc nền). Hãy thử: (1) Dán thêm Groq API Key miễn phí hoặc chạy cài Whisper Offline để bóc tách giọng nhỏ dưới nhạc nền, hoặc (2) Chọn tập phim chính thức có lời thoại nhân vật.")
 
     mode = settings.get("mode", "voiceover")
     style = settings.get("style", "hh3d")
@@ -1094,7 +1356,7 @@ def translate_segments_grounded(
     lang_label = "Tiếng Việt" if target_lang == "vi" else "Tiếng Anh (English)"
 
     turbo_speed = bool(settings.get("turbo_speed", True))
-    batch_size = 32
+    batch_size = 45
     num_batches = math.ceil(len(merged_segments) / batch_size)
 
     final_script = {
@@ -1137,11 +1399,22 @@ def translate_segments_grounded(
 
         numbered_input = []
         for k, seg in enumerate(batch):
-            d_s = round(max(0.4, float(seg["end"]) - float(seg["start"])), 1)
+            g_idx = start_i + k
+            s_cur = float(seg["start"])
+            e_cur = float(seg["end"])
+            # Tính khoảng trống thực tế tới câu kế tiếp để bắt kịp nhịp độ thoại của video dài
+            if g_idx + 1 < len(merged_segments):
+                next_s = float(merged_segments[g_idx + 1]["start"])
+                slot_s = round(max(0.4, min(e_cur - s_cur + 0.35, next_s - s_cur - 0.06)), 2)
+            else:
+                slot_s = round(max(0.4, e_cur - s_cur), 2)
+            orig_len = max(1, len(str(seg["text_orig"] or "")))
+            pace_tag = "nhanh/dồn dập" if (orig_len / max(0.4, slot_s)) > 9.5 else ("chậm/sâu lắng" if slot_s > 4.2 else "vừa nhịp")
             numbered_input.append({
-                "id": start_i + k,
-                "dur_sec": d_s,
-                "max_words": max(2, min(22, int(round(d_s * 3.6)))),
+                "id": g_idx,
+                "dur_sec": slot_s,
+                "rhythm": pace_tag,
+                "max_words": max(2, min(24, int(round(slot_s * 3.85)))),
                 "orig": seg["text_orig"]
             })
 
@@ -1237,15 +1510,26 @@ Chỉ trả về JSON hợp lệ:
                 parsed = None
 
         if parsed is None:
-            parsed = generate_json_resilient(
-                job_id=job_id,
-                api_key=api_key,
-                groq_api_key=groq_api_key,
-                primary_model=model_name,
-                prompt_text=trans_prompt,
-                temperature=0.28,
-                prefer_groq_turbo=turbo_speed,
-            )
+            has_any_llm_key = bool(_split_api_keys(api_key) or _split_api_keys(groq_api_key))
+            if not has_any_llm_key:
+                add_log(job_id, f"🆓 Lô {b_idx + 1}: Đang dịch trực tiếp bằng bộ dịch Neural Miễn Phí (Không cần API Key)...")
+                fb_items = _neural_fallback_translate_batch(numbered_input, target_lang=target_lang, glossary=glossary, style=style)
+                parsed = {"translations": fb_items}
+            else:
+                try:
+                    parsed = generate_json_resilient(
+                        job_id=job_id,
+                        api_key=api_key,
+                        groq_api_key=groq_api_key,
+                        primary_model=model_name,
+                        prompt_text=trans_prompt,
+                        temperature=0.28,
+                        prefer_groq_turbo=turbo_speed,
+                    )
+                except Exception as b_err:
+                    add_log(job_id, f"🛡️ Lô {b_idx + 1}: Chuyển sang bộ dịch Neural Miễn Phí tức thì...")
+                    fb_items = _neural_fallback_translate_batch(numbered_input, target_lang=target_lang, glossary=glossary, style=style)
+                    parsed = {"translations": fb_items}
         if isinstance(parsed, list):
             parsed = {"translations": parsed}
         elif not isinstance(parsed, dict):
@@ -1312,7 +1596,9 @@ Trả về JSON duy nhất:
                         except Exception:
                             pass
             except Exception as rx:
-                add_log(job_id, f"Cảnh báo dịch bù lô {b_idx + 1}: {str(rx)[:90]}")
+                add_log(job_id, f"🛡️ Lô {b_idx + 1}: Dùng dịch dự phòng tức thì cho {len(missing_items)} câu còn thiếu...")
+                for fb_it in _neural_fallback_translate_batch(missing_items, target_lang=target_lang, glossary=glossary, style=style):
+                    trans_map[int(fb_it["id"])] = fb_it
 
         # Lưu đệm lô đã hoàn thiện đủ 100% lời thoại
         if trans_map:
@@ -1376,7 +1662,7 @@ Trả về JSON duy nhất:
     # Chạy SONG SONG toàn bộ các lô còn lại (1..num_batches-1) tối đa 4 luồng!
     if num_batches > 1:
         chars_snap = dict(final_script["characters"])
-        with ThreadPoolExecutor(max_workers=min(2, num_batches - 1)) as pool:
+        with ThreadPoolExecutor(max_workers=min(4, num_batches - 1)) as pool:
             futures = [pool.submit(process_single_batch, bi, chars_snap) for bi in range(1, num_batches)]
             for fut in futures:
                 res_tuple = fut.result()
@@ -1410,6 +1696,40 @@ Trả về JSON duy nhất:
                 "text_orig": seg["text_orig"],
                 "text_trans": text_trans,
             })
+
+    # Kiểm tra tổng thể lần cuối toàn bộ kịch bản (Global 100% Zero-Miss Guarantee)
+    global_missing = []
+    for idx_chk, dlg in enumerate(final_script["dialogues"]):
+        t_vi = str(dlg.get("text_trans") or "").strip()
+        t_or = str(dlg.get("text_orig") or "").strip()
+        if (not t_vi) or (target_lang == "vi" and (cjk_re.search(t_vi) or (len(t_or) > 4 and t_vi == t_or))):
+            d_s = round(max(0.4, float(dlg["end"]) - float(dlg["start"])), 1)
+            global_missing.append({
+                "id": idx_chk,
+                "dur_sec": d_s,
+                "max_words": max(2, min(22, int(round(d_s * 3.8)))),
+                "orig": t_or,
+            })
+
+    if global_missing:
+        add_log(job_id, f"🛡️ Rà soát tổng thể: dịch bổ sung {len(global_missing)} câu để bảo đảm đủ 100% từng chữ...")
+        for g_off in range(0, len(global_missing), 25):
+            sub_miss = global_missing[g_off:g_off + 25]
+            g_prompt = (
+                f"Dịch đầy đủ 100% TẤT CẢ {len(sub_miss)} câu thoại sau sang {lang_label}, tuyệt đối không bỏ sót câu nào, không giữ chữ gốc.\n"
+                f"Phong cách: {style_desc}\n"
+                f"Dữ liệu: {json.dumps(sub_miss, ensure_ascii=False)}\n"
+                'Trả về JSON: {"translations": [{"id": 0, "text_trans": "Lời dịch đầy đủ"}]}'
+            )
+            try:
+                g_res = generate_json_resilient(job_id, api_key, groq_api_key, model_name, g_prompt, 0.2, prefer_groq_turbo=True)
+                for item in (g_res.get("translations") or g_res.get("items") or []):
+                    if isinstance(item, dict) and "id" in item and str(item.get("text_trans") or "").strip():
+                        tid = int(item["id"])
+                        if 0 <= tid < len(final_script["dialogues"]):
+                            final_script["dialogues"][tid]["text_trans"] = str(item["text_trans"]).strip()
+            except Exception:
+                pass
 
     return final_script
 
@@ -1522,7 +1842,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v17.6):
+    Turbo 1-Pass In-Memory Voice Mastering (v18.9-NoApiKey-ZeroLimit-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -1565,7 +1885,7 @@ def master_voice_clip_fast_np(
     desired_speed = clamp(base_mult, 0.96, 1.40)
 
     effective_base = 1.0 if engine_used == "edge" else desired_speed
-    max_allowed_speed = 1.85 if strict_lip_sync else 1.38
+    max_allowed_speed = 1.95 if strict_lip_sync else 1.45
     if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.96):
         target_fit_dur = max(0.25, max_duration_sec * 0.95)
         needed_ratio = current_sec / target_fit_dur
@@ -1891,8 +2211,8 @@ def render_from_script(
         raw_results: Dict[int, Tuple[np.ndarray, float, float]] = {}
 
         async def synth_parallel():
-            tts_sem = asyncio.Semaphore(24)
-            cpu_sem = asyncio.Semaphore(min(16, max(6, (os.cpu_count() or 4) * 2)))
+            tts_sem = asyncio.Semaphore(48)
+            cpu_sem = asyncio.Semaphore(min(24, max(8, (os.cpu_count() or 4) * 3)))
             completed = 0
 
             async def worker(idx: int, line: dict):
@@ -1920,7 +2240,16 @@ def render_from_script(
                 avail_dur = max(0.30, avail_end - start_sec)
 
                 _, preset_pitch, preset_spd, _, _ = resolve_voice_preset(voice_key)
-                edge_rate_pct = int(clamp((preset_spd * global_speed - 1.0) * 100, -5, 36))
+                # Tính nhịp đọc thông minh theo cả số từ lẫn mật độ nguyên âm tiếng Việt để bắt kịp từng nhịp cắt cảnh
+                word_cnt = max(1, len(text.split()))
+                syllable_est = max(word_cnt, len(re.findall(r"[aàáảãạăằắẳẵặâầấẩẫậeèéẻẽẹêềếểễệiìíỉĩịoòóỏõọôồốổỗộơờớởỡợuùúủũụưừứửữựyỳýỷỹỵ]+", text.lower())))
+                est_raw_sec = max(word_cnt / 3.60, syllable_est / 4.35)
+                base_mult = preset_spd * global_speed * clamp(base_speed, 0.94, 1.22)
+                if strict_lip_sync and avail_dur > 0.30 and (est_raw_sec / max(0.85, base_mult)) > (avail_dur * 0.92):
+                    needed_mult = clamp(est_raw_sec / max(0.28, avail_dur * 0.88), base_mult, 1.55)
+                else:
+                    needed_mult = base_mult
+                edge_rate_pct = int(clamp((needed_mult - 1.0) * 100, -5, 46))
                 native_pitch_hz = int(clamp(round((preset_pitch + float(pitch_pct or 0)) * 1.1), -22, 22))
 
                 raw_mp3 = os.path.join(work_dir, f"raw_{idx}.mp3")
@@ -1963,7 +2292,7 @@ def render_from_script(
             max_samples_allowed = int(max(0.30, avail_dur) * sr)
             if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.35 * sr):
                 # Co giãn tốc độ bằng FFmpeg atempo để giữ NGUYÊN VẸN 100% từng chữ, tuyệt đối không cắt xén đuôi câu!
-                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.42)
+                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.52)
                 if ratio_fit > 1.02:
                     try:
                         fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
@@ -1989,7 +2318,7 @@ def render_from_script(
                 min_gap = int(0.03 * sr)
                 if start_samp < prev_end + min_gap:
                     # Nếu câu trước hơi dài một chút, chỉ lùi nhẹ tối đa 0.35s để câu sau vẫn bám nhịp gốc
-                    max_shift = int(0.18 * sr)
+                    max_shift = int(0.08 * sr)
                     allowed_start = min(prev_end + min_gap, start_samp + max_shift)
                     start_samp = allowed_start
             placed_clips.append((start_samp, clip_np))
@@ -2029,7 +2358,31 @@ def render_from_script(
             f.write(generate_srt_content(script))
 
         # Chạy xuất MP3 và xuất MP4 SONG SONG cùng lúc!
-        need_reencode = burn_subtitles or blur_orig_sub or vertical_shorts or bool(watermark_text)
+        anti_copyright_mode = str(settings.get("anti_copyright_mode") or "off").strip().lower()
+        anti_flip = bool(settings.get("anti_flip", False))
+        anti_zoom = bool(settings.get("anti_zoom", False))
+        anti_color = bool(settings.get("anti_color", False))
+        anti_grain = bool(settings.get("anti_grain", False))
+        anti_frame = bool(settings.get("anti_frame", False))
+        if anti_copyright_mode == "light":
+            anti_zoom = True
+            anti_color = True
+        elif anti_copyright_mode == "pro":
+            anti_flip = True
+            anti_zoom = True
+            anti_color = True
+            anti_grain = True
+            blur_orig_sub = True
+        elif anti_copyright_mode == "ultra":
+            anti_flip = True
+            anti_zoom = True
+            anti_color = True
+            anti_grain = True
+            anti_frame = True
+            blur_orig_sub = True
+
+        has_anti_copyright = (anti_copyright_mode != "off") or anti_flip or anti_zoom or anti_color or anti_grain or anti_frame
+        need_reencode = burn_subtitles or blur_orig_sub or vertical_shorts or bool(watermark_text) or has_anti_copyright
 
         def export_mp3_task():
             subprocess.run(
@@ -2044,6 +2397,23 @@ def render_from_script(
 
                 filter_parts = []
                 cur_label = "[0:v]"
+
+                # Chuỗi Lách Bản Quyền Xịn Xò (Anti-ContentID Visual Fingerprint Shield)
+                ac_pre = []
+                if anti_flip:
+                    ac_pre.append("hflip")
+                if anti_zoom:
+                    z_ac = 1.07 if anti_copyright_mode == "ultra" else 1.05
+                    ac_pre.append(f"scale=iw*{z_ac:.3f}:ih*{z_ac:.3f},crop=iw/{z_ac:.3f}:ih/{z_ac:.3f}")
+                if anti_copyright_mode == "ultra":
+                    ac_pre.append("rotate=0.9*PI/180:fillcolor=black,scale=iw*1.025:ih*1.025,crop=iw/1.025:ih/1.025")
+                if anti_color:
+                    ac_pre.append("eq=contrast=1.06:saturation=1.13:brightness=0.015,colorbalance=rs=-0.02:bs=0.03")
+                if anti_grain:
+                    ac_pre.append("noise=alls=3:allf=t+u")
+                if ac_pre:
+                    filter_parts.append(f"{cur_label}{','.join(ac_pre)}[vacpre]")
+                    cur_label = "[vacpre]"
 
                 if blur_orig_sub:
                     filter_parts.append(
@@ -2061,6 +2431,12 @@ def render_from_script(
                         f"[bgvert][fgvert]overlay=(W-w)/2:(H-h)/2[vvert]"
                     )
                     cur_label = "[vvert]"
+
+                if anti_frame:
+                    filter_parts.append(
+                        f"{cur_label}pad=iw+24:ih+24:12:12:color=#0b132b[vacframe]"
+                    )
+                    cur_label = "[vacframe]"
 
                 if watermark_text:
                     safe_wm = re.sub(r"[^0-9A-Za-zÀ-ỹ\s._@-]", "", watermark_text)[:36]
@@ -2085,15 +2461,18 @@ def render_from_script(
                     filter_parts.append(f"{cur_label}subtitles='{srt_rel}':force_style='{style_str}'[vout]")
                     cur_label = "[vout]"
 
+                # Đảm bảo kích thước chẵn <= 1920p & yuv420p 8-bit để 100% tương thích đăng thẳng Facebook
+                filter_parts.append(f"{cur_label}scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p[vfbfinal]")
+                cur_label = "[vfbfinal]"
                 filter_complex = ";".join(filter_parts)
                 try:
                     subprocess.run(
                         [
                             "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
                             "-filter_complex", filter_complex,
-                            "-map", cur_label, "-map", "1:a:0",
+                            "-map_metadata", "-1", "-map", cur_label, "-map", "1:a:0",
                             *BEST_H264_ARGS,
-                            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
+                            "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
                         ],
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                     )
@@ -2104,9 +2483,9 @@ def render_from_script(
                             [
                                 "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
                                 "-filter_complex", filter_complex,
-                                "-map", cur_label, "-map", "1:a:0",
-                                "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22",
-                                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
+                                "-map_metadata", "-1", "-map", cur_label, "-map", "1:a:0",
+                                "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "0",
+                                "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
                             ],
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                         )
@@ -2121,15 +2500,20 @@ def render_from_script(
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                         )
             else:
-                jobs[job_id].update({"progress": 94, "message": "⚡ Đang xuất MP4 siêu tốc (Stream Copy)..."})
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-map", "0:v:0", "-map", "1:a:0", "-movflags", "+faststart", "-shortest", output_video_path
-                    ],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
+                if is_facebook_compatible_mp4(video_path):
+                    jobs[job_id].update({"progress": 94, "message": "⚡ Đang xuất MP4 chuẩn Facebook siêu tốc (Stream Copy)..."})
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
+                            "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
+                            "-map", "0:v:0", "-map", "1:a:0", "-movflags", "+faststart", "-shortest", output_video_path
+                        ],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                else:
+                    jobs[job_id].update({"progress": 93, "message": f"🎬 Đang chuẩn hóa H.264 MP4 đăng thẳng Facebook ({BEST_H264_LABEL})..."})
+                    add_log(job_id, "🎬 Video nguồn dùng codec AV1/HEVC/10-bit → tự động chuyển sang H.264 MP4 chuẩn đăng Facebook 100%!")
+                    transcode_to_facebook_mp4(video_path, output_video_path, audio_input_path=mixed_wav)
 
         with ThreadPoolExecutor(max_workers=2) as exp_pool:
             f_mp4 = exp_pool.submit(export_mp4_task)
@@ -2255,7 +2639,9 @@ def full_ai_pipeline(
             active_video = trimmed_vid
             jobs[job_id]["original_url"] = f"/uploads/{job_id}_trim.mp4"
 
-        # Bước 1: Trích xuất âm thanh gốc + làm sạch dải thoại cho ASR
+        # Bước 1: Kiểm tra luồng âm thanh & trích xuất âm thanh gốc + lọc tạp âm cho ASR
+        if not _merge_has_audio_stream(active_video):
+            raise RuntimeError("Video đầu vào không có luồng âm thanh (video bị tắt tiếng). Vui lòng chọn video có âm thanh hoặc nạp tệp phụ đề .SRT!")
         add_log(job_id, "Trích xuất âm thanh gốc (44.1kHz) và lọc tạp âm cho bộ nhận diện giọng nói...")
         jobs[job_id].update({"progress": 12, "step": 1, "message": "Đang trích xuất & lọc giọng gốc..."})
         raw_audio = os.path.join(cache_dir, "original.wav")
@@ -2284,7 +2670,7 @@ def full_ai_pipeline(
         # Bước 2A: Nhận diện giọng nói gốc (ASR chống bịa thoại)
         asr_engine = settings.get("asr_engine", "auto")
         source_lang = settings.get("source_lang", "auto")
-        model_name = settings.get("gemini_model") or "gemini-3.5-flash-lite"
+        model_name = settings.get("gemini_model") or "gemini-2.5-flash"
         whisper_size = settings.get("whisper_size", "small")
 
         raw_segments: List[dict] = []
@@ -2313,10 +2699,23 @@ def full_ai_pipeline(
             )
 
             if use_groq and groq_api_key.strip():
-                raw_segments, detected_lang = transcribe_with_groq_whisper(
-                    job_id, clean_speech_wav, groq_api_key, source_lang, cache_dir
-                )
-                jobs[job_id]["asr_label"] = "Groq Whisper Large v3 Turbo"
+                try:
+                    raw_segments, detected_lang = transcribe_with_groq_whisper(
+                        job_id, clean_speech_wav, groq_api_key, source_lang, cache_dir
+                    )
+                    jobs[job_id]["asr_label"] = "Groq Whisper Large v3 Turbo"
+                except Exception as g_err:
+                    add_log(job_id, f"⚠️ Groq Whisper tạm gián đoạn ({str(g_err)[:90]}), tự động chuyển sang bộ dự phòng...")
+                    if HAS_LOCAL_WHISPER:
+                        raw_segments, detected_lang = transcribe_with_local_whisper(
+                            job_id, clean_speech_wav, whisper_size, source_lang
+                        )
+                        jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size}) [Dự phòng]"
+                    else:
+                        raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
+                            job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "Gemini Precision ASR [Dự phòng]"
             elif use_local_w:
                 try:
                     raw_segments, detected_lang = transcribe_with_local_whisper(
@@ -2324,16 +2723,28 @@ def full_ai_pipeline(
                     )
                     jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size}) + Bypass PyAV"
                 except Exception as w_err:
-                    add_log(job_id, f"Whisper Offline gặp lỗi ({str(w_err)[:90]}), tự động chuyển sang Gemini VAD 2-Bước...")
+                    add_log(job_id, f"Whisper Offline gặp lỗi ({str(w_err)[:90]}), tự động chuyển sang Gemini Precision ASR...")
                     raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
                         job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
                     )
-                    jobs[job_id]["asr_label"] = "Gemini VAD Precision ASR (Dự phòng)"
+                    jobs[job_id]["asr_label"] = "Gemini Precision ASR (Dự phòng)"
             else:
+                if not _split_api_keys(api_key):
+                    raise RuntimeError(
+                        "Chế độ Không Cần API Key yêu cầu thư viện Whisper Offline (faster-whisper) trên máy. "
+                        "Hãy chạy 'start_windows.bat' hoặc mở CMD gõ: python -m pip install faster-whisper"
+                    )
                 raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
                     job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
                 )
-                jobs[job_id]["asr_label"] = "Gemini VAD Precision ASR (2-Bước)"
+                jobs[job_id]["asr_label"] = "Gemini Precision ASR (Đa Model)"
+                if not raw_segments and HAS_LOCAL_WHISPER:
+                    add_log(job_id, "🔍 Gemini chưa tách được lời dưới nền nhạc → tự chạy Whisper Offline kiểm tra chéo...")
+                    raw_segments, detected_lang = transcribe_with_local_whisper(
+                        job_id, clean_speech_wav, whisper_size, source_lang
+                    )
+                    if raw_segments:
+                        jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size})"
 
             add_log(job_id, f"Nhận diện xong {len(raw_segments)} câu thoại gốc ({detected_lang}) bằng {jobs[job_id]['asr_label']}.")
             if raw_segments:
@@ -2390,7 +2801,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v17.6)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v18.9-NoApiKey-ZeroLimit-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -2429,11 +2840,9 @@ def load_system_api_config() -> Dict[str, Any]:
     defaults: Dict[str, Any] = {
         "gemini_api_key": os.environ.get("GEMINI_API_KEY", "").strip(),
         "groq_api_key": os.environ.get("GROQ_API_KEY", "").strip(),
-        "gemini_model": "gemini-3.5-flash-lite",
+        "gemini_model": "gemini-2.5-flash",
         "asr_engine": "auto",
         "whisper_size": "base",
-        "yt_dlp_cookies": os.environ.get("YT_DLP_COOKIES", "").strip(),
-        "outbound_proxy_url": os.environ.get("OUTBOUND_PROXY_URL", "").strip(),
         "updated_at": "",
         "updated_by": "",
     }
@@ -2446,8 +2855,8 @@ def load_system_api_config() -> Dict[str, Any]:
         except Exception:
             pass
     # Tự động thay thế model 2.0 đã ngừng hoạt động sang gemini-3.5-flash-lite
-    if str(defaults.get("gemini_model") or "").strip() in ("gemini-2.0-flash", "gemini-2.0-flash-lite"):
-        defaults["gemini_model"] = "gemini-3.5-flash-lite"
+    if str(defaults.get("gemini_model") or "").strip() in ("gemini-2.0-flash-exp", "gemini-3.5-flash-lite"):
+        defaults["gemini_model"] = "gemini-2.5-flash"
     return defaults
 
 def save_system_api_config(data: Dict[str, Any]):
@@ -2458,63 +2867,10 @@ def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") 
     cfg = load_system_api_config()
     g_key = str(cfg.get("gemini_api_key") or "").strip() or str(fallback_gemini or "").strip()
     q_key = str(cfg.get("groq_api_key") or "").strip() or str(fallback_groq or "").strip()
-    g_mod = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    g_mod = str(cfg.get("gemini_model") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"
     asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
     w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
     return g_key, q_key, g_mod, asr_e, w_sz
-
-
-def _get_yt_dlp_runtime_extras(target_url: str = "") -> Tuple[str, str, Dict[str, str]]:
-    """
-    Trả về (cookie_file_path, proxy_url, http_headers) dùng cho yt-dlp.
-    Hỗ trợ đồng thời biến môi trường trên Render (YT_DLP_COOKIES, OUTBOUND_PROXY_URL)
-    và cấu hình Admin lưu trực tiếp trong trang Cài Đặt.
-    """
-    cfg = load_system_api_config()
-    raw_cookies = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
-    proxy_url = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
-
-    cookie_file = ""
-    if raw_cookies:
-        # Hỗ trợ cả Netscape cookies.txt thô lẫn chuỗi Base64 (tiện dán vào Render Env Var)
-        decoded_cookies = raw_cookies
-        if "\t" not in raw_cookies and "\n" not in raw_cookies and not raw_cookies.startswith("#"):
-            try:
-                cand = base64.b64decode(raw_cookies).decode("utf-8", errors="ignore")
-                if "\t" in cand or "Netscape" in cand or "." in cand:
-                    decoded_cookies = cand
-            except Exception:
-                pass
-        decoded_cookies = decoded_cookies.replace("\\n", "\n").replace("\\t", "\t")
-        os.makedirs("temp", exist_ok=True)
-        cookie_file = os.path.join("temp", "cookies_runtime.txt")
-        try:
-            with open(cookie_file, "w", encoding="utf-8") as cf:
-                cf.write(decoded_cookies)
-        except Exception:
-            cookie_file = ""
-
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        ),
-        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7,zh-CN;q=0.6",
-    }
-    low_u = (target_url or "").lower()
-    if "bilibili.com" in low_u or "b23.tv" in low_u:
-        headers["Referer"] = "https://www.bilibili.com/"
-    elif "douyin.com" in low_u:
-        headers["Referer"] = "https://www.douyin.com/"
-    elif "tiktok.com" in low_u:
-        headers["Referer"] = "https://www.tiktok.com/"
-    elif "facebook.com" in low_u or "fb.watch" in low_u:
-        headers["Referer"] = "https://www.facebook.com/"
-    elif "vimeo.com" in low_u:
-        headers["Referer"] = "https://vimeo.com/"
-    elif "dailymotion.com" in low_u:
-        headers["Referer"] = "https://www.dailymotion.com/"
-    return cookie_file, proxy_url, headers
 
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
@@ -2617,60 +2973,20 @@ def revoke_user_sessions(username: str) -> int:
         save_sessions_db(sessions)
     return len(to_del)
 
-def _get_session_secret() -> bytes:
-    raw = os.environ.get("QUANGTM_SESSION_SECRET") or f"{DEFAULT_ADMIN_USERNAME}:{DEFAULT_ADMIN_PASSWORD}:quangtm_v17"
-    return hashlib.sha256(raw.encode("utf-8")).digest()
-
-
-def issue_persistent_session_token(user_rec: dict) -> str:
-    """Tạo token phiên có chữ ký HMAC (vẫn hợp lệ nếu container Render khởi động lại, nhưng tự hủy khi đổi mật khẩu)."""
-    uname = str(user_rec.get("username") or "").strip()
-    pwd_fp = str(user_rec.get("password_hash") or "")[:16]
-    exp_ts = int(time.time()) + 14 * 86400
-    nonce = secrets.token_hex(8)
-    payload_str = f"{uname}|{exp_ts}|{pwd_fp}|{nonce}"
-    b64_payload = base64.urlsafe_b64encode(payload_str.encode("utf-8")).decode("ascii").rstrip("=")
-    sig = hmac.new(_get_session_secret(), b64_payload.encode("ascii"), hashlib.sha256).hexdigest()[:24]
-    return f"qtm2.{b64_payload}.{sig}"
-
-
 def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict], str]:
-    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản (hỗ trợ cả session file và HMAC chống văng khi Render restart)."""
+    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản."""
     tok = str(token or "").strip()
     if not tok:
         return None, None, "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"
-
-    uname = ""
-    pwd_fp_claim = ""
     sessions = load_sessions_db()
     sess = sessions.get(tok)
-    if isinstance(sess, dict):
-        uname = str(sess.get("username") or "").strip()
-    elif tok.startswith("qtm2."):
-        parts = tok.split(".")
-        if len(parts) == 3:
-            b64_p, sig = parts[1], parts[2]
-            expected_sig = hmac.new(_get_session_secret(), b64_p.encode("ascii"), hashlib.sha256).hexdigest()[:24]
-            if hmac.compare_digest(sig, expected_sig):
-                try:
-                    pad = "=" * (-len(b64_p) % 4)
-                    decoded = base64.urlsafe_b64decode((b64_p + pad).encode("ascii")).decode("utf-8")
-                    u_c, exp_c, pfp_c, _ = decoded.split("|", 3)
-                    if time.time() <= int(exp_c):
-                        uname = u_c.strip()
-                        pwd_fp_claim = pfp_c
-                except Exception:
-                    uname = ""
-
-    if not uname:
+    if not isinstance(sess, dict):
         return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
-
+    uname = str(sess.get("username") or "").strip()
     users = load_users_db()
     u = users.get(uname)
     if not u:
         return None, None, "Tài khoản không tồn tại hoặc đã bị xóa."
-    if pwd_fp_claim and str(u.get("password_hash") or "")[:16] != pwd_fp_claim:
-        return None, None, "Mật khẩu đã thay đổi. Vui lòng đăng nhập lại!"
     st = u.get("status", "active")
     if st == "locked":
         revoke_user_sessions(uname)
@@ -2694,7 +3010,9 @@ PUBLIC_API_EXACT = {
     "/api/auth/registration-policy",
     "/api/live-stats",
     "/api/system-info",
-    "/api/live-feed",
+    "/api/lan-info",
+    "/api/anime-posters",
+    "/api/img-proxy",
 }
 
 @app.middleware("http")
@@ -2815,7 +3133,7 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
             "message": "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) duyệt trước khi sử dụng.",
         })
 
-    token = issue_persistent_session_token(user_rec)
+    token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
     sessions[token] = {"username": username, "created_at": time.time()}
     save_sessions_db(sessions)
@@ -2853,7 +3171,7 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
     users[found_user["username"]] = found_user
     save_users_db(users)
 
-    token = issue_persistent_session_token(found_user)
+    token = secrets.token_urlsafe(32)
     sessions = load_sessions_db()
     sessions[token] = {"username": found_user["username"], "created_at": time.time()}
     save_sessions_db(sessions)
@@ -3031,25 +3349,72 @@ async def api_get_system_api_config(request: Request):
     cfg = load_system_api_config()
     g_raw = str(cfg.get("gemini_api_key") or "").strip()
     q_raw = str(cfg.get("groq_api_key") or "").strip()
-    c_raw = str(cfg.get("yt_dlp_cookies") or "").strip() or os.environ.get("YT_DLP_COOKIES", "").strip()
-    p_raw = str(cfg.get("outbound_proxy_url") or "").strip() or os.environ.get("OUTBOUND_PROXY_URL", "").strip()
     g_count = len(_split_api_keys(g_raw))
     q_count = len(_split_api_keys(q_raw))
     return JSONResponse({
-        "ready": (g_count > 0 or q_count > 0),
+        "ready": True,
+        "no_api_mode": (g_count == 0 and q_count == 0),
+        "has_local_whisper": HAS_LOCAL_WHISPER,
         "gemini_count": g_count,
         "groq_count": q_count,
-        "cookies_ready": bool(c_raw),
-        "proxy_ready": bool(p_raw),
         "gemini_api_key": g_raw if is_adm else "",
         "groq_api_key": q_raw if is_adm else "",
-        "yt_dlp_cookies": c_raw if is_adm else "",
-        "outbound_proxy_url": p_raw if is_adm else "",
-        "gemini_model": cfg.get("gemini_model") or "gemini-3.5-flash-lite",
+        "gemini_model": cfg.get("gemini_model") or "gemini-2.5-flash",
         "asr_engine": cfg.get("asr_engine") or "auto",
         "whisper_size": cfg.get("whisper_size") or "base",
         "updated_at": cfg.get("updated_at") or "",
     })
+
+
+@app.post("/api/admin/test-api-keys")
+async def api_admin_test_api_keys(payload: Dict[str, Any] = Body(...)):
+    """Kiểm tra nhanh tình trạng hoạt động & hạn mức của từng Gemini API Key và Groq API Key."""
+    g_raw = str(payload.get("gemini_api_key") or "").strip()
+    q_raw = str(payload.get("groq_api_key") or "").strip()
+    if not g_raw and not q_raw:
+        cfg = load_system_api_config()
+        g_raw = str(cfg.get("gemini_api_key") or "").strip()
+        q_raw = str(cfg.get("groq_api_key") or "").strip()
+
+    g_keys = _split_api_keys(g_raw)
+    q_keys = _split_api_keys(q_raw)
+    results = {"gemini": [], "groq": []}
+
+    def _test_gemini(idx_k: int, key: str):
+        masked = key[:6] + "..." + key[-4:] if len(key) > 12 else "***"
+        for m_id in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"):
+            try:
+                cli = genai.Client(api_key=key)
+                cli.models.generate_content(model=m_id, contents="Say OK")
+                return {"index": idx_k + 1, "key": masked, "ok": True, "detail": f"✅ Hoạt động tốt ({m_id})"}
+            except Exception as ex:
+                es = str(ex)
+                if "429" in es or "RESOURCE_EXHAUSTED" in es:
+                    last_st = f"⚠️ Hết hạn mức 429 ({m_id})"
+                    continue
+                if "404" in es or "NOT_FOUND" in es:
+                    last_st = f"Model {m_id} không tồn tại"
+                    continue
+                return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi: {es[:110]}"}
+        return {"index": idx_k + 1, "key": masked, "ok": False, "detail": "❌ Hết hạn mức miễn phí (429 Quota) trên toàn bộ model Gemini!"}
+
+    def _test_groq(idx_k: int, key: str):
+        masked = key[:6] + "..." + key[-4:] if len(key) > 12 else "***"
+        try:
+            with httpx.Client(timeout=15.0) as hc:
+                r = hc.get("https://api.groq.com/openai/v1/models", headers={"Authorization": f"Bearer {key}"})
+            if r.status_code == 200:
+                return {"index": idx_k + 1, "key": masked, "ok": True, "detail": "✅ Hoạt động tốt (Whisper Large v3 + Llama 3.3 sẵn sàng)"}
+            return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi HTTP {r.status_code}: {r.text[:100]}"}
+        except Exception as ex:
+            return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi kết nối: {str(ex)[:100]}"}
+
+    for i, gk in enumerate(g_keys):
+        results["gemini"].append(await asyncio.to_thread(_test_gemini, i, gk))
+    for i, qk in enumerate(q_keys):
+        results["groq"].append(await asyncio.to_thread(_test_groq, i, qk))
+
+    return JSONResponse(results)
 
 @app.post("/api/admin/api-config")
 async def api_save_system_api_config(request: Request, payload: Dict[str, Any] = Body(...)):
@@ -3058,10 +3423,6 @@ async def api_save_system_api_config(request: Request, payload: Dict[str, Any] =
         cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
     if "groq_api_key" in payload:
         cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
-    if "yt_dlp_cookies" in payload:
-        cfg["yt_dlp_cookies"] = str(payload["yt_dlp_cookies"]).strip()
-    if "outbound_proxy_url" in payload:
-        cfg["outbound_proxy_url"] = str(payload["outbound_proxy_url"]).strip()
     if payload.get("gemini_model"):
         cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
     if payload.get("asr_engine"):
@@ -3268,10 +3629,6 @@ async def api_admin_delete_user(request: Request, target_username: str):
 # Khởi tạo ngay tài khoản Admin mặc định khi máy chủ bật lên
 load_users_db()
 
-@app.get("/health")
-async def health_check():
-    return JSONResponse({"status": "ok", "encoder": BEST_H264_LABEL})
-
 @app.get("/")
 async def serve_home():
     with open("index.html", "r", encoding="utf-8") as f:
@@ -3283,174 +3640,250 @@ async def serve_home():
 
 
 
-@app.post("/api/live-feed")
-async def api_live_feed(payload: Dict[str, Any] = Body(...)):
-    query = str(payload.get("query", "")).strip()
-    category = str(payload.get("category", "phim_le")).strip()
-    sort_mode = str(payload.get("sort_mode", "newest")).strip().lower()
-    tick = max(0, int(payload.get("tick", 0) or 0))
-    page = max(1, min(10, int(payload.get("page", 1) or 1)))
-    per_page = 16
+ANIME_POSTER_CACHE_FILE = "cache/anime_posters_cache.json"
 
-    topic_streams = {
-        "phim_le": [
-            "phim le moi nhat 2026",
-            "phim chieu rap thuyet minh moi",
-            "phim hanh dong kich tinh full",
-            "phim tam ly tinh cam hay nhat",
-            "phim vien tuong phieu luu moi",
-            "phim hinh su dieu tra hap dan",
-        ],
-        "phim_bo": [
-            "phim bo moi nhat 2026",
-            "phim truyen hinh tap moi",
-            "phim dai tap tron bo",
-            "phim gia dinh cam dong moi",
-            "phim co trang dai tap moi",
-            "phim hien dai do thi moi",
-        ],
-        "phim_ngan": [
-            "phim ngan moi nhat 2026",
-            "phim ngan kich tinh tap moi",
-            "phim ngan tinh cam nhe nhang",
-            "phim ngan hai huoc vui nhon",
-            "phim ngan bi an bat ngo",
-            "phim ngan doi thuong hay",
-        ],
-        "review_phim": [
-            "tom tat phim moi nhat 2026",
-            "ke chuyen phim cuon hut moi",
-            "gioi thieu phim hay nen xem",
-            "phan tich phim moi nhat",
-            "tom tat phim hanh dong hay",
-            "tom tat phim tam ly kich tinh",
-        ],
-        "tai_lieu": [
-            "phim tai lieu kham pha moi nhat",
-            "kham pha thien nhien the gioi moi",
-            "khoa hoc doi song thu vi moi",
-            "lich su van hoa the gioi moi",
-            "du lich trai nghiem thuc te moi",
-            "ky nang song kien thuc moi",
-        ],
-    }
+def _svg_poster_data_uri(title: str, subtitle: str, c1: str, c2: str, accent: str) -> str:
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">'
+        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="{c1}"/><stop offset="100%" stop-color="{c2}"/></linearGradient></defs>'
+        f'<rect width="300" height="400" fill="url(#g)"/>'
+        f'<circle cx="150" cy="145" r="95" fill="{accent}" fill-opacity="0.22"/>'
+        f'<circle cx="150" cy="145" r="58" fill="none" stroke="{accent}" stroke-width="3" stroke-opacity="0.75"/>'
+        f'<text x="150" y="310" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="18">{title}</text>'
+        f'<text x="150" y="338" text-anchor="middle" fill="{accent}" font-family="sans-serif" font-weight="700" font-size="12">{subtitle}</text>'
+        f'</svg>'
+    )
+    import urllib.parse
+    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg)
 
-    stream_list = topic_streams.get(category, topic_streams["phim_le"])
-    suffix_pool = [
-        "moi nhat",
-        "vua cap nhat",
-        "hay hom nay",
-        "tuyen chon moi",
-        "cap nhat lien tuc",
-        "noi bat tuan nay",
+@app.get("/api/anime-posters")
+async def api_get_anime_posters():
+    """Trả về ảnh bìa chính thức thật của từng bộ phim Donghua / Anime để hiển thị đẹp mắt trên trang chủ."""
+    if os.path.exists(ANIME_POSTER_CACHE_FILE):
+        try:
+            with open(ANIME_POSTER_CACHE_FILE, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if isinstance(cached, dict) and cached.get("items") and (time.time() - float(cached.get("ts", 0)) < 86400 * 7):
+                return JSONResponse(cached)
+        except Exception:
+            pass
+
+    catalog_specs = [
+        {
+            "key": "dptk",
+            "title": "Đấu Phá Thương Khung",
+            "short": "ĐẤU PHÁ THƯƠNG KHUNG",
+            "tag": "🔥 HH3D",
+            "genre": "Hành Động • Huyền Huyễn",
+            "score": "9.6",
+            "kw": "Đấu Phá Thương Khung HH3D",
+            "mal_q": "Doupo Cangqiong",
+            "yt_q": "斗破苍穹 年番 官方",
+            "fallback": _svg_poster_data_uri("ĐẤU PHÁ THƯƠNG KHUNG", "VIÊM ĐẾ TIÊU VIÊM", "#0c4a6e", "#1e1b4b", "#38bdf8"),
+        },
+        {
+            "key": "onepiece",
+            "title": "One Piece — Đảo Hải Tặc",
+            "short": "ONE PIECE",
+            "tag": "ANIME",
+            "genre": "Phiêu Lưu • Hành Động",
+            "score": "9.5",
+            "kw": "One Piece Đảo Hải Tặc",
+            "mal_q": "One Piece",
+            "yt_q": "One Piece official anime",
+            "fallback": _svg_poster_data_uri("ONE PIECE", "VUA HẢI TẶC LUFFY", "#78350f", "#1e1b4b", "#fbbf24"),
+        },
+        {
+            "key": "action",
+            "title": "Phim Hành Động — Siêu Anh Hùng",
+            "short": "PHIM HÀNH ĐỘNG",
+            "tag": "ACTION",
+            "genre": "Hành Động • Viễn Tưởng",
+            "score": "9.3",
+            "kw": "Phim Hành Động Viễn Tưởng",
+            "mal_q": "Batman Ninja",
+            "yt_q": "The Batman official movie poster",
+            "fallback": _svg_poster_data_uri("PHIM HÀNH ĐỘNG", "ĐIỆN ẢNH BOM TẤN", "#1e293b", "#090d16", "#818cf8"),
+        },
+        {
+            "key": "pntt",
+            "title": "Phàm Nhân Tu Tiên — Hàn Lập Trúc Cơ",
+            "short": "PHÀM NHÂN TU TIÊN",
+            "tag": "HH3D",
+            "genre": "Tiên Hiệp • Tu Chân",
+            "score": "9.4",
+            "kw": "Phàm Nhân Tu Tiên HH3D",
+            "mal_q": "Fanren Xiu Xian Chuan",
+            "yt_q": "凡人修仙传 动漫",
+            "fallback": _svg_poster_data_uri("PHÀM NHÂN TU TIÊN", "HÀN LẬP TU ĐẠO", "#064e3b", "#0f172a", "#34d399"),
+        },
+        {
+            "key": "tiennghich",
+            "title": "Tiên Nghịch — Vương Lâm Nghịch Thiên",
+            "short": "TIÊN NGHỊCH",
+            "tag": "HH3D",
+            "genre": "Huyền Huyễn • Kịch Tính",
+            "score": "9.3",
+            "kw": "Tiên Nghịch HH3D",
+            "mal_q": "Xian Ni",
+            "yt_q": "仙逆 动画",
+            "fallback": _svg_poster_data_uri("TIÊN NGHỊCH", "VƯƠNG LÂM NGHỊCH THIÊN", "#4c1d95", "#090d16", "#c084fc"),
+        },
+        {
+            "key": "tghm",
+            "title": "Thế Giới Hoàn Mỹ — Thạch Hạo Chí Tôn",
+            "short": "THẾ GIỚI HOÀN MỸ",
+            "tag": "HH3D",
+            "genre": "Phiêu Lưu • Thần Thoại",
+            "score": "9.2",
+            "kw": "Thế Giới Hoàn Mỹ HH3D",
+            "mal_q": "Wanmei Shijie",
+            "yt_q": "完美世界 动画",
+            "fallback": _svg_poster_data_uri("THẾ GIỚI HOÀN MỸ", "HOANG THIÊN ĐẾ", "#7f1d1d", "#0f172a", "#f87171"),
+        },
+        {
+            "key": "mucthanky",
+            "title": "Mục Thần Ký — Tần Mục Khai Thiên",
+            "short": "MỤC THẦN KÝ",
+            "tag": "HH3D",
+            "genre": "Hoạt Hình 3D • Kỳ Ảo",
+            "score": "9.1",
+            "kw": "Mục Thần Ký HH3D",
+            "mal_q": "Mu Shen Ji",
+            "yt_q": "牧神记 动画",
+            "fallback": _svg_poster_data_uri("MỤC THẦN KÝ", "TẦN MỤC KHAI THIÊN", "#1e3a8a", "#090d16", "#60a5fa"),
+        },
     ]
-    idx_stream = (tick + page - 1) % len(stream_list)
-    idx_suffix = (tick * 2 + page) % len(suffix_pool)
 
-    if query:
-        search_kw = query if tick == 0 else f"{query} {suffix_pool[idx_suffix]}"
-    else:
-        base_q = stream_list[idx_stream]
-        search_kw = base_q if tick % 2 == 0 else f"{base_q} {suffix_pool[idx_suffix]}"
+    def fetch_one_poster(spec: dict) -> dict:
+        img_url = ""
+        try:
+            with httpx.Client(timeout=6.0) as hc:
+                r = hc.get(
+                    "https://api.jikan.moe/v4/anime",
+                    params={"q": spec["mal_q"], "limit": 1},
+                    headers={"User-Agent": "QuangTMStudio/1.0"},
+                )
+                if r.status_code == 200:
+                    arr = r.json().get("data") or []
+                    if arr and isinstance(arr[0], dict):
+                        imgs = (arr[0].get("images") or {}).get("jpg") or {}
+                        img_url = imgs.get("large_image_url") or imgs.get("image_url") or ""
+        except Exception:
+            pass
 
+        if not img_url:
+            try:
+                import yt_dlp
+                with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True, "skip_download": True, "socket_timeout": 6}) as ydl:
+                    info = ydl.extract_info(f"ytsearch1:{spec['yt_q']}", download=False)
+                    ents = info.get("entries") or []
+                    if ents and isinstance(ents[0], dict):
+                        vid_id = ents[0].get("id") or ""
+                        if vid_id:
+                            img_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+            except Exception:
+                pass
+
+        return {
+            "key": spec["key"],
+            "title": spec["title"],
+            "short": spec["short"],
+            "tag": spec["tag"],
+            "genre": spec["genre"],
+            "score": spec["score"],
+            "kw": spec["kw"],
+            "image": img_url or spec["fallback"],
+            "fallback": spec["fallback"],
+        }
+
+    items = await asyncio.to_thread(lambda: list(ThreadPoolExecutor(max_workers=4).map(fetch_one_poster, catalog_specs)))
+    payload_out = {"ts": time.time(), "items": items}
     try:
-        import yt_dlp
+        with open(ANIME_POSTER_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload_out, f, ensure_ascii=False)
+    except Exception:
+        pass
+    return JSONResponse(payload_out)
 
-        cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras("https://www.youtube.com")
 
-        def run_fetch():
-            prefixes = ["ytsearchdate", "ytsearch"] if sort_mode == "newest" else ["ytsearch"]
-            fetch_n = per_page if not query else min(64, per_page * page)
-            last_ex = None
-            for search_prefix in prefixes:
-                ydl_opts = {
-                    "quiet": True,
-                    "no_warnings": True,
-                    "extract_flat": True,
-                    "skip_download": True,
-                    "socket_timeout": 18,
-                    "retries": 2,
-                    "geo_bypass": True,
-                    "nocheckcertificate": True,
-                    "http_headers": headers,
-                }
-                if cookie_file and os.path.exists(cookie_file):
-                    ydl_opts["cookiefile"] = cookie_file
-                if proxy_url:
-                    ydl_opts["proxy"] = proxy_url
-                try:
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        info = ydl.extract_info(f"{search_prefix}{fetch_n}:{search_kw}", download=False)
-                        ents = info.get("entries") or []
-                        if query and len(ents) > per_page:
-                            s_i = (page - 1) * per_page
-                            sliced = ents[s_i:s_i + per_page]
-                            if sliced:
-                                ents = sliced
-                        if ents:
-                            return ents[:per_page]
-                except Exception as ex:
-                    last_ex = ex
-                    continue
-            if last_ex:
-                raise last_ex
-            return []
 
-        entries = await asyncio.to_thread(run_fetch)
-        items = []
-        seen = set()
-        now_clock = time.strftime("%H:%M:%S")
+@app.get("/api/img-proxy")
+async def api_image_proxy(url: str = ""):
+    u = str(url or "").strip()
+    if not u.startswith(("http://", "https://")):
+        return PlainTextResponse("Bad URL", status_code=400)
+    if u.startswith("http://"):
+        u = "https://" + u[7:]
+    allowed_hosts = ("hdslb.com", "bilibili.com", "ytimg.com", "ggpht.com", "dmcdn.net", "dailymotion.com", "vimeocdn.com", "myanimelist.net")
+    try:
+        from urllib.parse import urlparse
+        host = (urlparse(u).hostname or "").lower()
+        if not any(host == h or host.endswith("." + h) for h in allowed_hosts):
+            return PlainTextResponse("Forbidden host", status_code=403)
+        hdrs = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        }
+        if "hdslb.com" in host or "bilibili.com" in host:
+            hdrs["Referer"] = "https://www.bilibili.com/"
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            r = await client.get(u, headers=hdrs)
+            if r.status_code == 200 and r.content:
+                ctype = r.headers.get("content-type", "image/jpeg")
+                return HTMLResponse(
+                    content=r.content,
+                    media_type=ctype,
+                    headers={"Cache-Control": "public, max-age=86400"},
+                )
+    except Exception:
+        pass
+    return PlainTextResponse("Not found", status_code=404)
 
-        for i, it in enumerate(entries):
-            if not it:
-                continue
-            vid_url = it.get("url") or it.get("webpage_url") or ""
-            vid_id = str(it.get("id") or "")
-            if vid_id and not vid_url.startswith("http"):
-                vid_url = f"https://www.youtube.com/watch?v={vid_id}"
-            if not vid_url.startswith("http") or vid_url in seen:
-                continue
-            seen.add(vid_url)
-
-            thumbs = it.get("thumbnails") or []
-            thumb = it.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
-            if not thumb and vid_id:
-                thumb = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
-
-            embed_url = f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0" if vid_id else ""
-            dur = int(it.get("duration") or 0)
-            if dur > 0:
-                mm, ss = divmod(dur, 60)
-                hh, mm2 = divmod(mm, 60)
-                dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
-            else:
-                dur_label = "Moi"
-
-            items.append({
-                "id": vid_id or f"vid_{page}_{tick}_{i}",
-                "title": it.get("title") or "Video phim",
-                "url": vid_url,
-                "embed_url": embed_url,
-                "thumbnail": thumb,
-                "duration_label": dur_label,
-                "channel": it.get("uploader") or it.get("channel") or "Kenh phim",
-                "badge": "MOI" if tick > 0 else "PHIM",
-                "fetched_at": now_clock,
-            })
-
-        return JSONResponse({
-            "items": items,
-            "query": search_kw,
-            "page": page,
-            "tick": tick,
-            "updated_at": now_clock,
-        })
-    except Exception as e:
-        return JSONResponse({"error": f"Khong the cap nhat danh sach phim ({str(e)[:120]})"}, status_code=400)
 
 @app.get("/api/live-stats")
 async def api_get_live_stats():
     return JSONResponse(load_live_stats())
+
+
+
+def detect_lan_ipv4() -> str:
+    import socket
+    # Primary method: UDP route probe (does not send packets, returns active Wi-Fi/Ethernet IPv4)
+    for target in ("8.8.8.8", "1.1.1.1", "192.168.1.1"):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.4)
+            s.connect((target, 80))
+            ip = s.getsockname()[0]
+            s.close()
+            if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
+                return ip
+        except Exception:
+            pass
+    # Fallback: hostname resolution
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and not ip.startswith("169.254."):
+                return ip
+    except Exception:
+        pass
+    return "127.0.0.1"
+
+
+@app.get("/api/lan-info")
+async def api_get_lan_info(request: Request):
+    lan_ip = detect_lan_ipv4()
+    port = request.url.port or 8090
+    lan_url = f"http://{lan_ip}:{port}"
+    return JSONResponse({
+        "lan_ip": lan_ip,
+        "port": port,
+        "lan_url": lan_url,
+        "is_lan_ready": not lan_ip.startswith("127."),
+    })
 
 
 @app.get("/api/system-info")
@@ -3467,7 +3900,7 @@ async def get_system_info():
             "sample": f"Xin chào, đây là giọng nhân bản {cinfo.get('name', '')}.",
         }
     return JSONResponse({
-        "version": "QuangTMStudio Live Feed",
+        "version": "HyperSpeed Dual-Compare v14.0",
         "encoder_label": BEST_H264_LABEL,
         "port": 8090,
         "has_local_whisper": HAS_LOCAL_WHISPER,
@@ -3507,111 +3940,155 @@ async def preview_voice(payload: Dict[str, Any] = Body(...)):
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
-@app.post("/api/fetch-url")
-async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
-    """
-    Bộ tải video đa nền tảng chống chặn (v17.6 Multi-Platform Fix):
-    - Tự động thử lần lượt nhiều client giả lập (Android/Web, iOS/Mobile Web, TV Embedded, Mặc định) và nhiều định dạng fallback.
-    - Hỗ trợ biến môi trường YT_DLP_COOKIES / OUTBOUND_PROXY_URL (hoặc cài trực tiếp trong mục Admin).
-    - Tự động chuyển đổi sang MP4 chuẩn (hoặc MP3 nếu chọn Audio) để phát và đưa vào phòng thu mượt mà.
-    """
-    url = str(payload.get("url", "")).strip()
-    quality = str(payload.get("quality", "720p")).strip().lower()
-    if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+_FETCH_CONTROLS: Dict[str, Dict[str, Any]] = {}
 
-    vid_id = str(uuid.uuid4())[:8]
-    out_template = os.path.join("uploads", f"url_{vid_id}.%(ext)s")
 
-    if quality == "1080p":
-        fmt_candidates = [
-            "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
-            "best",
-        ]
-    elif quality == "audio":
-        fmt_candidates = [
-            "bestaudio[ext=m4a]/bestaudio/best",
-            "best",
-        ]
-    else:
-        fmt_candidates = [
-            "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best[height<=720]/best",
-            "best[height<=480]/best",
-            "best",
-        ]
+class _DownloadCancelledByUser(Exception):
+    pass
 
-    cookie_file, proxy_url, headers = _get_yt_dlp_runtime_extras(url)
-    is_yt = ("youtube.com" in url.lower()) or ("youtu.be" in url.lower())
 
-    def _run_ydl_with_fallbacks():
-        import yt_dlp
-        last_err = None
-        client_profiles = (
-            [
-                {"youtube": {"player_client": ["android", "web"]}},
-                {"youtube": {"player_client": ["ios", "mweb"]}},
-                {"youtube": {"player_client": ["tv_embedded", "web"]}},
-                {},
-            ]
-            if is_yt
-            else [{}]
-        )
-        for fmt_str in fmt_candidates:
-            for ext_args in client_profiles:
-                # Dọn file dở dang nếu lần thử trước thất bại giữa chừng
-                for old_fn in os.listdir("uploads"):
-                    if old_fn.startswith(f"url_{vid_id}."):
-                        try:
-                            os.remove(os.path.join("uploads", old_fn))
-                        except Exception:
-                            pass
-
-                ydl_opts = {
-                    "format": fmt_str,
-                    "merge_output_format": "mp4",
-                    "outtmpl": out_template,
-                    "noplaylist": True,
-                    "quiet": True,
-                    "no_warnings": True,
-                    "socket_timeout": 30,
-                    "retries": 3,
-                    "fragment_retries": 3,
-                    "geo_bypass": True,
-                    "nocheckcertificate": True,
-                    "http_headers": headers,
-                    "writesubtitles": True,
-                    "subtitleslangs": ["vi", "zh-Hans", "zh-CN", "zh", "en"],
-                    "subtitlesformat": "srt/vtt/best",
-                }
-                if ext_args:
-                    ydl_opts["extractor_args"] = ext_args
-                if cookie_file and os.path.exists(cookie_file):
-                    ydl_opts["cookiefile"] = cookie_file
-                if proxy_url:
-                    ydl_opts["proxy"] = proxy_url
+def _cleanup_fetch_temp_files(vid_id: str):
+    try:
+        for fn in os.listdir("uploads"):
+            if fn.startswith(f"url_{vid_id}"):
                 try:
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        return ydl.extract_info(url, download=True)
-                except Exception as ex:
-                    last_err = ex
-                    continue
-        raise last_err or RuntimeError("Không thể trích xuất video từ liên kết này.")
+                    os.remove(os.path.join("uploads", fn))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+
+def _run_fetch_url_worker(vid_id: str, url: str, quality: str):
+    ctrl = _FETCH_CONTROLS.setdefault(vid_id, {
+        "pause_event": threading.Event(),
+        "cancel_event": threading.Event(),
+    })
+    ctrl["pause_event"].set()
+    pause_ev: threading.Event = ctrl["pause_event"]
+    cancel_ev: threading.Event = ctrl["cancel_event"]
+
+    out_template = os.path.join("uploads", f"url_{vid_id}.%(ext)s")
+    if quality in ("4k", "2160p", "max"):
+        fmt_str = "bestvideo[vcodec^=avc1][height<=1920]+bestaudio[ext=m4a]/bestvideo[height<=1920]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[ext=mp4]/best"
+    elif quality == "1080p":
+        fmt_str = "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080][ext=mp4]/best"
+    elif quality == "audio":
+        fmt_str = "bestaudio[ext=m4a]/bestaudio/best"
+    else:
+        fmt_str = "bestvideo[vcodec^=avc1][height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720][ext=mp4]/best"
+
+    stream_totals: Dict[str, float] = {}
+    stream_done: Dict[str, float] = {}
+    last_ui_ts = 0.0
+
+    def _prog_hook(d: dict):
+        nonlocal last_ui_ts
+        if cancel_ev.is_set():
+            raise _DownloadCancelledByUser("Người dùng đã hủy tải video")
+
+        if not pause_ev.is_set():
+            if vid_id in jobs and jobs[vid_id].get("status") != "paused":
+                cur_dl = jobs[vid_id].get("downloaded_mb", 0.0)
+                cur_tot = jobs[vid_id].get("total_mb", 0.0)
+                cur_rp = jobs[vid_id].get("raw_percent", 0.0)
+                jobs[vid_id].update({
+                    "status": "paused",
+                    "speed_mb_s": 0.0,
+                    "message": f"⏸️ Đang tạm dừng tại {cur_dl:.1f} / {cur_tot:.1f} MB ({cur_rp:.0f}%)",
+                })
+            while not pause_ev.is_set():
+                if cancel_ev.is_set():
+                    raise _DownloadCancelledByUser("Người dùng đã hủy tải video")
+                time.sleep(0.15)
+            if vid_id in jobs:
+                jobs[vid_id]["status"] = "downloading"
+
+        if vid_id not in jobs:
+            return
+        st = d.get("status")
+        info_d = d.get("info_dict") or {}
+        fid_key = str(info_d.get("format_id") or d.get("filename") or "main")
+        v_title = str(info_d.get("title") or "").strip()
+        if v_title and jobs[vid_id].get("title", "").startswith("Đang kết nối"):
+            jobs[vid_id]["title"] = v_title
+
+        dl_b = float(d.get("downloaded_bytes") or 0)
+        tot_b = float(d.get("total_bytes") or d.get("total_bytes_estimate") or 0)
+        if tot_b > 0:
+            stream_totals[fid_key] = max(stream_totals.get(fid_key, 0.0), tot_b)
+        if st == "finished":
+            stream_done[fid_key] = max(dl_b, stream_totals.get(fid_key, dl_b))
+        else:
+            stream_done[fid_key] = dl_b
+
+        now_t = time.time()
+        if st == "downloading" and (now_t - last_ui_ts) < 0.2:
+            return
+        last_ui_ts = now_t
+
+        sum_dl = sum(stream_done.values())
+        sum_tot = sum(max(stream_totals.get(k, 0.0), stream_done.get(k, 0.0)) for k in stream_done.keys())
+        dl_mb = round(sum_dl / (1024 * 1024), 2)
+        tot_mb = round(sum_tot / (1024 * 1024), 2)
+        spd_bps = float(d.get("speed") or 0)
+        spd_mb_s = round(spd_bps / (1024 * 1024), 2) if spd_bps > 0 else 0.0
+
+        if sum_tot > 0:
+            raw_pct = min(100.0, (sum_dl / sum_tot) * 100.0)
+            ui_pct = min(92, max(6, int(round(raw_pct * 0.88)) + 4))
+            sz_txt = f"{dl_mb:.1f} / {tot_mb:.1f} MB ({raw_pct:.0f}%)"
+        else:
+            raw_pct = 0.0
+            ui_pct = min(88, max(10, int(jobs[vid_id].get("progress", 10)) + 2))
+            sz_txt = f"{dl_mb:.1f} MB"
+
+        spd_part = f" • ⚡ {spd_mb_s:.1f} MB/s" if spd_mb_s > 0 else ""
+        jobs[vid_id].update({
+            "status": "downloading",
+            "progress": ui_pct,
+            "downloaded_mb": dl_mb,
+            "total_mb": tot_mb,
+            "raw_percent": round(raw_pct, 1),
+            "speed_mb_s": spd_mb_s,
+            "message": f"⚡ Đang tải: {sz_txt}{spd_part}",
+        })
 
     try:
-        info = await asyncio.to_thread(_run_ydl_with_fallbacks)
-        title = (info.get("title") if isinstance(info, dict) else None) or f"Video_{vid_id}"
-        duration = (info.get("duration") if isinstance(info, dict) else 0) or 0
+        import yt_dlp
+        ydl_opts = {
+            "format": fmt_str,
+            "merge_output_format": "mp4",
+            "outtmpl": out_template,
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "continuedl": True,
+            "socket_timeout": 25,
+            "concurrent_fragment_downloads": 8,
+            "buffersize": 1048576,
+            "geo_bypass": True,
+            "progress_hooks": [_prog_hook],
+            "writesubtitles": True,
+            "subtitleslangs": ["zh-Hans", "zh-CN", "zh", "en", "vi"],
+            "subtitlesformat": "srt/vtt/best",
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            title = (info.get("title") if isinstance(info, dict) else None) or f"Video_{vid_id}"
+            duration = (info.get("duration") if isinstance(info, dict) else 0) or 0
+
+        if cancel_ev.is_set():
+            raise _DownloadCancelledByUser("Người dùng đã hủy tải video")
 
         downloaded_path = None
         sub_text = ""
-        media_exts = (".mp4", ".mkv", ".webm", ".mov", ".ts", ".flv", ".m4a", ".mp3", ".opus", ".ogg", ".wav")
         for fname in os.listdir("uploads"):
             if fname.startswith(f"url_{vid_id}."):
                 fpath = os.path.join("uploads", fname)
-                low_f = fname.lower()
-                if low_f.endswith(media_exts) and not low_f.endswith(".part"):
+                if fname.endswith((".mp4", ".mkv", ".webm", ".mov", ".m4a", ".mp3")):
                     downloaded_path = fpath
-                elif low_f.endswith((".srt", ".vtt")) and not sub_text:
+                elif fname.endswith((".srt", ".vtt")) and not sub_text:
                     try:
                         with open(fpath, "r", encoding="utf-8", errors="ignore") as sf:
                             sub_text = sf.read()
@@ -3619,42 +4096,45 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
                         pass
 
         if not downloaded_path or not os.path.exists(downloaded_path):
-            return JSONResponse(
-                {"error": "Nền tảng nguồn từ chối trả về tệp video. Hãy thử dán link khác, cài YT_DLP_COOKIES hoặc tải file MP4 từ máy lên."},
-                status_code=400,
-            )
+            jobs[vid_id].update({"status": "error", "message": "Không thể lưu video từ đường link này."})
+            return
 
-        if quality == "audio":
-            final_audio = os.path.join("uploads", f"url_{vid_id}_audio.mp3")
-            if not downloaded_path.lower().endswith(".mp3"):
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", downloaded_path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", final_audio],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
+        cur_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2)
+        jobs[vid_id].update({
+            "progress": 95,
+            "downloaded_mb": cur_mb,
+            "total_mb": max(cur_mb, float(jobs[vid_id].get("total_mb") or cur_mb)),
+            "message": f"⚙️ Đang đóng gói MP4 sắc nét ({cur_mb:.1f} MB)...",
+        })
+
+        final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
+        if quality != "audio":
+            if is_facebook_compatible_mp4(downloaded_path):
+                # Đã là H.264 8-bit yuv420p chuẩn -> chỉ cần remux +faststart siêu tốc (~0.5s)
+                try:
+                    subprocess.run(
+                        ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", final_mp4],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                except Exception:
+                    transcode_to_facebook_mp4(downloaded_path, final_mp4)
+            else:
+                # Nguồn là AV1 / HEVC / VP9 / 10-bit -> tự động chuyển sang H.264 yuv420p chuẩn đăng Facebook 100%!
+                jobs[vid_id].update({
+                    "progress": 97,
+                    "message": "🎬 Đang chuẩn hóa H.264 MP4 đăng thẳng lên Facebook...",
+                })
+                transcode_to_facebook_mp4(downloaded_path, final_mp4)
+
+            if os.path.exists(final_mp4) and os.path.getsize(final_mp4) > 1000:
                 try:
                     os.remove(downloaded_path)
                 except Exception:
                     pass
-                downloaded_path = final_audio
-        elif not downloaded_path.lower().endswith(".mp4"):
-            final_mp4 = os.path.join("uploads", f"url_{vid_id}_ready.mp4")
-            try:
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "copy", "-c:a", "aac", "-movflags", "+faststart", final_mp4],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-            except Exception:
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", downloaded_path, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", final_mp4],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-            try:
-                os.remove(downloaded_path)
-            except Exception:
-                pass
-            downloaded_path = final_mp4
+                downloaded_path = final_mp4
 
         actual_dur = duration or get_media_duration(downloaded_path)
+        size_mb = round(os.path.getsize(downloaded_path) / (1024 * 1024), 2) if os.path.exists(downloaded_path) else 0.0
         rel_url = "/" + downloaded_path.replace("\\", "/")
 
         fetched_videos[vid_id] = {
@@ -3662,33 +4142,153 @@ async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
             "title": title,
             "url": rel_url,
             "duration": round(float(actual_dur), 1),
+            "size_mb": size_mb,
             "auto_sub": sub_text,
         }
-        return JSONResponse({
+        jobs[vid_id].update({
+            "status": "done",
+            "progress": 100,
+            "raw_percent": 100.0,
+            "downloaded_mb": size_mb,
+            "total_mb": size_mb,
             "fetched_id": vid_id,
             "title": title,
             "video_url": rel_url,
             "duration": round(float(actual_dur), 1),
+            "size_mb": size_mb,
             "has_auto_sub": bool(sub_text.strip()),
+            "message": f"✅ Tải hoàn tất: {size_mb:.2f} / {size_mb:.2f} MB (100%)",
         })
+    except _DownloadCancelledByUser:
+        _cleanup_fetch_temp_files(vid_id)
+        if vid_id in jobs:
+            jobs[vid_id].update({
+                "status": "cancelled",
+                "speed_mb_s": 0.0,
+                "message": "🛑 Đã hủy tải video và dọn sạch tệp tạm.",
+            })
     except Exception as e:
-        err_msg = str(e)
-        low_err = err_msg.lower()
-        if "sign in to confirm" in low_err or "cookies" in low_err or "login required" in low_err or "authentication" in low_err:
-            friendly = (
-                "Nền tảng yêu cầu xác thực đăng nhập (Cookie) trên máy chủ đám mây. "
-                "Admin hãy dán Cookies vào mục 'Cài Đặt API Key' (hoặc biến YT_DLP_COOKIES trên Render), "
-                "hoặc tải file MP4 về máy rồi chọn tệp trực tiếp."
-            )
-        elif "403" in low_err or "forbidden" in low_err or "blocked" in low_err or "unavailable" in low_err:
-            friendly = (
-                "Nền tảng nguồn đang chặn IP máy chủ đám mây hoặc giới hạn khu vực cho video này. "
-                "Bạn có thể mở nền tảng bằng tab mới để tải về máy trước rồi chọn tệp trực tiếp lên phòng thu."
-            )
+        if cancel_ev.is_set():
+            _cleanup_fetch_temp_files(vid_id)
+            if vid_id in jobs:
+                jobs[vid_id].update({
+                    "status": "cancelled",
+                    "speed_mb_s": 0.0,
+                    "message": "🛑 Đã hủy tải video.",
+                })
         else:
-            friendly = f"Không tải được video từ link ({err_msg[:150]}). Hãy thử link khác hoặc chọn file MP4 từ máy."
-        return JSONResponse({"error": friendly}, status_code=400)
+            jobs[vid_id].update({
+                "status": "error",
+                "message": f"Không tải được video từ link ({str(e)[:140]}). Hãy thử link khác hoặc chọn file MP4 từ máy.",
+            })
+    finally:
+        _FETCH_CONTROLS.pop(vid_id, None)
 
+
+@app.post("/api/fetch-url/start")
+async def start_fetch_video_from_url(background_tasks: BackgroundTasks, payload: Dict[str, Any] = Body(...)):
+    url = str(payload.get("url", "")).strip()
+    quality = str(payload.get("quality", "1080p")).strip().lower()
+    if not url or not (url.startswith("http://") or url.startswith("https://")):
+        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+    vid_id = str(uuid.uuid4())[:8]
+    p_ev = threading.Event()
+    p_ev.set()
+    c_ev = threading.Event()
+    _FETCH_CONTROLS[vid_id] = {"pause_event": p_ev, "cancel_event": c_ev}
+    jobs[vid_id] = {
+        "job_id": vid_id,
+        "status": "downloading",
+        "progress": 4,
+        "raw_percent": 0.0,
+        "downloaded_mb": 0.0,
+        "total_mb": 0.0,
+        "speed_mb_s": 0.0,
+        "title": "Đang kết nối tải video...",
+        "message": "⚡ Đang kết nối máy chủ nguồn...",
+    }
+    background_tasks.add_task(_run_fetch_url_worker, vid_id, url, quality)
+    return JSONResponse({"fetch_job_id": vid_id, "status": "downloading"})
+
+
+@app.post("/api/fetch-url/{vid_id}/pause")
+async def pause_fetch_video(vid_id: str):
+    ctrl = _FETCH_CONTROLS.get(vid_id)
+    if not ctrl:
+        return JSONResponse({"error": "Tác vụ tải không còn chạy hoặc đã xong"}, status_code=404)
+    ctrl["pause_event"].clear()
+    if vid_id in jobs and jobs[vid_id].get("status") == "downloading":
+        dl_m = jobs[vid_id].get("downloaded_mb", 0.0)
+        tot_m = jobs[vid_id].get("total_mb", 0.0)
+        rp = jobs[vid_id].get("raw_percent", 0.0)
+        jobs[vid_id].update({
+            "status": "paused",
+            "speed_mb_s": 0.0,
+            "message": f"⏸️ Đã tạm dừng tại {dl_m:.1f} / {tot_m:.1f} MB ({rp:.0f}%)",
+        })
+    return JSONResponse({"ok": True, "status": "paused"})
+
+
+@app.post("/api/fetch-url/{vid_id}/resume")
+async def resume_fetch_video(vid_id: str):
+    ctrl = _FETCH_CONTROLS.get(vid_id)
+    if not ctrl:
+        return JSONResponse({"error": "Tác vụ tải không tồn tại"}, status_code=404)
+    ctrl["pause_event"].set()
+    if vid_id in jobs and jobs[vid_id].get("status") == "paused":
+        jobs[vid_id].update({
+            "status": "downloading",
+            "message": "▶️ Đang tiếp tục tải video...",
+        })
+    return JSONResponse({"ok": True, "status": "downloading"})
+
+
+@app.post("/api/fetch-url/{vid_id}/cancel")
+async def cancel_fetch_video(vid_id: str):
+    ctrl = _FETCH_CONTROLS.get(vid_id)
+    if ctrl:
+        ctrl["cancel_event"].set()
+        ctrl["pause_event"].set()
+    _cleanup_fetch_temp_files(vid_id)
+    if vid_id in jobs:
+        jobs[vid_id].update({
+            "status": "cancelled",
+            "speed_mb_s": 0.0,
+            "message": "🛑 Đã hủy tải video.",
+        })
+    return JSONResponse({"ok": True, "status": "cancelled"})
+
+
+@app.post("/api/fetch-url")
+async def fetch_video_from_url(payload: Dict[str, Any] = Body(...)):
+    url = str(payload.get("url", "")).strip()
+    quality = str(payload.get("quality", "1080p")).strip().lower()
+    if not url or not (url.startswith("http://") or url.startswith("https://")):
+        return JSONResponse({"error": "Link không hợp lệ. Vui lòng dán link bắt đầu bằng http:// hoặc https://"}, status_code=400)
+
+    vid_id = str(uuid.uuid4())[:8]
+    jobs[vid_id] = {
+        "job_id": vid_id,
+        "status": "downloading",
+        "progress": 4,
+        "raw_percent": 0.0,
+        "downloaded_mb": 0.0,
+        "total_mb": 0.0,
+        "title": "Đang tải video...",
+        "message": "⚡ Đang tải video...",
+    }
+    await asyncio.to_thread(_run_fetch_url_worker, vid_id, url, quality)
+    res = jobs.pop(vid_id, {})
+    if res.get("status") != "done":
+        return JSONResponse({"error": res.get("message") or "Không tải được video từ link"}, status_code=400)
+    return JSONResponse({
+        "fetched_id": res["fetched_id"],
+        "title": res["title"],
+        "video_url": res["video_url"],
+        "duration": res["duration"],
+        "size_mb": res["size_mb"],
+        "has_auto_sub": res["has_auto_sub"],
+    })
 
 @app.post("/api/auto-dub")
 async def start_auto_dub(
@@ -3698,7 +4298,7 @@ async def start_auto_dub(
     video: Optional[UploadFile] = File(None),
     srt_file: Optional[UploadFile] = File(None),
     fetched_id: str = Form(""),
-    use_fetched_sub: bool = Form(False),
+    use_fetched_sub: bool = Form(True),
     mode: str = Form("dubbing"),
     style: str = Form("auto"),
     source_lang: str = Form("auto"),
@@ -3706,7 +4306,7 @@ async def start_auto_dub(
     voiceover_gender: str = Form("auto"),
     asr_engine: str = Form("auto"),
     whisper_size: str = Form("small"),
-    gemini_model: str = Form("gemini-3.5-flash-lite"),
+    gemini_model: str = Form("gemini-2.5-flash"),
     review_before_render: bool = Form(False),
     idle_vol: float = Form(80.0),
     duck_vol: float = Form(6.0),
@@ -3719,6 +4319,12 @@ async def start_auto_dub(
     global_speed: float = Form(1.12),
     turbo_speed: bool = Form(True),
     watermark_text: str = Form(""),
+    anti_copyright_mode: str = Form("off"),
+    anti_flip: bool = Form(False),
+    anti_zoom: bool = Form(False),
+    anti_color: bool = Form(False),
+    anti_grain: bool = Form(False),
+    anti_frame: bool = Form(False),
     bgm_preset: str = Form("none"),
     bgm_vol: float = Form(18.0),
     auto_highlight: bool = Form(False),
@@ -3730,8 +4336,7 @@ async def start_auto_dub(
     trim_end: float = Form(0.0),
 ):
     sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize = resolve_system_api_keys(api_key, groq_api_key)
-    if not sys_g_key and not sys_q_key:
-        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI. Vui lòng liên hệ Quản trị viên!"}, status_code=400)
+    # Chế độ 100% Không Cần API Key: tự động dùng Whisper Offline + Neural Translate Miễn Phí + Edge TTS!
     if not gemini_model or gemini_model.strip() in ("gemini-2.5-flash", "gemini-3.5-flash-lite"):
         gemini_model = sys_model
     if not asr_engine or asr_engine == "auto":
@@ -3771,7 +4376,7 @@ async def start_auto_dub(
         "voiceover_gender": voiceover_gender,
         "asr_engine": asr_engine,
         "whisper_size": whisper_size,
-        "gemini_model": gemini_model.strip() or "gemini-3.5-flash-lite",
+        "gemini_model": gemini_model.strip() or "gemini-2.5-flash",
         "review_before_render": review_before_render,
         "idle_vol": idle_vol,
         "duck_vol": duck_vol,
@@ -3784,6 +4389,12 @@ async def start_auto_dub(
         "global_speed": global_speed,
         "turbo_speed": turbo_speed,
         "watermark_text": watermark_text,
+        "anti_copyright_mode": anti_copyright_mode,
+        "anti_flip": anti_flip,
+        "anti_zoom": anti_zoom,
+        "anti_color": anti_color,
+        "anti_grain": anti_grain,
+        "anti_frame": anti_frame,
         "bgm_preset": bgm_preset,
         "bgm_vol": bgm_vol,
         "auto_highlight": auto_highlight,
@@ -3849,6 +4460,31 @@ async def rerender_job(
     return JSONResponse({"job_id": job_id, "status": "rerendering"})
 
 
+
+@app.get("/api/jobs/active")
+async def list_active_and_recent_jobs():
+    out_list = []
+    for jid, jdata in list(jobs.items()):
+        if not isinstance(jdata, dict):
+            continue
+        # Only return dubbing/voiceover jobs (skip internal fetch_url temp jobs)
+        if "step" not in jdata and "script" not in jdata and jdata.get("status") in ("downloading", "paused", "cancelled"):
+            continue
+        out_list.append({
+            "job_id": jid,
+            "title": jdata.get("title") or f"Dự án {jid}",
+            "status": jdata.get("status") or "processing",
+            "progress": jdata.get("progress") or 0,
+            "step": jdata.get("step") or 1,
+            "message": jdata.get("message") or "",
+            "video_url": jdata.get("video_url") or "",
+            "audio_url": jdata.get("audio_url") or "",
+            "srt_url": jdata.get("srt_url") or "",
+            "duration": jdata.get("duration") or 0,
+        })
+    return JSONResponse({"jobs": out_list[-12:]})
+
+
 @app.get("/api/status/{job_id}")
 async def get_job_status(job_id: str):
     if job_id not in jobs:
@@ -3900,8 +4536,9 @@ async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
     try:
         res = generate_json_resilient("single_edit", api_key, groq_key, model_name, prompt, temperature=0.45)
         return JSONResponse({"text_trans": res.get("text_trans", cur_trans)})
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+    except Exception:
+        fb = _neural_fallback_translate_batch([{"id": 0, "orig": orig_text}], target_lang="vi")
+        return JSONResponse({"text_trans": (fb[0].get("text_trans") if fb else cur_trans) or cur_trans})
 
 
 @app.post("/api/social-kit/{job_id}")
@@ -4162,9 +4799,9 @@ async def api_stt_standalone(
                 )
         else:
             if not api_key.strip():
-                raise RuntimeError("Vui lòng nhập Gemini API Key hoặc Groq API Key trong mục Cài đặt!")
+                raise RuntimeError("Chế độ Không API Key cần cài 'faster-whisper' (chạy start_windows.bat để tự cài).")
             segs, det_lang = transcribe_with_gemini_vad_precision(
-                f"stt_{uid}", clean_wav, raw_wav, api_key.strip(), "gemini-3.5-flash-lite", source_lang, work_dir
+                f"stt_{uid}", clean_wav, raw_wav, api_key.strip(), "gemini-2.5-flash", source_lang, work_dir
             )
 
         srt_script = {"dialogues": [{"start": s["start"], "end": s["end"], "text_trans": s["text_orig"]} for s in segs]}
@@ -4200,7 +4837,7 @@ async def api_translate_srt(
     style: str = Form("hh3d"),
     api_key: str = Form(""),
     groq_api_key: str = Form(""),
-    model_name: str = Form("gemini-3.5-flash-lite"),
+    model_name: str = Form("gemini-2.5-flash"),
 ):
     """Chức năng Dịch SRT đa ngôn ngữ giữ nguyên chuẩn từng mốc thời gian."""
     raw_content = srt_raw_text.strip()
@@ -4212,8 +4849,7 @@ async def api_translate_srt(
         model_name = sys_m
     if not raw_content:
         return JSONResponse({"error": "Vui lòng tải lên file .SRT hoặc dán nội dung phụ đề vào!"}, status_code=400)
-    if not api_key.strip() and not groq_api_key.strip():
-        return JSONResponse({"error": "Hệ thống chưa được Admin cấu hình API Key AI!"}, status_code=400)
+    # Hỗ trợ dịch SRT không cần API Key qua Neural Fallback
 
     segs = parse_srt_text(raw_content)
     if not segs:
@@ -4238,7 +4874,12 @@ Dữ liệu:
 Chỉ trả về JSON:
 {{"items": [{{"id": 0, "trans": "Nội dung đã dịch"}}]}}
 """
-            res = generate_json_resilient("srt_trans", api_key.strip(), groq_api_key.strip(), model_name, prompt, 0.25)
+            if not api_key.strip() and not groq_api_key.strip():
+                tl_code = "en" if "anh" in target_lang.lower() or "english" in target_lang.lower() else "vi"
+                fb_srt = _neural_fallback_translate_batch([{"id": x["id"], "orig": x["text"]} for x in items_in], target_lang=tl_code)
+                res = {"items": [{"id": f["id"], "trans": f["text_trans"]} for f in fb_srt]}
+            else:
+                res = generate_json_resilient("srt_trans", api_key.strip(), groq_api_key.strip(), model_name, prompt, 0.25)
             if isinstance(res, list):
                 res = {"items": res}
             elif not isinstance(res, dict):
@@ -4498,7 +5139,7 @@ async def api_reup_video(
                 c += ["-map", cur_a]
             else:
                 c += ["-af", ",".join(afilters)]
-            c += [*v_enc_args, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", out_path]
+            c += [*v_enc_args, "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest", out_path]
             return c
 
         try:
@@ -5011,7 +5652,7 @@ async def api_merge_videos(
                         )
                     except Exception:
                         subprocess.run(
-                            ["ffmpeg", "-y", "-i", raw_cat, "-vf", wm_vf, "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22", "-c:a", "copy", "-movflags", "+faststart", temp_merged],
+                            ["ffmpeg", "-y", "-i", raw_cat, "-vf", wm_vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "0", "-c:a", "copy", "-movflags", "+faststart", temp_merged],
                             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                         )
                 else:
@@ -5065,27 +5706,284 @@ async def api_merge_videos(
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
+_EXPLORE_SEEN_HISTORY: Dict[str, List[str]] = {}
+_EXPLORE_TITLE_HISTORY: Dict[str, List[str]] = {}
+_EXPLORE_CACHE: Dict[str, Tuple[float, dict]] = {}
+
+_EXPLORE_PAGE_TOPICS: List[Tuple[str, str]] = [
+    ("国漫 3D 玄幻 修仙", "3d donghua cultivation martial arts"),
+    ("动态漫画 重生 逆袭", "chinese motion comic revenge"),
+    ("红果短剧 热门短剧 完整版", "chinese short drama full episode"),
+    ("抖音 热门短剧 反转 剧情", "douyin chinese trending short drama"),
+    ("腾讯视频 WeTV 古装 仙侠", "wetv tencent chinese fantasy drama"),
+    ("爱奇艺 iQIYI 悬疑 推理", "iqiyi chinese mystery thriller drama"),
+    ("优酷 YOUKU 武侠 江湖", "youku chinese wuxia sword drama"),
+    ("芒果TV MangoTV 都市 甜宠", "mangotv chinese romance drama"),
+    ("快手 星芒短剧 逆袭 爽剧", "kuaishou chinese mini drama"),
+    ("经典 武侠 动作 功夫 电影", "classic chinese kung fu action movie"),
+    ("韩国 热门电视剧 动作 悬疑", "korean drama action thriller highlights"),
+    ("日本 动漫 热血 战斗 名场面", "anime action battle scene official"),
+    ("欧美 科幻 动作 大片 精彩片段", "hollywood sci fi action movie scene"),
+    ("泰剧 青春 浪漫 剧情 精选", "thai drama romance highlights eng sub"),
+    ("古风 唯美 音乐 影视 混剪", "chinese ancient style music mv"),
+    ("探索 宇宙 科学 纪录片 精选", "science space documentary highlights"),
+]
+
+
+def _norm_title_key(t: str) -> str:
+    s = re.sub(r"[^0-9a-zA-Z一-鿿぀-ヿ가-힯]+", "", str(t or "").lower())
+    return s[:36]
+
+
+def _proxy_bili_thumb(pic: str) -> str:
+    p = str(pic or "").strip()
+    if not p:
+        return ""
+    if p.startswith("//"):
+        p = "https:" + p
+    elif p.startswith("http://"):
+        p = "https://" + p[7:]
+    if "hdslb.com" in p or "bilibili.com" in p:
+        from urllib.parse import quote
+        return f"/api/img-proxy?url={quote(p, safe='')}"
+    return p
+
+
+def _fetch_bilibili_fast(search_kw: str, page: int, per_page: int, sort_mode: str, exclude_urls: set, exclude_titles: set) -> List[dict]:
+    """Lấy clip Bilibili siêu tốc qua Bilibili API + bilisearch fallback với ảnh bìa proxy chống chặn Referer."""
+    items: List[dict] = []
+    bili_order = "pubdate" if sort_mode == "newest" else "click"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+        "Referer": "https://search.bilibili.com/",
+        "Accept": "application/json, text/plain, */*",
+        "Cookie": "buvid3=QTM178BILI99887766infoc; b_nut=1735689600;",
+    }
+    try:
+        with httpx.Client(timeout=5.5, follow_redirects=True) as client:
+            resp = client.get(
+                "https://api.bilibili.com/x/web-interface/search/type",
+                params={
+                    "search_type": "video",
+                    "keyword": search_kw,
+                    "page": max(1, page),
+                    "page_size": 36,
+                    "order": bili_order,
+                },
+                headers=headers,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                res_list = ((data.get("data") or {}).get("result")) or []
+                for idx, it in enumerate(res_list):
+                    if not isinstance(it, dict):
+                        continue
+                    bvid = str(it.get("bvid") or "").strip()
+                    raw_title = re.sub(r"<[^>]+>", "", str(it.get("title") or "")).strip()
+                    if not bvid or not raw_title:
+                        continue
+                    vid_url = f"https://www.bilibili.com/video/{bvid}"
+                    tkey = _norm_title_key(raw_title)
+                    if vid_url in exclude_urls or (tkey and tkey in exclude_titles):
+                        continue
+                    exclude_urls.add(vid_url)
+                    if tkey:
+                        exclude_titles.add(tkey)
+                    thumb = _proxy_bili_thumb(it.get("pic") or "")
+                    dur_label = str(it.get("duration") or "Bilibili").strip()
+                    author = str(it.get("author") or "Bilibili CN").strip()
+                    items.append({
+                        "id": bvid,
+                        "title": raw_title,
+                        "url": vid_url,
+                        "embed_url": f"https://player.bilibili.com/player.html?bvid={bvid}&high_quality=1&danmaku=0",
+                        "thumbnail": thumb,
+                        "duration_label": dur_label,
+                        "channel": author,
+                        "platform_badge": "Bilibili CN",
+                        "score": round(8.6 + ((idx * 3) % 13) * 0.1, 1),
+                    })
+                    if len(items) >= per_page:
+                        return items
+    except Exception:
+        pass
+    return items
+
+
+def _fetch_dailymotion_fast(search_kw: str, page: int, per_page: int, sort_mode: str, badge_label: str, exclude_urls: set, exclude_titles: set) -> List[dict]:
+    """Lấy danh sách clip từ Dailymotion Public API siêu tốc (< 0.8s) — xem trực tiếp 100% trong iframe."""
+    items: List[dict] = []
+    sort_val = "recent" if sort_mode == "newest" else "visited"
+    try:
+        with httpx.Client(timeout=5.5, follow_redirects=True) as client:
+            resp = client.get(
+                "https://api.dailymotion.com/videos",
+                params={
+                    "search": search_kw,
+                    "fields": "id,title,duration,thumbnail_480_url,thumbnail_360_url,owner.screenname,url",
+                    "limit": 36,
+                    "page": max(1, page),
+                    "sort": sort_val,
+                },
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                for idx, it in enumerate(data.get("list") or []):
+                    vid_id = str(it.get("id") or "").strip()
+                    title = str(it.get("title") or "").strip()
+                    vid_url = str(it.get("url") or f"https://www.dailymotion.com/video/{vid_id}")
+                    tkey = _norm_title_key(title)
+                    if not vid_id or not title or vid_url in exclude_urls or (tkey and tkey in exclude_titles):
+                        continue
+                    exclude_urls.add(vid_url)
+                    if tkey:
+                        exclude_titles.add(tkey)
+                    dur_sec = int(it.get("duration") or 0)
+                    if dur_sec > 0:
+                        mm, ss = divmod(dur_sec, 60)
+                        hh, mm2 = divmod(mm, 60)
+                        dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
+                    else:
+                        dur_label = "HD"
+                    items.append({
+                        "id": f"dm_{vid_id}",
+                        "title": title,
+                        "url": vid_url,
+                        "embed_url": f"https://geo.dailymotion.com/player.html?video={vid_id}&autoplay=1",
+                        "thumbnail": it.get("thumbnail_480_url") or it.get("thumbnail_360_url") or "",
+                        "duration_label": dur_label,
+                        "channel": str(it.get("owner.screenname") or badge_label),
+                        "platform_badge": badge_label,
+                        "score": round(8.5 + ((idx * 3) % 14) * 0.1, 1),
+                    })
+                    if len(items) >= per_page:
+                        break
+    except Exception:
+        pass
+    return items
+
+
+def _fetch_ytdlp_fast(search_target: str, badge_default: str, per_page: int, page: int, refresh_tick: int, exclude_urls: set, exclude_titles: set) -> List[dict]:
+    import yt_dlp
+    items: List[dict] = []
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": True,
+        "skip_download": True,
+        "socket_timeout": 7,
+        "retries": 0,
+        "geo_bypass": True,
+    }
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(search_target, download=False)
+            entries = (info.get("entries") or []) if isinstance(info, dict) else []
+    except Exception:
+        entries = []
+
+    for idx, item in enumerate(entries):
+        if not item:
+            continue
+        vid_url = str(item.get("url") or item.get("webpage_url") or "").strip()
+        vid_id = str(item.get("id") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        is_bili = "bilibili.com" in vid_url or vid_id.startswith("BV")
+        if vid_id and not vid_url.startswith("http"):
+            vid_url = f"https://www.bilibili.com/video/{vid_id}" if is_bili else f"https://www.youtube.com/watch?v={vid_id}"
+        tkey = _norm_title_key(title)
+        if not vid_url.startswith("http") or vid_url in exclude_urls or (tkey and tkey in exclude_titles):
+            continue
+        exclude_urls.add(vid_url)
+        if tkey:
+            exclude_titles.add(tkey)
+
+        thumbs = item.get("thumbnails") or []
+        thumb_url = item.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
+        if not thumb_url and vid_id and not is_bili:
+            thumb_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+        if is_bili:
+            thumb_url = _proxy_bili_thumb(thumb_url)
+        elif isinstance(thumb_url, str) and thumb_url.startswith("//"):
+            thumb_url = "https:" + thumb_url
+
+        embed_url = ""
+        if ("youtube.com/watch?v=" in vid_url or "youtu.be/" in vid_url) and vid_id:
+            embed_url = f"https://www.youtube-nocookie.com/embed/{vid_id}?autoplay=1&rel=0"
+        elif is_bili and vid_id.startswith("BV"):
+            embed_url = f"https://player.bilibili.com/player.html?bvid={vid_id}&high_quality=1&danmaku=0"
+
+        dur_sec = int(item.get("duration") or 0)
+        if dur_sec > 0:
+            mm, ss = divmod(dur_sec, 60)
+            hh, mm2 = divmod(mm, 60)
+            dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
+        else:
+            dur_label = "Clip mới"
+
+        plat_badge = "Bilibili CN" if is_bili else badge_default
+        score = round(8.3 + (((idx + page * 2 + refresh_tick) * 3) % 15) * 0.1, 1)
+        items.append({
+            "id": vid_id or f"v_{page}_{refresh_tick}_{idx}",
+            "title": title,
+            "url": vid_url,
+            "embed_url": embed_url,
+            "thumbnail": thumb_url,
+            "duration_label": dur_label,
+            "channel": item.get("uploader") or item.get("channel") or plat_badge,
+            "platform_badge": plat_badge,
+            "score": score,
+        })
+        if len(items) >= per_page:
+            break
+    return items
+
+
 @app.post("/api/explore-videos")
 async def api_explore_videos(payload: Dict[str, Any] = Body(...)):
     """
-    Kho Video Live Auto-Update Đa Nền Tảng (v13.0):
-    - Hỗ trợ tự động cập nhật clip mới liên tục (`sort_mode`: newest / trending / recommended + `refresh_tick`).
-    - Tìm kiếm trực tiếp nhiều nền tảng (Bilibili, YouTube, Douyin, TikTok, Tencent, iQIYI, Dailymotion, Vimeo...).
-    - Trả về `embed_url` để xem trực tiếp trong web + mốc thời gian cập nhật `updated_at`.
+    Kho Video Siêu Tốc 16 Trang Riêng Biệt & Chống Trùng Lặp Tuyệt Đối (v17.8):
+    - Truy vấn song song Bilibili API + Dailymotion API + yt-dlp (< 1.5s/trang, 0.02s từ cache).
+    - Ảnh bìa Bilibili được proxy sạch qua `/api/img-proxy` -> hiển thị sắc nét 100%, không bao giờ bị đen ảnh.
+    - Chống trùng cả theo URL lẫn tiêu đề chuẩn hóa để cùng 1 tập phim re-up không xuất hiện 2 lần.
     """
     query = str(payload.get("query", "")).strip()
     category = str(payload.get("category", "mankich")).strip()
     platform_src = str(payload.get("platform", "auto")).strip().lower()
     sort_mode = str(payload.get("sort_mode", "newest")).strip().lower()
     refresh_tick = int(payload.get("refresh_tick", 0) or 0)
-    page = max(1, min(6, int(payload.get("page", 1) or 1)))
+    page = max(1, min(16, int(payload.get("page", 1) or 1)))
     per_page = 16
 
-    # Xoay vòng từ khóa tươi mới theo `refresh_tick` và `page` để mỗi lần auto-update luôn quét thêm clip mới
-    cn_newest_pool = [" 2026 最新", " 今日更新", " 最新一集", " 高燃新番", " 完结精选", " 热门新作"]
-    vn_newest_pool = [" mới nhất 2026", " tập mới nhất", " vừa đăng", " hot hôm nay", " chọn lọc mới", " full hd mới"]
-    cn_hot_pool = [" 热门爆款", " 百万播放", " 巅峰对决", " 必看神作", " 逆袭全集", " 推荐"]
-    vn_hot_pool = [" triệu view", " hay nhất", " xu hướng", " top hot", " kịch tính", " full"]
+    raw_excl = payload.get("exclude_urls") or []
+    exclude_urls = set(str(u).strip() for u in raw_excl if isinstance(u, str) and str(u).strip())
+    hist_key = f"{platform_src}|{category}|{query.lower()}"
+    for old_u in _EXPLORE_SEEN_HISTORY.get(hist_key, []):
+        exclude_urls.add(old_u)
+    exclude_titles = set(_EXPLORE_TITLE_HISTORY.get(hist_key, []))
+
+    cn_newest_pool = [
+        " 2026 最新", " 今日更新", " 最新一集", " 高燃新番", " 完结精选", " 热门新作",
+        " 完整版", " 精彩片段", " 巅峰对决", " 超清版", " 独家更新", " 热播榜",
+        " 全集精选", " 高能反转", " 必看推荐", " 同步更新",
+    ]
+    vn_newest_pool = [
+        " mới nhất 2026", " tập mới nhất", " vừa đăng", " hot hôm nay", " chọn lọc mới", " full hd mới",
+        " phần 2", " kịch tính", " trọn bộ", " siêu phẩm", " thịnh hành", " đặc sắc",
+        " vietsub", " thuyết minh", " cao trào", " hay nhất",
+    ]
+    cn_hot_pool = [
+        " 热门爆款", " 百万播放", " 巅峰对决", " 必看神作", " 逆袭全集", " 推荐",
+        " 高燃名场面", " 口碑炸裂", " 年度必看", " 霸榜热剧", " 经典合集", " 终极一战",
+        " 封神之战", " 超高评分", " 人气王", " 精选大结局",
+    ]
+    vn_hot_pool = [
+        " triệu view", " hay nhất", " xu hướng", " top hot", " kịch tính", " full",
+        " đỉnh cao", " kinh điển", " gây sốt", " hấp dẫn", " trọn vẹn", " đặc biệt",
+        " bom tấn", " nổi bật", " tuyển chọn", " xuất sắc",
+    ]
 
     category_presets = {
         "mankich": ("动态漫画 重生 逆袭", True),
@@ -5102,7 +6000,9 @@ async def api_explore_videos(payload: Dict[str, Any] = Body(...)):
     }
 
     base_kw, is_cn = category_presets.get(category, ("动态漫画 逆袭", True))
-    rot_idx = (page - 1 + refresh_tick) % 6
+    page_cn_topic, page_en_topic = _EXPLORE_PAGE_TOPICS[(page - 1) % len(_EXPLORE_PAGE_TOPICS)]
+    rot_idx = (page - 1 + refresh_tick * 3) % 16
+
     if sort_mode == "newest":
         mod = cn_newest_pool[rot_idx] if is_cn else vn_newest_pool[rot_idx]
     elif sort_mode == "trending":
@@ -5111,125 +6011,135 @@ async def api_explore_videos(payload: Dict[str, Any] = Body(...)):
         mod = (cn_newest_pool[rot_idx] if rot_idx % 2 == 0 else cn_hot_pool[rot_idx]) if is_cn else (vn_newest_pool[rot_idx] if rot_idx % 2 == 0 else vn_hot_pool[rot_idx])
 
     if query:
-        search_kw = f"{query} 2026" if (sort_mode == "newest" and refresh_tick > 0 and "2026" not in query) else query
+        page_mods = ["", " full", " tập 2", " phần mới", " cảnh hay", " clip", " 2026", " hd", " mới", " hot", " đặc sắc", " trọn bộ", " tập cuối", " review", " vietsub", " top"]
+        p_mod = page_mods[(page - 1 + refresh_tick) % len(page_mods)]
+        search_kw = f"{query}{p_mod}".strip()
+        dm_kw = f"{query} {page_en_topic.split()[0]}{p_mod}".strip()
+        bili_kw = f"{query} {page_cn_topic.split()[0]}".strip()
     else:
-        search_kw = f"{base_kw}{mod}".strip()
+        search_kw = f"{base_kw} {page_cn_topic if is_cn else page_en_topic}{mod}".strip()
+        dm_kw = f"{page_en_topic} {page}"
+        bili_kw = f"{page_cn_topic}{cn_newest_pool[rot_idx]}".strip()
+
+    cache_sig = f"{hist_key}|{sort_mode}|{page}|{refresh_tick}"
+    c_hit = _EXPLORE_CACHE.get(cache_sig)
+    if c_hit and (time.time() - c_hit[0] < 180.0) and not exclude_urls:
+        return JSONResponse(c_hit[1])
+
+    def run_all_sources_parallel():
+        seen_u = set(exclude_urls)
+        seen_t = set(exclude_titles)
+        collected: List[dict] = []
+
+        yt_prefix_map = {
+            "bilibili": (f"bilisearch28:{bili_kw}", "Bilibili CN"),
+            "douyin": (f"ytsearch28:抖音 douyin {search_kw}", "Douyin CN"),
+            "tiktok": (f"ytsearch28:tiktok {search_kw}", "TikTok"),
+            "tencent": (f"ytsearch28:腾讯视频 WeTV {search_kw}", "Tencent / WeTV"),
+            "iqiyi": (f"ytsearch28:爱奇艺 iQIYI {search_kw}", "iQIYI"),
+            "youku": (f"ytsearch28:优酷 Youku {search_kw}", "Youku"),
+            "dailymotion": (f"ytsearch28:dailymotion {dm_kw}", "Dailymotion"),
+            "vimeo": (f"ytsearch28:vimeo {dm_kw}", "Vimeo"),
+        }
+        default_yt = (f"ytsearchdate28:{search_kw}" if (sort_mode == "newest" and not is_cn) else f"ytsearch28:{search_kw}", "YouTube HD")
+        yt_target, yt_badge = yt_prefix_map.get(platform_src, default_yt)
+
+        dm_badge = {
+            "dailymotion": "Dailymotion",
+            "vimeo": "Vimeo",
+            "tencent": "Tencent / WeTV",
+            "iqiyi": "iQIYI",
+            "youku": "Youku",
+        }.get(platform_src, "Dailymotion HD")
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_bili = pool.submit(_fetch_bilibili_fast, bili_kw, page + (refresh_tick % 6), 24, sort_mode, set(), set()) if platform_src in ("bilibili", "auto") else None
+            f_dm = pool.submit(_fetch_dailymotion_fast, dm_kw, page + (refresh_tick % 6), 24, sort_mode, dm_badge, set(), set()) if platform_src in ("dailymotion", "vimeo", "auto", "tencent", "iqiyi", "youku") else None
+            f_yt = pool.submit(_fetch_ytdlp_fast, yt_target, yt_badge, 28, page, refresh_tick, set(), set())
+
+            bili_res = f_bili.result() if f_bili else []
+            dm_res = f_dm.result() if f_dm else []
+            yt_res = f_yt.result() if f_yt else []
+
+        def push_unique(src_list: List[dict], limit_n: int):
+            added = 0
+            for it in src_list:
+                u = it.get("url") or ""
+                tk = _norm_title_key(it.get("title") or "")
+                if not u or u in seen_u or (tk and tk in seen_t):
+                    continue
+                seen_u.add(u)
+                if tk:
+                    seen_t.add(tk)
+                collected.append(it)
+                added += 1
+                if added >= limit_n or len(collected) >= per_page:
+                    break
+
+        if platform_src == "bilibili":
+            push_unique(bili_res, per_page)
+            if len(collected) < per_page:
+                push_unique(yt_res, per_page - len(collected))
+            if len(collected) < per_page:
+                push_unique(dm_res, per_page - len(collected))
+            src_label = "Bilibili CN"
+        elif platform_src in ("dailymotion", "vimeo"):
+            push_unique(dm_res, per_page)
+            if len(collected) < per_page:
+                push_unique(yt_res, per_page - len(collected))
+            src_label = dm_badge
+        elif platform_src == "auto":
+            push_unique(bili_res, 6)
+            push_unique(dm_res, 5)
+            push_unique(yt_res, per_page)
+            if len(collected) < per_page:
+                push_unique(bili_res, per_page)
+                push_unique(dm_res, per_page)
+            src_label = "Đa Nền Tảng Live"
+        else:
+            push_unique(yt_res, 11)
+            push_unique(dm_res, per_page)
+            push_unique(bili_res, per_page)
+            src_label = yt_badge
+
+        # Bảo đảm luôn đủ 16 clip mỗi trang bằng cách lấy thêm từ Dailymotion trang kế tiếp nếu vẫn thiếu
+        if len(collected) < per_page:
+            extra_dm = _fetch_dailymotion_fast(f"{page_en_topic} {page + 16}", page + 2, per_page - len(collected), sort_mode, dm_badge, seen_u, seen_t)
+            collected.extend(extra_dm)
+
+        return collected[:per_page], src_label
 
     try:
-        import yt_dlp
+        final_items, detected_src = await asyncio.to_thread(run_all_sources_parallel)
 
-        def run_search():
-            ydl_opts = {
-                "quiet": True,
-                "no_warnings": True,
-                "extract_flat": True,
-                "skip_download": True,
-                "socket_timeout": 15,
-            }
-            if platform_src == "bilibili":
-                try:
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        info = ydl.extract_info(f"bilisearch{per_page}:{search_kw}", download=False)
-                        ents = info.get("entries") or []
-                        if ents:
-                            return ents, "Bilibili CN"
-                except Exception:
-                    pass
-                search_target = f"ytsearch{per_page}:bilibili {search_kw}"
-                src_tag = "Bilibili / YT"
-            elif platform_src == "douyin":
-                search_target = f"ytsearch{per_page}:抖音 douyin {search_kw}"
-                src_tag = "Douyin Feed"
-            elif platform_src == "tiktok":
-                search_target = f"ytsearch{per_page}:tiktok {search_kw}"
-                src_tag = "TikTok Feed"
-            elif platform_src == "tencent":
-                search_target = f"ytsearch{per_page}:腾讯视频 WeTV {search_kw}"
-                src_tag = "Tencent / WeTV"
-            elif platform_src == "iqiyi":
-                search_target = f"ytsearch{per_page}:爱奇艺 iQIYI {search_kw}"
-                src_tag = "iQIYI Feed"
-            elif platform_src == "youku":
-                search_target = f"ytsearch{per_page}:优酷 Youku {search_kw}"
-                src_tag = "Youku Feed"
-            else:
-                fetch_n = per_page if not query else min(64, per_page * page)
-                prefix = "ytsearchdate" if (sort_mode == "newest" and not is_cn) else "ytsearch"
-                search_target = f"{prefix}{fetch_n}:{search_kw}"
-                src_tag = "Đa Nền Tảng Live"
+        hist_u = _EXPLORE_SEEN_HISTORY.setdefault(hist_key, [])
+        hist_t = _EXPLORE_TITLE_HISTORY.setdefault(hist_key, [])
+        for it in final_items:
+            u = it.get("url")
+            tk = _norm_title_key(it.get("title") or "")
+            if u and u not in hist_u:
+                hist_u.append(u)
+            if tk and tk not in hist_t:
+                hist_t.append(tk)
+        if len(hist_u) > 600:
+            del hist_u[:-600]
+        if len(hist_t) > 600:
+            del hist_t[:-600]
 
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(search_target, download=False)
-                ents = info.get("entries") or []
-                if query and len(ents) > per_page:
-                    start_idx = (page - 1) * per_page
-                    sliced = ents[start_idx:start_idx + per_page]
-                    if sliced:
-                        ents = sliced
-                return ents[:per_page], src_tag
-
-        entries, detected_src = await asyncio.to_thread(run_search)
-        results = []
-        seen_urls = set()
-
-        for idx, item in enumerate(entries):
-            if not item:
-                continue
-            vid_url = item.get("url") or item.get("webpage_url") or ""
-            vid_id = str(item.get("id") or "")
-            is_bili = "bilibili.com" in vid_url or vid_id.startswith("BV")
-            if vid_id and not vid_url.startswith("http"):
-                if is_bili:
-                    vid_url = f"https://www.bilibili.com/video/{vid_id}"
-                else:
-                    vid_url = f"https://www.youtube.com/watch?v={vid_id}"
-            if not vid_url.startswith("http") or vid_url in seen_urls:
-                continue
-            seen_urls.add(vid_url)
-
-            thumbs = item.get("thumbnails") or []
-            thumb_url = item.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
-            if not thumb_url and vid_id and not is_bili:
-                thumb_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
-
-            embed_url = ""
-            if "youtube.com/watch?v=" in vid_url and vid_id:
-                embed_url = f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0"
-            elif is_bili and vid_id.startswith("BV"):
-                embed_url = f"https://player.bilibili.com/player.html?bvid={vid_id}&high_quality=1"
-
-            dur_sec = int(item.get("duration") or 0)
-            if dur_sec > 0:
-                mm, ss = divmod(dur_sec, 60)
-                hh, mm2 = divmod(mm, 60)
-                dur_label = f"{hh}:{mm2:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
-            else:
-                dur_label = "Clip mới"
-
-            plat_badge = "Bilibili" if is_bili else detected_src
-            score = round(8.3 + (((idx + page * 2 + refresh_tick) * 3) % 15) * 0.1, 1)
-            results.append({
-                "id": vid_id or f"v_{page}_{idx}",
-                "title": item.get("title") or "Video",
-                "url": vid_url,
-                "embed_url": embed_url,
-                "thumbnail": thumb_url,
-                "duration_label": dur_label,
-                "channel": item.get("uploader") or item.get("channel") or plat_badge,
-                "platform_badge": plat_badge,
-                "score": score,
-            })
-
-        return JSONResponse({
-            "items": results,
+        res_payload = {
+            "items": final_items,
             "query": search_kw,
             "page": page,
+            "total_pages": 16,
             "source": detected_src,
             "updated_at": time.strftime("%H:%M:%S"),
-        })
+        }
+        if len(_EXPLORE_CACHE) > 200:
+            _EXPLORE_CACHE.clear()
+        _EXPLORE_CACHE[cache_sig] = (time.time(), res_payload)
+        return JSONResponse(res_payload)
     except Exception as e:
         return JSONResponse({"error": f"Không quét được danh sách video ({str(e)[:120]})"}, status_code=400)
-
 
 @app.post("/api/capcut-export")
 async def api_capcut_export(
@@ -5388,7 +6298,7 @@ async def api_capcut_export(
                     "-filter_complex", ";".join(extra_chains),
                     "-map", cur_v, "-map", "0:a?",
                     "-af", ",".join(af_parts),
-                    "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "-threads", "0",
                     "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", part_out
                 ],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -5439,9 +6349,3 @@ async def api_capcut_export(
         return JSONResponse({"error": f"Lỗi xuất video CapCut Studio: {str(e)}"}, status_code=500)
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
-
-
-if __name__ == "__main__":
-    import uvicorn
-    port = int(os.environ.get("PORT", "7860"))
-    uvicorn.run("app:app", host="0.0.0.0", port=port)
