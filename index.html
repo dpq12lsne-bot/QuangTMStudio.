@@ -104,7 +104,7 @@
         <div class="min-w-0">
           <div class="font-tech font-extrabold text-[15px] text-white tracking-tight leading-tight flex items-center gap-1">
             <span><span class="bg-gradient-to-r from-cyan-300 to-fuchsia-300 bg-clip-text text-transparent">Quang</span>TMStudio</span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.1</span>
+            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.3</span>
           </div>
           <div class="text-[8.5px] font-bold tracking-[0.14em] text-cyan-300/80 uppercase">STUDIO AI • BY QUANG</div>
         </div>
@@ -167,7 +167,7 @@
       </div>
       <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
         <span class="flex items-center gap-1.5 font-bold text-cyan-300"><span class="w-4 h-4 rounded bg-gradient-to-tr from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-[9px] inline-flex items-center justify-center">Q</span> QuangTMStudio</span>
-        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.1</span>
+        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.3</span>
       </div>
     </div>
   </aside>
@@ -1224,26 +1224,20 @@
       <div class="cyber-panel rounded-2xl p-6 space-y-5">
         <h2 class="font-tech text-lg font-bold text-white">🔑 Cài Đặt API Key & Chế Độ Không Cần API (Chỉ Admin)</h2>
         <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-xs text-emerald-200 leading-relaxed">
-          <strong>🆓 Chế độ 100% Không Cần API Key đang bật sẵn:</strong> Bạn có thể để trống cả 2 ô API Key bên dưới — hệ thống sẽ tự động dùng <strong>Whisper Offline</strong> (nhận diện giọng nói) + <strong>Neural Translate Miễn Phí</strong> (dịch tiếng Việt) + <strong>Edge Neural TTS</strong> (giọng đọc Việt Nam) không giới hạn số lượng video! (Chỉ nhập API Key nếu muốn dùng thêm AI biên tập văn phong nâng cao).
+          <strong>🎙️ Hệ thống ElevenLabs AI + Groq Whisper siêu tốc:</strong> Đã gỡ bỏ hoàn toàn Gemini API Key. Hãy dán <strong>ElevenLabs API Key (sk_...)</strong> hoặc <strong>Groq API Key (gsk_...)</strong> bên dưới để nhận diện giọng nói trên đám mây siêu tốc và thuyết minh mượt mà không giới hạn!
         </div>
-        <div class="space-y-2">
-          <label class="text-xs font-bold text-white">1. Gemini API Key (Tùy chọn — Có thể để trống hoặc dán nhiều key): (Có thể dán nhiều key cách nhau bằng dấu phẩy để xoay vòng chống hết hạn mức 429):</label>
-          <input id="apiKey" type="password" placeholder="Dán 1 hoặc nhiều mã AIza... (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="geminiModel" type="text" value="gemini-2.5-flash" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1 text-xs font-mono text-cyan-300 w-56" />
-            <span class="text-[11px] text-emerald-300/90">🛡️ Tự xoay vòng 6 model (2.5-flash / 2.5-flash-lite / 2.0-flash...) khi gặp lỗi 429/503</span>
-          </div>
-        </div>
+        <input id="apiKey" type="hidden" value="" />
+        <input id="geminiModel" type="hidden" value="gemini-2.5-flash" />
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-bold text-fuchsia-300">2. ElevenLabs API Key — Scribe STT &amp; Giọng Đọc Điện Ảnh VIP (Chạy cực mượt trên Render):</label>
+            <label class="text-xs font-bold text-fuchsia-300">1. ElevenLabs API Key — Scribe STT &amp; Giọng Đọc Điện Ảnh VIP (Chạy cực mượt trên Render):</label>
             <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key ElevenLabs ↗</a>
           </div>
           <input id="elevenlabsApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã sk_... từ ElevenLabs (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-fuchsia-500/40 rounded-xl px-4 py-2.5 text-sm text-white" />
         </div>
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-bold text-emerald-300">3. Groq API Key — Whisper Large v3 Turbo (Miễn phí • Chép lời nhanh gấp 10 lần):</label>
+            <label class="text-xs font-bold text-emerald-300">2. Groq API Key — Whisper Large v3 Turbo (Miễn phí • Chép lời nhanh gấp 10 lần):</label>
             <a href="https://console.groq.com/keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key Groq miễn phí ↗</a>
           </div>
           <input id="groqApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã gsk_... (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
@@ -1255,7 +1249,6 @@
             <option value="elevenlabs">ASR: ElevenLabs Scribe Cloud</option>
             <option value="groq">ASR: Groq Whisper Large v3</option>
             <option value="local_whisper">ASR: Whisper Offline (Laptop)</option>
-            <option value="gemini_vad">ASR: Gemini VAD</option>
           </select>
           <select id="whisperSize" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
             <option value="base" selected>Whisper: Base (Siêu nhanh)</option>
@@ -1805,11 +1798,9 @@
         const cfg = await res.json();
         systemApiReady = !!cfg.ready;
         if (currentAuthUser && currentAuthUser.is_admin) {
-          if ($("apiKey") && document.activeElement !== $("apiKey")) $("apiKey").value = cfg.gemini_api_key || "";
           if ($("groqApiKey") && document.activeElement !== $("groqApiKey")) $("groqApiKey").value = cfg.groq_api_key || "";
           if ($("elevenlabsApiKey") && document.activeElement !== $("elevenlabsApiKey")) $("elevenlabsApiKey").value = cfg.elevenlabs_api_key || "";
         } else {
-          if ($("apiKey")) $("apiKey").value = "";
           if ($("groqApiKey")) $("groqApiKey").value = "";
           if ($("elevenlabsApiKey")) $("elevenlabsApiKey").value = "";
         }
@@ -1817,7 +1808,7 @@
         if ($("asrEngine") && document.activeElement !== $("asrEngine") && cfg.asr_engine) $("asrEngine").value = cfg.asr_engine;
         if ($("whisperSize") && document.activeElement !== $("whisperSize") && cfg.whisper_size) $("whisperSize").value = cfg.whisper_size;
 
-        const gCnt = Number(cfg.gemini_count || 0);
+        const gCnt = 0;
         const qCnt = Number(cfg.groq_count || 0);
         const eCnt = Number(cfg.elevenlabs_count || 0);
         if (gCnt > 0 || qCnt > 0 || eCnt > 0) {
@@ -1848,7 +1839,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            gemini_api_key: $("apiKey").value.trim(),
+            gemini_api_key: "",
             groq_api_key: $("groqApiKey").value.trim(),
             elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
             gemini_model: $("geminiModel").value.trim() || "gemini-2.5-flash",
@@ -2305,7 +2296,7 @@
       const fd = new FormData();
       if (file) fd.append("video", file);
       if (currentFetchedId) fd.append("fetched_id", currentFetchedId);
-      fd.append("api_key", apiKey);
+      fd.append("api_key", "");
       fd.append("groq_api_key", $("groqApiKey").value.trim());
       fd.append("elevenlabs_api_key", $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "");
       Object.entries(s).forEach(([k, v]) => fd.append(k, String(v)));
@@ -3242,17 +3233,14 @@
     const SAVED_CRED_KEY = "quangtm_saved_login_v1";
 
     function getAuthToken() {
-      return sessionStorage.getItem("quangtm_auth_token") || localStorage.getItem("quangtm_auth_token") || "";
+      return localStorage.getItem("quangtm_auth_token") || sessionStorage.getItem("quangtm_auth_token") || "";
     }
 
-    function setAuthToken(token, remember = false) {
+    function setAuthToken(token, remember = true) {
       clearAuthToken();
       if (!token) return;
-      if (remember) {
-        localStorage.setItem("quangtm_auth_token", token);
-      } else {
-        sessionStorage.setItem("quangtm_auth_token", token);
-      }
+      localStorage.setItem("quangtm_auth_token", token);
+      sessionStorage.setItem("quangtm_auth_token", token);
     }
 
     function clearAuthToken() {
@@ -3655,7 +3643,9 @@
       }
     };
 
-    // Kiểm tra phiên đăng nhập tự động khi tải trang
+    try { localStorage.removeItem("gemini_api_key"); } catch (e) {}
+
+    // Kiểm tra phiên đăng nhập tự động khi tải trang + giữ phiên sống mỗi 2 phút
     (async function checkSavedSession() {
       const tok = getAuthToken();
       if (!tok) return;
@@ -3889,10 +3879,14 @@
         }
 
         const resp = await _nativeFetch(input, nextInit);
-        if (resp.status === 401) {
-          clearAuthToken();
-          applyUserSessionUI(null);
-          requireLoginOrPrompt("login");
+        if (resp.status === 401 && !urlStr.includes("/api/status/") && !urlStr.includes("/api/jobs/")) {
+          // Thử xác minh lại phiên 1 lần trước khi yêu cầu đăng nhập lại (tránh văng tài khoản khi Render vừa thức dậy)
+          const recheck = await _nativeFetch(`/api/auth/me?token=${encodeURIComponent(tok)}`).then(r => r.json()).catch(() => null);
+          if (!recheck || !recheck.authenticated) {
+            clearAuthToken();
+            applyUserSessionUI(null);
+            requireLoginOrPrompt("login");
+          }
         }
         return resp;
       }
@@ -4468,13 +4462,13 @@
         $("testApiKeysBtn").disabled = true;
         $("testApiKeysBtn").textContent = "⏳ Đang kiểm tra...";
         box.classList.remove("hidden");
-        box.innerHTML = '<div class="text-cyan-300 font-bold">⏳ Đang kết nối kiểm tra từng Gemini Key &amp; Groq Key...</div>';
+        box.innerHTML = '<div class="text-cyan-300 font-bold">⏳ Đang kết nối kiểm tra từng ElevenLabs Key &amp; Groq Key...</div>';
         try {
           const res = await fetch("/api/admin/test-api-keys", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              gemini_api_key: $("apiKey").value.trim(),
+              gemini_api_key: "",
               groq_api_key: $("groqApiKey").value.trim(),
               elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
             })

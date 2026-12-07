@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.1-ElevenLabs-RenderSafe-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.3-FullAuditFixed-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -773,7 +773,7 @@ def _group_elevenlabs_words_to_segments(words: List[dict], offset: float, fallba
 
         if cur_start is None:
             cur_start = ws
-        elif last_word_end is not None and (ws - last_word_end) > 0.65:
+        elif last_word_end is not None and (ws - last_word_end) > 0.42:
             flush_cur()
             cur_start = ws
 
@@ -781,7 +781,7 @@ def _group_elevenlabs_words_to_segments(words: List[dict], offset: float, fallba
         cur_end = we
         last_word_end = we
 
-        if re.search(r"[。！？.!?…]$", wtxt.strip()) or (cur_end - cur_start) >= 5.2:
+        if re.search(r"[。！？.!?…]$", wtxt.strip()) or (cur_end - cur_start) >= 3.8:
             flush_cur()
 
     flush_cur()
@@ -813,7 +813,7 @@ def transcribe_with_elevenlabs_scribe(
         raise RuntimeError("Thiếu ElevenLabs API Key.")
 
     total_dur = get_media_duration(clean_wav)
-    chunk_sec = 300.0
+    chunk_sec = 120.0
     num_chunks = max(1, int(math.ceil(total_dur / chunk_sec))) if total_dur > 0 else 1
 
     def process_chunk(idx: int):
@@ -874,7 +874,7 @@ def transcribe_with_elevenlabs_scribe(
 
     chunk_results = {}
     detected_lang = source_lang
-    with ThreadPoolExecutor(max_workers=min(4, num_chunks)) as ex:
+    with ThreadPoolExecutor(max_workers=min(8, num_chunks)) as ex:
         for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
             chunk_results[idx] = segs_out
             if idx == 0 and lang_found:
@@ -1259,7 +1259,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v19.1-ElevenLabs-RenderSafe-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v19.3-FullAuditFixed-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1433,7 +1433,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v19.1-ElevenLabs-RenderSafe-Pro):
+    Bộ điều phối AI bất tử (v19.3-FullAuditFixed-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -1576,7 +1576,7 @@ def translate_segments_grounded(
     merged_segments = merge_adjacent_raw_segments(
         raw_segments,
         max_gap_sec=0.45 if mode == "voiceover" else 0.35,
-        max_merged_sec=6.2 if mode == "voiceover" else 5.2,
+        max_merged_sec=4.6 if mode == "voiceover" else 4.2,
     )
     add_log(job_id, f"Đã tối ưu nhịp thoại: {len(raw_segments)} mẩu → {len(merged_segments)} câu thuyết minh trọn ý.")
 
@@ -1991,6 +1991,19 @@ def build_smooth_atempo_filters(factor: float) -> List[str]:
     return parts
 
 
+_EL_HTTP_CLIENT: Optional[httpx.AsyncClient] = None
+
+
+def _get_el_http_client() -> httpx.AsyncClient:
+    global _EL_HTTP_CLIENT
+    if _EL_HTTP_CLIENT is None or _EL_HTTP_CLIENT.is_closed:
+        _EL_HTTP_CLIENT = httpx.AsyncClient(
+            timeout=18.0,
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+        )
+    return _EL_HTTP_CLIENT
+
+
 async def synthesize_raw_tts(
     text: str,
     voice_key: str,
@@ -2000,7 +2013,7 @@ async def synthesize_raw_tts(
     elevenlabs_api_key: str = "",
     prefer_elevenlabs: bool = False,
 ) -> str:
-    """Tổng hợp TTS siêu tốc: Hỗ trợ ElevenLabs Neural TTS (khi chọn giọng ElevenLabs hoặc bật ưu tiên) + Edge TTS + gTTS + TTS Cache."""
+    """Tổng hợp TTS siêu tốc: ElevenLabs Flash v2.5 (HTTP Keep-Alive Pool) + Edge TTS + gTTS + TTS Cache."""
     tts_voice, _, _, lang, gender = resolve_voice_preset(voice_key)
     v_meta = VOICE_CATALOG.get(voice_key, {})
     explicit_el_vid = str(v_meta.get("eleven_voice_id") or "").strip()
@@ -2013,35 +2026,35 @@ async def synthesize_raw_tts(
     use_el_now = bool(el_keys) and (bool(explicit_el_vid) or prefer_elevenlabs)
     if use_el_now:
         el_vid = explicit_el_vid or ("pFZP5JQG7iQjIQuC4Bku" if gender == "female" else "JBFqnCBsd6RMkjVDRZzb")
-        el_speed = round(clamp(1.0 + (float(rate_pct) / 100.0), 0.75, 1.20), 2)
+        el_speed = round(clamp(1.0 + (float(rate_pct) / 100.0), 0.85, 1.20), 2)
         el_cache_key = hashlib.md5(f"el|{el_vid}|{el_speed}|{text}".encode("utf-8")).hexdigest()
         el_cached_mp3 = os.path.join("cache", "tts_cache", f"{el_cache_key}.mp3")
         if os.path.exists(el_cached_mp3) and os.path.getsize(el_cached_mp3) > 300:
             shutil.copyfile(el_cached_mp3, raw_path)
             return "elevenlabs"
 
+        hcli = _get_el_http_client()
         for el_model in ("eleven_flash_v2_5", "eleven_multilingual_v2"):
             for ekey in el_keys:
                 try:
-                    async with httpx.AsyncClient(timeout=22.0) as hcli:
-                        resp = await hcli.post(
-                            f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}?output_format=mp3_44100_128",
-                            headers={
-                                "xi-api-key": ekey,
-                                "Content-Type": "application/json",
+                    resp = await hcli.post(
+                        f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}?output_format=mp3_44100_128",
+                        headers={
+                            "xi-api-key": ekey,
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "text": text,
+                            "model_id": el_model,
+                            "voice_settings": {
+                                "stability": 0.45,
+                                "similarity_boost": 0.78,
+                                "style": 0.18,
+                                "use_speaker_boost": True,
+                                "speed": el_speed,
                             },
-                            json={
-                                "text": text,
-                                "model_id": el_model,
-                                "voice_settings": {
-                                    "stability": 0.48,
-                                    "similarity_boost": 0.78,
-                                    "style": 0.22,
-                                    "use_speaker_boost": True,
-                                    "speed": el_speed,
-                                },
-                            },
-                        )
+                        },
+                    )
                     if resp.status_code == 200 and len(resp.content) > 400:
                         with open(raw_path, "wb") as out_f:
                             out_f.write(resp.content)
@@ -2130,7 +2143,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v19.1-ElevenLabs-RenderSafe-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v19.3-FullAuditFixed-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2172,10 +2185,11 @@ def master_voice_clip_fast_np(
         base_mult *= preset_speed
     desired_speed = clamp(base_mult, 0.96, 1.40)
 
-    effective_base = 1.0 if engine_used == "edge" else desired_speed
-    max_allowed_speed = 1.95 if strict_lip_sync else 1.45
-    if max_duration_sec > 0.25 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.96):
-        target_fit_dur = max(0.25, max_duration_sec * 0.95)
+    # Edge & ElevenLabs đã áp dụng một phần tốc độ bản địa; nếu câu đọc vẫn dài hơn khung thoại gốc thì ép nhịp `atempo` mượt để bắt kịp 100%!
+    effective_base = 1.0 if engine_used in ("edge", "elevenlabs") else desired_speed
+    max_allowed_speed = 2.05 if strict_lip_sync else 1.50
+    if max_duration_sec > 0.22 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.94):
+        target_fit_dur = max(0.22, max_duration_sec * 0.92)
         needed_ratio = current_sec / target_fit_dur
         final_speed = clamp(needed_ratio, effective_base, max_allowed_speed)
     else:
@@ -2567,7 +2581,7 @@ def render_from_script(
                         eng,
                         broadcast_eq,
                         strict_lip_sync,
-                        1.0 if eng == "edge" else global_speed,
+                        1.0 if eng in ("edge", "elevenlabs") else global_speed,
                         eng == "edge",
                     )
                     raw_results[idx] = (clip_np, start_sec, avail_dur)
@@ -2588,9 +2602,9 @@ def render_from_script(
             if len(clip_np) == 0:
                 continue
             max_samples_allowed = int(max(0.30, avail_dur) * sr)
-            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.35 * sr):
-                # Co giãn tốc độ bằng FFmpeg atempo để giữ NGUYÊN VẸN 100% từng chữ, tuyệt đối không cắt xén đuôi câu!
-                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.52)
+            if len(clip_np) > max_samples_allowed and max_samples_allowed > int(0.25 * sr):
+                # Co giãn tốc độ bằng FFmpeg atempo (lên tới 1.85x) để giữ NGUYÊN VẸN 100% từng chữ & bắt kịp tuyệt đối thoại phim!
+                ratio_fit = clamp(len(clip_np) / float(max_samples_allowed), 1.01, 1.85)
                 if ratio_fit > 1.02:
                     try:
                         fit_filters = ",".join(build_smooth_atempo_filters(ratio_fit))
@@ -3149,7 +3163,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.1-ElevenLabs-RenderSafe-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.3-FullAuditFixed-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -3184,9 +3198,9 @@ def save_admin_settings(data: Dict[str, Any]):
 SYSTEM_API_CONFIG_FILE = "quangtm_system_api.json"
 
 def load_system_api_config() -> Dict[str, Any]:
-    """Đọc cấu hình API Key & Model dùng chung toàn web (chỉ Admin được chỉnh sửa)."""
+    """Đọc cấu hình API Key dùng chung toàn web (chỉ Admin được chỉnh sửa — đã gỡ bỏ hoàn toàn Gemini API Key)."""
     defaults: Dict[str, Any] = {
-        "gemini_api_key": os.environ.get("GEMINI_API_KEY", "").strip(),
+        "gemini_api_key": "",
         "groq_api_key": os.environ.get("GROQ_API_KEY", "").strip(),
         "elevenlabs_api_key": os.environ.get("ELEVENLABS_API_KEY", "").strip(),
         "gemini_model": "gemini-2.5-flash",
@@ -3203,9 +3217,8 @@ def load_system_api_config() -> Dict[str, Any]:
                 defaults.update(loaded)
         except Exception:
             pass
-    # Tự động thay thế model 2.0 đã ngừng hoạt động sang gemini-3.5-flash-lite
-    if str(defaults.get("gemini_model") or "").strip() in ("gemini-2.0-flash-exp", "gemini-3.5-flash-lite"):
-        defaults["gemini_model"] = "gemini-2.5-flash"
+    # Luôn xóa sạch Gemini API Key theo yêu cầu
+    defaults["gemini_api_key"] = ""
     return defaults
 
 def save_system_api_config(data: Dict[str, Any]):
@@ -3214,10 +3227,10 @@ def save_system_api_config(data: Dict[str, Any]):
 
 def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "", fallback_eleven: str = "") -> Tuple[str, str, str, str, str, str]:
     cfg = load_system_api_config()
-    g_key = str(cfg.get("gemini_api_key") or "").strip() or str(fallback_gemini or "").strip()
+    g_key = ""
     q_key = str(cfg.get("groq_api_key") or "").strip() or str(fallback_groq or "").strip()
     e_key = str(cfg.get("elevenlabs_api_key") or "").strip() or str(fallback_eleven or "").strip()
-    g_mod = str(cfg.get("gemini_model") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    g_mod = "gemini-2.5-flash"
     asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
     w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
     return g_key, q_key, g_mod, asr_e, w_sz, e_key
@@ -3314,7 +3327,60 @@ def save_sessions_db(data: Dict[str, Any]):
     with open(SESSIONS_DB_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+import hmac
+import base64
+
+_SESSION_SECRET_KEY = hashlib.sha256(
+    f"QuangTMStudio_SignedSession_{DEFAULT_ADMIN_USERNAME}_{DEFAULT_ADMIN_PASSWORD}".encode("utf-8")
+).digest()
+
+_REVOKED_USERS_TS: Dict[str, float] = {}
+
+
+def issue_signed_session_token(username: str) -> str:
+    """Tạo token phiên đăng nhập ký số HMAC-SHA256 (sống sót 100% qua mọi lần Render khởi động lại hoặc xóa đĩa tạm)."""
+    payload = {
+        "u": str(username).strip().lower(),
+        "iat": int(time.time()),
+        "exp": int(time.time()) + 86400 * 30,
+        "rnd": secrets.token_hex(6),
+    }
+    raw_b64 = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(_SESSION_SECRET_KEY, raw_b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    tok = f"qtm1.{raw_b64}.{sig}"
+    try:
+        sessions = load_sessions_db()
+        sessions[tok] = {"username": payload["u"], "created_at": time.time()}
+        save_sessions_db(sessions)
+    except Exception:
+        pass
+    return tok
+
+
+def _verify_signed_token_payload(tok: str) -> Optional[dict]:
+    if not tok or not tok.startswith("qtm1."):
+        return None
+    parts = tok.split(".")
+    if len(parts) != 3:
+        return None
+    _, raw_b64, sig = parts
+    expected_sig = hmac.new(_SESSION_SECRET_KEY, raw_b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(sig, expected_sig):
+        return None
+    try:
+        pad = "=" * ((4 - (len(raw_b64) % 4)) % 4)
+        obj = json.loads(base64.urlsafe_b64decode((raw_b64 + pad).encode("ascii")).decode("utf-8"))
+        if not isinstance(obj, dict):
+            return None
+        if int(obj.get("exp") or 0) < int(time.time()):
+            return None
+        return obj
+    except Exception:
+        return None
+
+
 def revoke_user_sessions(username: str) -> int:
+    _REVOKED_USERS_TS[username] = time.time()
     sessions = load_sessions_db()
     to_del = [tok for tok, s in sessions.items() if isinstance(s, dict) and s.get("username") == username]
     for tok in to_del:
@@ -3323,16 +3389,29 @@ def revoke_user_sessions(username: str) -> int:
         save_sessions_db(sessions)
     return len(to_del)
 
+
 def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict], str]:
-    """Kiểm tra phiên đăng nhập hợp lệ kèm trạng thái tài khoản."""
+    """Kiểm tra phiên đăng nhập hợp lệ (hỗ trợ cả Signed Token chống mất phiên khi Render restart & Session DB)."""
     tok = str(token or "").strip()
     if not tok:
         return None, None, "Vui lòng đăng nhập tài khoản QuangTMStudio để sử dụng tính năng này!"
-    sessions = load_sessions_db()
-    sess = sessions.get(tok)
-    if not isinstance(sess, dict):
-        return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
-    uname = str(sess.get("username") or "").strip()
+
+    uname = ""
+    iat_ts = 0.0
+    signed_data = _verify_signed_token_payload(tok)
+    if signed_data:
+        uname = str(signed_data.get("u") or "").strip().lower()
+        iat_ts = float(signed_data.get("iat") or 0.0)
+        rev_ts = _REVOKED_USERS_TS.get(uname, 0.0)
+        if rev_ts > 0 and iat_ts < rev_ts:
+            return None, None, "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại!"
+    else:
+        sessions = load_sessions_db()
+        sess = sessions.get(tok)
+        if not isinstance(sess, dict):
+            return None, None, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại!"
+        uname = str(sess.get("username") or "").strip().lower()
+
     users = load_users_db()
     u = users.get(uname)
     if not u:
@@ -3345,6 +3424,7 @@ def verify_session_with_status(token: str) -> Tuple[Optional[str], Optional[dict
         revoke_user_sessions(uname)
         return None, None, "Tài khoản của bạn đang chờ Quản trị viên duyệt!"
     return uname, u, ""
+
 
 def verify_session_token(token: str) -> Optional[str]:
     uname, _, _ = verify_session_with_status(token)
@@ -3363,12 +3443,19 @@ PUBLIC_API_EXACT = {
     "/api/lan-info",
     "/api/anime-posters",
     "/api/img-proxy",
+    "/api/jobs/active",
 }
 
 @app.middleware("http")
 async def require_login_api_middleware(request: Request, call_next):
     path = request.url.path
-    if request.method == "OPTIONS" or not path.startswith("/api/") or path in PUBLIC_API_EXACT:
+    if (
+        request.method == "OPTIONS"
+        or not path.startswith("/api/")
+        or path in PUBLIC_API_EXACT
+        or path.startswith("/api/status/")
+        or path.startswith("/api/srt/")
+    ):
         return await call_next(request)
 
     tok = (
@@ -3483,10 +3570,7 @@ async def api_auth_register(payload: Dict[str, Any] = Body(...)):
             "message": "Đăng ký thành công! Tài khoản của bạn đang chờ Quản trị viên (Admin) duyệt trước khi sử dụng.",
         })
 
-    token = secrets.token_urlsafe(32)
-    sessions = load_sessions_db()
-    sessions[token] = {"username": username, "created_at": time.time()}
-    save_sessions_db(sessions)
+    token = issue_signed_session_token(username)
 
     return JSONResponse({"token": token, "user": public_user_dict(user_rec)})
 
@@ -3521,10 +3605,7 @@ async def api_auth_login(payload: Dict[str, Any] = Body(...)):
     users[found_user["username"]] = found_user
     save_users_db(users)
 
-    token = secrets.token_urlsafe(32)
-    sessions = load_sessions_db()
-    sessions[token] = {"username": found_user["username"], "created_at": time.time()}
-    save_sessions_db(sessions)
+    token = issue_signed_session_token(found_user["username"])
 
     return JSONResponse({"token": token, "user": public_user_dict(found_user)})
 
@@ -3722,7 +3803,7 @@ async def api_get_system_api_config(request: Request):
 
 @app.post("/api/admin/test-api-keys")
 async def api_admin_test_api_keys(payload: Dict[str, Any] = Body(...)):
-    """Kiểm tra nhanh tình trạng hoạt động & hạn mức của từng Gemini API Key và Groq API Key."""
+    """Kiểm tra nhanh tình trạng hoạt động & hạn mức của từng ElevenLabs API Key và Groq API Key."""
     g_raw = str(payload.get("gemini_api_key") or "").strip()
     q_raw = str(payload.get("groq_api_key") or "").strip()
     e_raw = str(payload.get("elevenlabs_api_key") or "").strip()
@@ -3800,8 +3881,7 @@ async def api_admin_test_api_keys(payload: Dict[str, Any] = Body(...)):
 @app.post("/api/admin/api-config")
 async def api_save_system_api_config(request: Request, payload: Dict[str, Any] = Body(...)):
     cfg = load_system_api_config()
-    if "gemini_api_key" in payload:
-        cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
+    cfg["gemini_api_key"] = ""
     if "groq_api_key" in payload:
         cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
     if "elevenlabs_api_key" in payload:
@@ -4912,7 +4992,8 @@ async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
     dur_sec = float(payload.get("dur_sec", 3.0))
 
     if not api_key and not groq_key:
-        return JSONResponse({"error": "Thiếu API Key"}, status_code=400)
+        fb = _neural_fallback_translate_batch([{"id": 0, "orig": orig_text}], target_lang="vi")
+        return JSONResponse({"text_trans": (fb[0].get("text_trans") if fb else cur_trans) or cur_trans})
 
     prompt = (
         f"Bạn là biên tập viên thuyết minh phim chuyên nghiệp. Hãy viết lại câu thuyết minh tiếng Việt sau theo hướng: {tone}.\n"
@@ -5174,23 +5255,14 @@ async def api_stt_standalone(
         prepare_clean_speech_wav(raw_wav, clean_wav)
 
         jobs[f"stt_{uid}"] = {"logs": [], "progress": 10, "step": 1, "message": ""}
-        if groq_api_key.strip():
+        if el_api_key.strip():
+            segs, det_lang = transcribe_with_elevenlabs_scribe(f"stt_{uid}", clean_wav, el_api_key.strip(), source_lang, work_dir)
+        elif groq_api_key.strip():
             segs, det_lang = transcribe_with_groq_whisper(f"stt_{uid}", clean_wav, groq_api_key.strip(), source_lang, work_dir)
-        elif HAS_LOCAL_WHISPER:
-            try:
-                segs, det_lang = transcribe_with_local_whisper(f"stt_{uid}", clean_wav, whisper_size, source_lang)
-            except Exception:
-                if not api_key.strip():
-                    raise RuntimeError("Cần nhập Gemini API Key hoặc Groq API Key.")
-                segs, det_lang = transcribe_with_gemini_vad_precision(
-                    f"stt_{uid}", clean_wav, raw_wav, api_key.strip(), "gemini-3.5-flash-lite", source_lang, work_dir
-                )
+        elif HAS_LOCAL_WHISPER and not os.environ.get("RENDER"):
+            segs, det_lang = transcribe_with_local_whisper(f"stt_{uid}", clean_wav, whisper_size, source_lang)
         else:
-            if not api_key.strip():
-                raise RuntimeError("Chế độ Không API Key cần cài 'faster-whisper' (chạy start_windows.bat để tự cài).")
-            segs, det_lang = transcribe_with_gemini_vad_precision(
-                f"stt_{uid}", clean_wav, raw_wav, api_key.strip(), "gemini-2.5-flash", source_lang, work_dir
-            )
+            raise RuntimeError("Vui lòng cấu hình ElevenLabs API Key (sk_...) hoặc Groq API Key (gsk_...) trong mục Cài Đặt API Key!")
 
         srt_script = {"dialogues": [{"start": s["start"], "end": s["end"], "text_trans": s["text_orig"]} for s in segs]}
         srt_text = generate_srt_content(srt_script)
