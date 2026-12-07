@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.0-RenderAndWindows-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.1-ElevenLabs-RenderSafe-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -71,6 +71,66 @@ local_whisper_cache: Dict[str, Any] = {}
 
 # Danh mục giọng đọc + Preset màu giọng chuyên nghiệp
 VOICE_CATALOG = {
+    "el_george": {
+        "label": "🎙️ ElevenLabs George — Nam Thuyết Minh Điện Ảnh (VIP)",
+        "tts_voice": "vi-VN-NamMinhNeural",
+        "eleven_voice_id": "JBFqnCBsd6RMkjVDRZzb",
+        "default_pitch": 0,
+        "default_speed": 1.12,
+        "lang": "vi",
+        "gender": "male",
+        "sample": "Giữa lúc thiên địa biến sắc, thiếu niên áo trắng bước ra từ biển lửa với khí thế kinh thiên động địa."
+    },
+    "el_brian": {
+        "label": "🎙️ ElevenLabs Brian — Nam Trầm Hùng Review Phim (VIP)",
+        "tts_voice": "vi-VN-NamMinhNeural",
+        "eleven_voice_id": "nPczCjzI2devNBz1zQrb",
+        "default_pitch": 0,
+        "default_speed": 1.14,
+        "lang": "vi",
+        "gender": "male",
+        "sample": "Chỉ trong khoảnh khắc sinh tử, nam chính đã thức tỉnh sức mạnh thượng cổ khiến toàn trường chấn động!"
+    },
+    "el_liam": {
+        "label": "🎙️ ElevenLabs Liam — Nam Trẻ Năng Động (VIP)",
+        "tts_voice": "vi-VN-NamMinhNeural",
+        "eleven_voice_id": "TX3LPaxmHKxFdv7VOQHJ",
+        "default_pitch": 0,
+        "default_speed": 1.15,
+        "lang": "vi",
+        "gender": "male",
+        "sample": "Đừng lo lắng, mọi chuyện cứ để tôi giải quyết gọn gàng!"
+    },
+    "el_lily": {
+        "label": "🎙️ ElevenLabs Lily — Nữ Kể Chuyện Truyền Cảm (VIP)",
+        "tts_voice": "vi-VN-HoaiMyNeural",
+        "eleven_voice_id": "pFZP5JQG7iQjIQuC4Bku",
+        "default_pitch": 0,
+        "default_speed": 1.12,
+        "lang": "vi",
+        "gender": "female",
+        "sample": "Ba năm chịu đủ mọi khinh miệt, hôm nay nàng rốt cuộc đã quay trở lại đỉnh cao."
+    },
+    "el_rachel": {
+        "label": "🎙️ ElevenLabs Rachel — Nữ Ngọt Ngào / Ngôn Tình (VIP)",
+        "tts_voice": "vi-VN-HoaiMyNeural",
+        "eleven_voice_id": "21m00Tcm4TlvDq8ikWAM",
+        "default_pitch": 0,
+        "default_speed": 1.12,
+        "lang": "vi",
+        "gender": "female",
+        "sample": "Xin chào, đây là giọng thuyết minh chất lượng cao từ ElevenLabs trên QuangTMStudio."
+    },
+    "el_charlotte": {
+        "label": "🎙️ ElevenLabs Charlotte — Nữ Trưởng Thành Sắc Sảo (VIP)",
+        "tts_voice": "vi-VN-HoaiMyNeural",
+        "eleven_voice_id": "XB0fDUnXU5powFXDhCwa",
+        "default_pitch": 0,
+        "default_speed": 1.10,
+        "lang": "vi",
+        "gender": "female",
+        "sample": "Mọi tính toán của ngươi đều không thể qua nổi mắt bổn cung đâu."
+    },
     "vi_hh3d_nam": {
         "label": "Nam HH3D — Thuyết minh Hoạt Hình 3D (Cuốn hút)",
         "tts_voice": "vi-VN-NamMinhNeural",
@@ -674,6 +734,159 @@ def transcribe_with_groq_whisper(
 
 
 
+
+def _group_elevenlabs_words_to_segments(words: List[dict], offset: float, fallback_text: str, chunk_dur: float) -> List[dict]:
+    """Gom danh sách từ có mốc thời gian từ ElevenLabs Scribe thành từng câu thoại chuẩn xác."""
+    segs: List[dict] = []
+    cur_tokens: List[str] = []
+    cur_start: Optional[float] = None
+    cur_end: Optional[float] = None
+    last_word_end: Optional[float] = None
+
+    def flush_cur():
+        nonlocal cur_tokens, cur_start, cur_end
+        txt = "".join(cur_tokens).strip()
+        if txt and cur_start is not None:
+            s_val = round(cur_start + offset, 2)
+            e_val = round(max(cur_start + 0.35, (cur_end if cur_end is not None else cur_start + 1.2)) + offset, 2)
+            segs.append({"start": s_val, "end": e_val, "text_orig": txt})
+        cur_tokens = []
+        cur_start = None
+        cur_end = None
+
+    for w in words:
+        if not isinstance(w, dict):
+            continue
+        wtype = str(w.get("type") or "word")
+        if wtype == "audio_event":
+            continue
+        wtxt = str(w.get("text") or "")
+        if not wtxt:
+            continue
+        ws = float(w.get("start") if w.get("start") is not None else (last_word_end or 0.0))
+        we = float(w.get("end") if w.get("end") is not None else (ws + 0.25))
+
+        if wtype == "spacing":
+            if cur_tokens:
+                cur_tokens.append(wtxt)
+            continue
+
+        if cur_start is None:
+            cur_start = ws
+        elif last_word_end is not None and (ws - last_word_end) > 0.65:
+            flush_cur()
+            cur_start = ws
+
+        cur_tokens.append(wtxt)
+        cur_end = we
+        last_word_end = we
+
+        if re.search(r"[。！？.!?…]$", wtxt.strip()) or (cur_end - cur_start) >= 5.2:
+            flush_cur()
+
+    flush_cur()
+
+    if not segs and fallback_text.strip():
+        parts = [p.strip() for p in re.split(r"(?<=[。！？.!?])\s*", fallback_text.strip()) if p.strip()]
+        if not parts:
+            parts = [fallback_text.strip()]
+        step = max(0.8, chunk_dur / max(1, len(parts)))
+        for i, p in enumerate(parts):
+            segs.append({
+                "start": round(offset + i * step, 2),
+                "end": round(offset + min(chunk_dur, (i + 1) * step), 2),
+                "text_orig": p,
+            })
+    return segs
+
+
+def transcribe_with_elevenlabs_scribe(
+    job_id: str,
+    clean_wav: str,
+    elevenlabs_api_key: str,
+    source_lang: str,
+    cache_dir: str,
+) -> Tuple[List[dict], str]:
+    """Nhận diện giọng nói đám mây bằng ElevenLabs Scribe v2/v1 (0 tốn RAM trên Render, chính xác 90+ ngôn ngữ)."""
+    el_keys = _split_api_keys(elevenlabs_api_key)
+    if not el_keys:
+        raise RuntimeError("Thiếu ElevenLabs API Key.")
+
+    total_dur = get_media_duration(clean_wav)
+    chunk_sec = 300.0
+    num_chunks = max(1, int(math.ceil(total_dur / chunk_sec))) if total_dur > 0 else 1
+
+    def process_chunk(idx: int):
+        offset = idx * chunk_sec
+        chunk_mp3 = os.path.join(cache_dir, f"el_stt_{idx}.mp3")
+        cmd = ["ffmpeg", "-y", "-ss", str(offset), "-i", clean_wav]
+        if num_chunks > 1:
+            cmd += ["-t", str(chunk_sec)]
+        cmd += ["-ar", "16000", "-ac", "1", "-b:a", "48k", chunk_mp3]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        c_dur = max(0.5, get_media_duration(chunk_mp3))
+
+        last_err = ""
+        res_json = None
+        for model_id in ("scribe_v2", "scribe_v1"):
+            for k_off in range(len(el_keys)):
+                ekey = el_keys[(idx + k_off) % len(el_keys)]
+                data = {
+                    "model_id": model_id,
+                    "timestamps_granularity": "word",
+                    "tag_audio_events": "false",
+                }
+                if source_lang and source_lang != "auto":
+                    data["language_code"] = source_lang
+                try:
+                    with open(chunk_mp3, "rb") as fp:
+                        with httpx.Client(timeout=180.0) as client:
+                            resp = client.post(
+                                "https://api.elevenlabs.io/v1/speech-to-text",
+                                headers={"xi-api-key": ekey},
+                                data=data,
+                                files={"file": (f"chunk_{idx}.mp3", fp, "audio/mpeg")},
+                            )
+                    if resp.status_code == 200:
+                        res_json = resp.json()
+                        break
+                    last_err = f"ElevenLabs STT ({resp.status_code}): {resp.text[:220]}"
+                except Exception as ex:
+                    last_err = str(ex)[:180]
+            if res_json is not None:
+                break
+
+        if res_json is None:
+            raise RuntimeError(f"ElevenLabs STT lỗi ở đoạn {idx + 1}: {last_err}")
+
+        words = res_json.get("words") or []
+        full_txt = str(res_json.get("text") or "")
+        det_l = str(res_json.get("language_code") or source_lang or "auto")
+        segs_out = _group_elevenlabs_words_to_segments(words, offset, full_txt, c_dur)
+        return idx, segs_out, det_l
+
+    add_log(job_id, f"🎙️ ElevenLabs Scribe đang bóc tách lời thoại trên đám mây ({num_chunks} phần • {len(el_keys)} key)...")
+    jobs[job_id].update({
+        "progress": 24,
+        "step": 2,
+        "message": f"🎙️ ElevenLabs Scribe đang nhận diện giọng nói ({num_chunks} phần)..."
+    })
+
+    chunk_results = {}
+    detected_lang = source_lang
+    with ThreadPoolExecutor(max_workers=min(4, num_chunks)) as ex:
+        for idx, segs_out, lang_found in ex.map(process_chunk, range(num_chunks)):
+            chunk_results[idx] = segs_out
+            if idx == 0 and lang_found:
+                detected_lang = lang_found
+
+    all_segments = []
+    for idx in range(num_chunks):
+        all_segments.extend(chunk_results.get(idx, []))
+
+    return all_segments, detected_lang
+
+
 def transcribe_with_local_whisper(
     job_id: str,
     clean_wav: str,
@@ -689,13 +902,20 @@ def transcribe_with_local_whisper(
         "message": f"Whisper Offline ({size}) đang nhận diện chính xác từng câu nói..."
     })
 
-    # Tự động hạ xuống model 'tiny' nếu chạy trên máy chủ đám mây RAM thấp (< 1.5 GB) như Render Free Tier
+    # Bảo vệ chống tràn RAM 512MB khi chạy trên Render Free Tier
+    is_low_ram_cloud = bool(os.environ.get("RENDER"))
     try:
         mem_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-        if mem_bytes < 1.6 * (1024 ** 3) and size not in ("tiny",):
+        if mem_bytes < 1.6 * (1024 ** 3):
+            is_low_ram_cloud = True
             size = "tiny"
     except Exception:
         pass
+    if is_low_ram_cloud:
+        raise RuntimeError(
+            "Máy chủ đám mây Render Free Tier (512MB RAM) không đủ bộ nhớ để chạy Whisper Offline cục bộ. "
+            "Hãy vào '🔑 API Key' và dán ElevenLabs API Key (sk_...) hoặc Groq API Key (gsk_...) để nhận diện giọng nói siêu tốc trên đám mây!"
+        )
 
     if size not in local_whisper_cache:
         local_whisper_cache[size] = WhisperModel(size, device="cpu", compute_type="int8", cpu_threads=min(4, max(2, os.cpu_count() or 2)), num_workers=1)
@@ -1039,7 +1259,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v19.0-RenderAndWindows-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v19.1-ElevenLabs-RenderSafe-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1213,7 +1433,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v19.0-RenderAndWindows-Pro):
+    Bộ điều phối AI bất tử (v19.1-ElevenLabs-RenderSafe-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -1771,9 +1991,68 @@ def build_smooth_atempo_filters(factor: float) -> List[str]:
     return parts
 
 
-async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct: int = 0, pitch_hz: int = 0) -> str:
-    """Tổng hợp TTS siêu tốc kèm bộ nhớ đệm đĩa (TTS Cache) & chỉnh Pitch bản địa ngay từ Neural TTS."""
-    tts_voice, _, _, lang, _ = resolve_voice_preset(voice_key)
+async def synthesize_raw_tts(
+    text: str,
+    voice_key: str,
+    raw_path: str,
+    rate_pct: int = 0,
+    pitch_hz: int = 0,
+    elevenlabs_api_key: str = "",
+    prefer_elevenlabs: bool = False,
+) -> str:
+    """Tổng hợp TTS siêu tốc: Hỗ trợ ElevenLabs Neural TTS (khi chọn giọng ElevenLabs hoặc bật ưu tiên) + Edge TTS + gTTS + TTS Cache."""
+    tts_voice, _, _, lang, gender = resolve_voice_preset(voice_key)
+    v_meta = VOICE_CATALOG.get(voice_key, {})
+    explicit_el_vid = str(v_meta.get("eleven_voice_id") or "").strip()
+
+    el_keys = _split_api_keys(elevenlabs_api_key)
+    if not el_keys:
+        cfg_tmp = load_system_api_config()
+        el_keys = _split_api_keys(str(cfg_tmp.get("elevenlabs_api_key") or ""))
+
+    use_el_now = bool(el_keys) and (bool(explicit_el_vid) or prefer_elevenlabs)
+    if use_el_now:
+        el_vid = explicit_el_vid or ("pFZP5JQG7iQjIQuC4Bku" if gender == "female" else "JBFqnCBsd6RMkjVDRZzb")
+        el_speed = round(clamp(1.0 + (float(rate_pct) / 100.0), 0.75, 1.20), 2)
+        el_cache_key = hashlib.md5(f"el|{el_vid}|{el_speed}|{text}".encode("utf-8")).hexdigest()
+        el_cached_mp3 = os.path.join("cache", "tts_cache", f"{el_cache_key}.mp3")
+        if os.path.exists(el_cached_mp3) and os.path.getsize(el_cached_mp3) > 300:
+            shutil.copyfile(el_cached_mp3, raw_path)
+            return "elevenlabs"
+
+        for el_model in ("eleven_flash_v2_5", "eleven_multilingual_v2"):
+            for ekey in el_keys:
+                try:
+                    async with httpx.AsyncClient(timeout=22.0) as hcli:
+                        resp = await hcli.post(
+                            f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}?output_format=mp3_44100_128",
+                            headers={
+                                "xi-api-key": ekey,
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "text": text,
+                                "model_id": el_model,
+                                "voice_settings": {
+                                    "stability": 0.48,
+                                    "similarity_boost": 0.78,
+                                    "style": 0.22,
+                                    "use_speaker_boost": True,
+                                    "speed": el_speed,
+                                },
+                            },
+                        )
+                    if resp.status_code == 200 and len(resp.content) > 400:
+                        with open(raw_path, "wb") as out_f:
+                            out_f.write(resp.content)
+                        try:
+                            shutil.copyfile(raw_path, el_cached_mp3)
+                        except Exception:
+                            pass
+                        return "elevenlabs"
+                except Exception:
+                    pass
+
     clamped_rate = int(clamp(rate_pct, -15, 40))
     clamped_pitch = int(clamp(pitch_hz, -25, 25))
     rate_str = f"{clamped_rate:+d}%"
@@ -1801,6 +2080,7 @@ async def synthesize_raw_tts(text: str, voice_key: str, raw_path: str, rate_pct:
     tts = gTTS(text=text, lang=lang)
     tts.save(raw_path)
     return "gtts"
+
 
 
 def load_wav_stereo_float32(wav_path: str) -> np.ndarray:
@@ -1850,7 +2130,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v19.0-RenderAndWindows-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v19.1-ElevenLabs-RenderSafe-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2262,8 +2542,18 @@ def render_from_script(
 
                 raw_mp3 = os.path.join(work_dir, f"raw_{idx}.mp3")
 
+                el_key_setting = str(settings.get("elevenlabs_api_key") or "")
+                prefer_el_setting = bool(settings.get("prefer_elevenlabs_tts", True))
                 async with tts_sem:
-                    eng = await synthesize_raw_tts(text, voice_key, raw_mp3, rate_pct=edge_rate_pct, pitch_hz=native_pitch_hz)
+                    eng = await synthesize_raw_tts(
+                        text,
+                        voice_key,
+                        raw_mp3,
+                        rate_pct=edge_rate_pct,
+                        pitch_hz=native_pitch_hz,
+                        elevenlabs_api_key=el_key_setting,
+                        prefer_elevenlabs=prefer_el_setting,
+                    )
                     engines_used.add(eng)
 
                 async with cpu_sem:
@@ -2529,11 +2819,12 @@ def render_from_script(
             f_mp4.result()
             f_mp3.result()
 
-        engine_label = (
-            f"Microsoft Neural 16x + NumPy ({BEST_H264_LABEL if need_reencode else 'Stream Copy'})"
-            if "edge" in engines_used and "gtts" not in engines_used
-            else ("Edge AI + Google TTS (NumPy)" if "edge" in engines_used else "Google TTS (NumPy EQ)")
-        )
+        if "elevenlabs" in engines_used:
+            engine_label = f"ElevenLabs Neural AI + NumPy ({BEST_H264_LABEL if need_reencode else 'Stream Copy'})"
+        elif "edge" in engines_used and "gtts" not in engines_used:
+            engine_label = f"Microsoft Neural 16x + NumPy ({BEST_H264_LABEL if need_reencode else 'Stream Copy'})"
+        else:
+            engine_label = "Edge AI + Google TTS (NumPy)"
         duration_sec = get_media_duration(output_video_path) or (len(final_mix_np) / sr)
         elapsed_render = round(time.time() - t0_render, 1)
         add_log(job_id, f"✅ Hoàn tất xuất bản trong {elapsed_render}s! Video {duration_sec:.1f}s • {len(dialogues)} câu thoại.")
@@ -2624,6 +2915,7 @@ def full_ai_pipeline(
     groq_api_key: str,
     settings: dict,
     provided_srt_text: str = "",
+    elevenlabs_api_key: str = "",
 ):
     cache_dir = os.path.join("cache", job_id)
     os.makedirs(cache_dir, exist_ok=True)
@@ -2701,12 +2993,47 @@ def full_ai_pipeline(
             jobs[job_id]["asr_label"] = cached_asr.get("label", "Whisper Cache (Tức thì)")
             add_log(job_id, f"⚡ Tải tức thì {len(raw_segments)} câu thoại gốc đã nhận diện từ bộ nhớ đệm!")
         else:
-            use_groq = (asr_engine == "groq") or (asr_engine == "auto" and bool(groq_api_key.strip()))
+            has_el_key = bool(_split_api_keys(elevenlabs_api_key))
+            has_groq_key = bool(_split_api_keys(groq_api_key))
+            has_gem_key = bool(_split_api_keys(api_key))
+            is_cloud_low_ram = bool(os.environ.get("RENDER"))
+
+            use_elevenlabs_asr = (asr_engine == "elevenlabs" and has_el_key) or (
+                asr_engine == "auto" and has_el_key and not has_groq_key
+            )
+            use_groq = (asr_engine == "groq" and has_groq_key) or (
+                asr_engine == "auto" and has_groq_key
+            )
             use_local_w = (asr_engine == "local_whisper" and HAS_LOCAL_WHISPER) or (
-                asr_engine == "auto" and not use_groq and HAS_LOCAL_WHISPER
+                asr_engine == "auto" and not use_groq and not use_elevenlabs_asr and not has_gem_key and HAS_LOCAL_WHISPER and not is_cloud_low_ram
             )
 
-            if use_groq and groq_api_key.strip():
+            if use_elevenlabs_asr:
+                try:
+                    raw_segments, detected_lang = transcribe_with_elevenlabs_scribe(
+                        job_id, clean_speech_wav, elevenlabs_api_key, source_lang, cache_dir
+                    )
+                    jobs[job_id]["asr_label"] = "ElevenLabs Scribe Cloud ASR"
+                except Exception as el_err:
+                    add_log(job_id, f"⚠️ ElevenLabs STT tạm gián đoạn ({str(el_err)[:95]}), tự chuyển sang luồng dự phòng...")
+                    if has_groq_key:
+                        raw_segments, detected_lang = transcribe_with_groq_whisper(
+                            job_id, clean_speech_wav, groq_api_key, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "Groq Whisper Large v3 [Dự phòng]"
+                    elif has_gem_key:
+                        raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
+                            job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "Gemini Precision ASR [Dự phòng]"
+                    elif HAS_LOCAL_WHISPER and not is_cloud_low_ram:
+                        raw_segments, detected_lang = transcribe_with_local_whisper(
+                            job_id, clean_speech_wav, whisper_size, source_lang
+                        )
+                        jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size}) [Dự phòng]"
+                    else:
+                        raise
+            elif use_groq:
                 try:
                     raw_segments, detected_lang = transcribe_with_groq_whisper(
                         job_id, clean_speech_wav, groq_api_key, source_lang, cache_dir
@@ -2714,16 +3041,23 @@ def full_ai_pipeline(
                     jobs[job_id]["asr_label"] = "Groq Whisper Large v3 Turbo"
                 except Exception as g_err:
                     add_log(job_id, f"⚠️ Groq Whisper tạm gián đoạn ({str(g_err)[:90]}), tự động chuyển sang bộ dự phòng...")
-                    if HAS_LOCAL_WHISPER:
+                    if has_el_key:
+                        raw_segments, detected_lang = transcribe_with_elevenlabs_scribe(
+                            job_id, clean_speech_wav, elevenlabs_api_key, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "ElevenLabs Scribe [Dự phòng]"
+                    elif has_gem_key:
+                        raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
+                            job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "Gemini Precision ASR [Dự phòng]"
+                    elif HAS_LOCAL_WHISPER and not is_cloud_low_ram:
                         raw_segments, detected_lang = transcribe_with_local_whisper(
                             job_id, clean_speech_wav, whisper_size, source_lang
                         )
                         jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size}) [Dự phòng]"
                     else:
-                        raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
-                            job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
-                        )
-                        jobs[job_id]["asr_label"] = "Gemini Precision ASR [Dự phòng]"
+                        raise
             elif use_local_w:
                 try:
                     raw_segments, detected_lang = transcribe_with_local_whisper(
@@ -2731,22 +3065,28 @@ def full_ai_pipeline(
                     )
                     jobs[job_id]["asr_label"] = f"Whisper Offline ({whisper_size}) + Bypass PyAV"
                 except Exception as w_err:
-                    add_log(job_id, f"Whisper Offline gặp lỗi ({str(w_err)[:90]}), tự động chuyển sang Gemini Precision ASR...")
-                    raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
-                        job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
-                    )
-                    jobs[job_id]["asr_label"] = "Gemini Precision ASR (Dự phòng)"
+                    add_log(job_id, f"Whisper Offline gặp lỗi ({str(w_err)[:90]}), tự động chuyển sang AI Cloud ASR...")
+                    if has_el_key:
+                        raw_segments, detected_lang = transcribe_with_elevenlabs_scribe(
+                            job_id, clean_speech_wav, elevenlabs_api_key, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "ElevenLabs Scribe [Dự phòng]"
+                    else:
+                        raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
+                            job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
+                        )
+                        jobs[job_id]["asr_label"] = "Gemini Precision ASR (Dự phòng)"
             else:
-                if not _split_api_keys(api_key):
+                if not has_gem_key:
                     raise RuntimeError(
-                        "Chế độ Không Cần API Key yêu cầu thư viện Whisper Offline (faster-whisper) trên máy. "
-                        "Hãy chạy 'start_windows.bat' hoặc mở CMD gõ: python -m pip install faster-whisper"
+                        "Trên máy chủ Render (512MB RAM), vui lòng vào '🔑 API Key' và dán mã ElevenLabs API Key (sk_...) "
+                        "hoặc Groq API Key (gsk_...) để bóc tách lời thoại trên đám mây siêu tốc!"
                     )
                 raw_segments, detected_lang = transcribe_with_gemini_vad_precision(
                     job_id, clean_speech_wav, raw_audio, api_key, model_name, source_lang, cache_dir
                 )
                 jobs[job_id]["asr_label"] = "Gemini Precision ASR (Đa Model)"
-                if not raw_segments and HAS_LOCAL_WHISPER:
+                if not raw_segments and HAS_LOCAL_WHISPER and not is_cloud_low_ram:
                     add_log(job_id, "🔍 Gemini chưa tách được lời dưới nền nhạc → tự chạy Whisper Offline kiểm tra chéo...")
                     raw_segments, detected_lang = transcribe_with_local_whisper(
                         job_id, clean_speech_wav, whisper_size, source_lang
@@ -2809,7 +3149,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.0-RenderAndWindows-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.1-ElevenLabs-RenderSafe-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -2848,6 +3188,7 @@ def load_system_api_config() -> Dict[str, Any]:
     defaults: Dict[str, Any] = {
         "gemini_api_key": os.environ.get("GEMINI_API_KEY", "").strip(),
         "groq_api_key": os.environ.get("GROQ_API_KEY", "").strip(),
+        "elevenlabs_api_key": os.environ.get("ELEVENLABS_API_KEY", "").strip(),
         "gemini_model": "gemini-2.5-flash",
         "asr_engine": "auto",
         "whisper_size": "base",
@@ -2871,14 +3212,15 @@ def save_system_api_config(data: Dict[str, Any]):
     with open(SYSTEM_API_CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
-def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "") -> Tuple[str, str, str, str, str]:
+def resolve_system_api_keys(fallback_gemini: str = "", fallback_groq: str = "", fallback_eleven: str = "") -> Tuple[str, str, str, str, str, str]:
     cfg = load_system_api_config()
     g_key = str(cfg.get("gemini_api_key") or "").strip() or str(fallback_gemini or "").strip()
     q_key = str(cfg.get("groq_api_key") or "").strip() or str(fallback_groq or "").strip()
+    e_key = str(cfg.get("elevenlabs_api_key") or "").strip() or str(fallback_eleven or "").strip()
     g_mod = str(cfg.get("gemini_model") or "gemini-2.5-flash").strip() or "gemini-2.5-flash"
     asr_e = str(cfg.get("asr_engine") or "auto").strip() or "auto"
     w_sz = str(cfg.get("whisper_size") or "base").strip() or "base"
-    return g_key, q_key, g_mod, asr_e, w_sz
+    return g_key, q_key, g_mod, asr_e, w_sz, e_key
 
 
 def _hash_pwd_internal(password: str, salt: str) -> str:
@@ -3357,16 +3699,20 @@ async def api_get_system_api_config(request: Request):
     cfg = load_system_api_config()
     g_raw = str(cfg.get("gemini_api_key") or "").strip()
     q_raw = str(cfg.get("groq_api_key") or "").strip()
+    e_raw = str(cfg.get("elevenlabs_api_key") or "").strip()
     g_count = len(_split_api_keys(g_raw))
     q_count = len(_split_api_keys(q_raw))
+    e_count = len(_split_api_keys(e_raw))
     return JSONResponse({
         "ready": True,
-        "no_api_mode": (g_count == 0 and q_count == 0),
+        "no_api_mode": (g_count == 0 and q_count == 0 and e_count == 0),
         "has_local_whisper": HAS_LOCAL_WHISPER,
         "gemini_count": g_count,
         "groq_count": q_count,
+        "elevenlabs_count": e_count,
         "gemini_api_key": g_raw if is_adm else "",
         "groq_api_key": q_raw if is_adm else "",
+        "elevenlabs_api_key": e_raw if is_adm else "",
         "gemini_model": cfg.get("gemini_model") or "gemini-2.5-flash",
         "asr_engine": cfg.get("asr_engine") or "auto",
         "whisper_size": cfg.get("whisper_size") or "base",
@@ -3379,14 +3725,17 @@ async def api_admin_test_api_keys(payload: Dict[str, Any] = Body(...)):
     """Kiểm tra nhanh tình trạng hoạt động & hạn mức của từng Gemini API Key và Groq API Key."""
     g_raw = str(payload.get("gemini_api_key") or "").strip()
     q_raw = str(payload.get("groq_api_key") or "").strip()
-    if not g_raw and not q_raw:
+    e_raw = str(payload.get("elevenlabs_api_key") or "").strip()
+    if not g_raw and not q_raw and not e_raw:
         cfg = load_system_api_config()
         g_raw = str(cfg.get("gemini_api_key") or "").strip()
         q_raw = str(cfg.get("groq_api_key") or "").strip()
+        e_raw = str(cfg.get("elevenlabs_api_key") or "").strip()
 
     g_keys = _split_api_keys(g_raw)
     q_keys = _split_api_keys(q_raw)
-    results = {"gemini": [], "groq": []}
+    e_keys = _split_api_keys(e_raw)
+    results = {"gemini": [], "groq": [], "elevenlabs": []}
 
     def _test_gemini(idx_k: int, key: str):
         masked = key[:6] + "..." + key[-4:] if len(key) > 12 else "***"
@@ -3417,10 +3766,34 @@ async def api_admin_test_api_keys(payload: Dict[str, Any] = Body(...)):
         except Exception as ex:
             return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi kết nối: {str(ex)[:100]}"}
 
+    def _test_elevenlabs(idx_k: int, key: str):
+        masked = key[:6] + "..." + key[-4:] if len(key) > 12 else "***"
+        try:
+            with httpx.Client(timeout=15.0) as hc:
+                r = hc.get("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": key})
+            if r.status_code == 200:
+                sub = r.json()
+                used = int(sub.get("character_count") or 0)
+                limit = int(sub.get("character_limit") or 0)
+                rem = max(0, limit - used)
+                tier = str(sub.get("tier") or "free")
+                return {"index": idx_k + 1, "key": masked, "ok": True, "detail": f"✅ Hoạt động tốt (Gói {tier} • Còn {rem:,}/{limit:,} ký tự — Scribe STT & TTS sẵn sàng)"}
+            if r.status_code == 401:
+                # Some scoped keys only have speech_to_text / text_to_speech without user_read
+                with httpx.Client(timeout=15.0) as hc2:
+                    r2 = hc2.get("https://api.elevenlabs.io/v1/voices", headers={"xi-api-key": key})
+                if r2.status_code == 200:
+                    return {"index": idx_k + 1, "key": masked, "ok": True, "detail": "✅ Hoạt động tốt (ElevenLabs Scribe STT & Neural TTS sẵn sàng)"}
+            return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi HTTP {r.status_code}: {r.text[:100]}"}
+        except Exception as ex:
+            return {"index": idx_k + 1, "key": masked, "ok": False, "detail": f"❌ Lỗi kết nối: {str(ex)[:100]}"}
+
     for i, gk in enumerate(g_keys):
         results["gemini"].append(await asyncio.to_thread(_test_gemini, i, gk))
     for i, qk in enumerate(q_keys):
         results["groq"].append(await asyncio.to_thread(_test_groq, i, qk))
+    for i, ek in enumerate(e_keys):
+        results["elevenlabs"].append(await asyncio.to_thread(_test_elevenlabs, i, ek))
 
     return JSONResponse(results)
 
@@ -3431,6 +3804,8 @@ async def api_save_system_api_config(request: Request, payload: Dict[str, Any] =
         cfg["gemini_api_key"] = str(payload["gemini_api_key"]).strip()
     if "groq_api_key" in payload:
         cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
+    if "elevenlabs_api_key" in payload:
+        cfg["elevenlabs_api_key"] = str(payload["elevenlabs_api_key"]).strip()
     if payload.get("gemini_model"):
         cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
     if payload.get("asr_engine"):
@@ -4303,6 +4678,8 @@ async def start_auto_dub(
     background_tasks: BackgroundTasks,
     api_key: str = Form(""),
     groq_api_key: str = Form(""),
+    elevenlabs_api_key: str = Form(""),
+    prefer_elevenlabs_tts: bool = Form(True),
     video: Optional[UploadFile] = File(None),
     srt_file: Optional[UploadFile] = File(None),
     fetched_id: str = Form(""),
@@ -4343,7 +4720,7 @@ async def start_auto_dub(
     trim_start: float = Form(0.0),
     trim_end: float = Form(0.0),
 ):
-    sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize = resolve_system_api_keys(api_key, groq_api_key)
+    sys_g_key, sys_q_key, sys_model, sys_asr, sys_wsize, sys_el_key = resolve_system_api_keys(api_key, groq_api_key, elevenlabs_api_key)
     # Chế độ 100% Không Cần API Key: tự động dùng Whisper Offline + Neural Translate Miễn Phí + Edge TTS!
     if not gemini_model or gemini_model.strip() in ("gemini-2.5-flash", "gemini-3.5-flash-lite"):
         gemini_model = sys_model
@@ -4385,6 +4762,8 @@ async def start_auto_dub(
         "asr_engine": asr_engine,
         "whisper_size": whisper_size,
         "gemini_model": gemini_model.strip() or "gemini-2.5-flash",
+        "elevenlabs_api_key": sys_el_key,
+        "prefer_elevenlabs_tts": prefer_elevenlabs_tts,
         "review_before_render": review_before_render,
         "idle_vol": idle_vol,
         "duck_vol": duck_vol,
@@ -4434,6 +4813,7 @@ async def start_auto_dub(
         sys_q_key,
         settings,
         provided_srt,
+        sys_el_key,
     )
     return JSONResponse({"job_id": job_id})
 
@@ -4524,7 +4904,7 @@ async def download_srt(job_id: str):
 
 @app.post("/api/retranslate-line")
 async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
-    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
+    api_key, groq_key, sys_m, _, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
     model_name = str(payload.get("model_name") or sys_m).strip()
     orig_text = str(payload.get("text_orig", "")).strip()
     cur_trans = str(payload.get("text_trans", "")).strip()
@@ -4554,7 +4934,7 @@ async def generate_social_kit(job_id: str, payload: Dict[str, Any] = Body(...)):
     if job_id not in jobs or "script" not in jobs[job_id]:
         return JSONResponse({"error": "Chưa có dữ liệu kịch bản"}, status_code=404)
 
-    api_key, groq_key, sys_m, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
+    api_key, groq_key, sys_m, _, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
     model_name = str(payload.get("model_name") or sys_m).strip()
     script = jobs[job_id]["script"]
     sample_lines = "\n".join(d.get("text_trans", "") for d in script.get("dialogues", [])[:25])
@@ -4783,7 +5163,7 @@ async def api_stt_standalone(
     raw_wav = os.path.join(work_dir, "raw.wav")
     clean_wav = os.path.join(work_dir, "clean16k.wav")
 
-    api_key, groq_api_key, _, _, _ = resolve_system_api_keys(api_key, groq_api_key)
+    api_key, groq_api_key, _, _, _, el_api_key = resolve_system_api_keys(api_key, groq_api_key)
     try:
         with open(in_path, "wb") as f:
             shutil.copyfileobj(media.file, f)
@@ -4852,7 +5232,7 @@ async def api_translate_srt(
     if srt_file is not None and srt_file.filename:
         raw_content = (await srt_file.read()).decode("utf-8", errors="ignore")
 
-    api_key, groq_api_key, sys_m, _, _ = resolve_system_api_keys(api_key, groq_api_key)
+    api_key, groq_api_key, sys_m, _, _, _ = resolve_system_api_keys(api_key, groq_api_key)
     if not model_name:
         model_name = sys_m
     if not raw_content:

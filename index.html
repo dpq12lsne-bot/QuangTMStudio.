@@ -104,7 +104,7 @@
         <div class="min-w-0">
           <div class="font-tech font-extrabold text-[15px] text-white tracking-tight leading-tight flex items-center gap-1">
             <span><span class="bg-gradient-to-r from-cyan-300 to-fuchsia-300 bg-clip-text text-transparent">Quang</span>TMStudio</span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.0</span>
+            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.1</span>
           </div>
           <div class="text-[8.5px] font-bold tracking-[0.14em] text-cyan-300/80 uppercase">STUDIO AI • BY QUANG</div>
         </div>
@@ -167,7 +167,7 @@
       </div>
       <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
         <span class="flex items-center gap-1.5 font-bold text-cyan-300"><span class="w-4 h-4 rounded bg-gradient-to-tr from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-[9px] inline-flex items-center justify-center">Q</span> QuangTMStudio</span>
-        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.0</span>
+        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.1</span>
       </div>
     </div>
   </aside>
@@ -500,6 +500,9 @@
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer text-amber-300">
                   <input id="reviewBeforeRender" type="checkbox" class="accent-amber-400" /> Duyệt kịch bản trước
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer text-amber-300 font-semibold col-span-2">
+                  <input id="preferElevenLabsTtsCheck" type="checkbox" checked class="accent-amber-400" /> 🎙️ Dùng giọng ElevenLabs AI khi có API Key (tắt nếu chỉ dùng ElevenLabs để chép lời)
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer text-fuchsia-300 font-semibold col-span-2">
                   <input id="bgRunNotifyCheck" type="checkbox" checked class="accent-fuchsia-400" /> 🌙 Cho phép chạy ngầm &amp; thông báo chuông + popup khi xong
@@ -1233,7 +1236,14 @@
         </div>
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-bold text-emerald-300">2. Groq API Key — Whisper Large v3 Turbo (Miễn phí • Chép lời nhanh gấp 10 lần &amp; KHÔNG tốn quota Gemini):</label>
+            <label class="text-xs font-bold text-fuchsia-300">2. ElevenLabs API Key — Scribe STT &amp; Giọng Đọc Điện Ảnh VIP (Chạy cực mượt trên Render):</label>
+            <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key ElevenLabs ↗</a>
+          </div>
+          <input id="elevenlabsApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã sk_... từ ElevenLabs (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-fuchsia-500/40 rounded-xl px-4 py-2.5 text-sm text-white" />
+        </div>
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold text-emerald-300">3. Groq API Key — Whisper Large v3 Turbo (Miễn phí • Chép lời nhanh gấp 10 lần):</label>
             <a href="https://console.groq.com/keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key Groq miễn phí ↗</a>
           </div>
           <input id="groqApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã gsk_... (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
@@ -1242,8 +1252,9 @@
         <div class="grid grid-cols-2 gap-3 text-xs">
           <select id="asrEngine" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
             <option value="auto">ASR: Tự động thông minh</option>
+            <option value="elevenlabs">ASR: ElevenLabs Scribe Cloud</option>
             <option value="groq">ASR: Groq Whisper Large v3</option>
-            <option value="local_whisper">ASR: Whisper Offline</option>
+            <option value="local_whisper">ASR: Whisper Offline (Laptop)</option>
             <option value="gemini_vad">ASR: Gemini VAD</option>
           </select>
           <select id="whisperSize" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
@@ -1796,9 +1807,11 @@
         if (currentAuthUser && currentAuthUser.is_admin) {
           if ($("apiKey") && document.activeElement !== $("apiKey")) $("apiKey").value = cfg.gemini_api_key || "";
           if ($("groqApiKey") && document.activeElement !== $("groqApiKey")) $("groqApiKey").value = cfg.groq_api_key || "";
+          if ($("elevenlabsApiKey") && document.activeElement !== $("elevenlabsApiKey")) $("elevenlabsApiKey").value = cfg.elevenlabs_api_key || "";
         } else {
           if ($("apiKey")) $("apiKey").value = "";
           if ($("groqApiKey")) $("groqApiKey").value = "";
+          if ($("elevenlabsApiKey")) $("elevenlabsApiKey").value = "";
         }
         if ($("geminiModel") && document.activeElement !== $("geminiModel") && cfg.gemini_model) $("geminiModel").value = cfg.gemini_model;
         if ($("asrEngine") && document.activeElement !== $("asrEngine") && cfg.asr_engine) $("asrEngine").value = cfg.asr_engine;
@@ -1806,8 +1819,13 @@
 
         const gCnt = Number(cfg.gemini_count || 0);
         const qCnt = Number(cfg.groq_count || 0);
-        if (gCnt > 0 || qCnt > 0) {
-          $("sideGeminiBadge").textContent = `Sẵn sàng (${gCnt}G${qCnt > 0 ? "+" + qCnt + "Q" : ""})`;
+        const eCnt = Number(cfg.elevenlabs_count || 0);
+        if (gCnt > 0 || qCnt > 0 || eCnt > 0) {
+          const parts = [];
+          if (gCnt > 0) parts.push(`${gCnt}G`);
+          if (eCnt > 0) parts.push(`${eCnt}EL`);
+          if (qCnt > 0) parts.push(`${qCnt}Q`);
+          $("sideGeminiBadge").textContent = `Sẵn sàng (${parts.join("+")})`;
           $("sideGeminiBadge").className = "font-bold text-emerald-400";
         } else {
           $("sideGeminiBadge").textContent = "🆓 Chạy Không Cần API";
@@ -1832,6 +1850,7 @@
           body: JSON.stringify({
             gemini_api_key: $("apiKey").value.trim(),
             groq_api_key: $("groqApiKey").value.trim(),
+            elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
             gemini_model: $("geminiModel").value.trim() || "gemini-2.5-flash",
             asr_engine: $("asrEngine").value,
             whisper_size: $("whisperSize").value,
@@ -2046,6 +2065,7 @@
         watermark_text: $("watermarkText").value.trim(),
         bgm_preset: $("bgmPreset").value,
         anti_copyright_mode: $("studioAntiCopyrightMode") ? $("studioAntiCopyrightMode").value : "off",
+        prefer_elevenlabs_tts: $("preferElevenLabsTtsCheck") ? $("preferElevenLabsTtsCheck").checked : true,
         glossary: $("glossaryInput").value || "",
       };
     }
@@ -2287,6 +2307,7 @@
       if (currentFetchedId) fd.append("fetched_id", currentFetchedId);
       fd.append("api_key", apiKey);
       fd.append("groq_api_key", $("groqApiKey").value.trim());
+      fd.append("elevenlabs_api_key", $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "");
       Object.entries(s).forEach(([k, v]) => fd.append(k, String(v)));
 
       const res = await fetch("/api/auto-dub", { method: "POST", body: fd });
@@ -4455,6 +4476,7 @@
             body: JSON.stringify({
               gemini_api_key: $("apiKey").value.trim(),
               groq_api_key: $("groqApiKey").value.trim(),
+              elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
             })
           });
           const d = await res.json();
@@ -4462,6 +4484,9 @@
           let rows = [];
           (d.gemini || []).forEach(g => {
             rows.push(`<div class="${g.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">Gemini #${g.index} (${g.key}): ${escapeHtmlSafe(g.detail)}</div>`);
+          });
+          (d.elevenlabs || []).forEach(el => {
+            rows.push(`<div class="${el.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">ElevenLabs #${el.index} (${el.key}): ${escapeHtmlSafe(el.detail)}</div>`);
           });
           (d.groq || []).forEach(q => {
             rows.push(`<div class="${q.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">Groq #${q.index} (${q.key}): ${escapeHtmlSafe(q.detail)}</div>`);
