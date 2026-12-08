@@ -104,7 +104,7 @@
         <div class="min-w-0">
           <div class="font-tech font-extrabold text-[15px] text-white tracking-tight leading-tight flex items-center gap-1">
             <span><span class="bg-gradient-to-r from-cyan-300 to-fuchsia-300 bg-clip-text text-transparent">Quang</span>TMStudio</span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.3</span>
+            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.5</span>
           </div>
           <div class="text-[8.5px] font-bold tracking-[0.14em] text-cyan-300/80 uppercase">STUDIO AI • BY QUANG</div>
         </div>
@@ -167,7 +167,7 @@
       </div>
       <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
         <span class="flex items-center gap-1.5 font-bold text-cyan-300"><span class="w-4 h-4 rounded bg-gradient-to-tr from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-[9px] inline-flex items-center justify-center">Q</span> QuangTMStudio</span>
-        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.3</span>
+        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.5</span>
       </div>
     </div>
   </aside>
@@ -2389,6 +2389,9 @@
               persistBgJobsToStorage();
               triggerDubCompletionNotification(updatedRec);
             }
+            if (d.status === "done") {
+              loadProjects();
+            }
             if (currentJobId === jobId) {
               renderCompletedStudio(d, d.status === "review");
             }
@@ -3102,21 +3105,39 @@
       }
     };
 
-    // Projects History
+    // Projects History (Tự động lưu & hiển thị đầy đủ MP4/MP3/SRT + Xóa)
+    async function deleteSavedProject(jobId) {
+      if (!confirm("Xóa video này khỏi danh sách Kết Quả Đã Tạo?")) return;
+      try {
+        await fetch(`/api/projects/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+        loadProjects();
+      } catch (e) {}
+    }
+
     async function loadProjects() {
-      const res = await fetch("/api/projects");
-      const items = await res.json();
-      $("projectsGrid").innerHTML = items.length ? items.map(p => `
-        <div class="cyber-panel rounded-2xl p-4 space-y-2.5">
-          <video src="${p.video_url}" controls class="w-full h-36 rounded-xl bg-black object-cover"></video>
-          <div class="text-xs font-bold text-white truncate">${p.title || p.job_id}</div>
-          <div class="flex gap-2 text-[11px]">
-            <a href="${p.video_url}" download class="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">MP4</a>
-            <a href="${p.audio_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">MP3</a>
-            <a href="${p.srt_url}" download class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">SRT</a>
+      try {
+        const res = await fetch("/api/projects");
+        if (!res.ok) return;
+        const items = await res.json();
+        $("projectsGrid").innerHTML = Array.isArray(items) && items.length ? items.map(p => `
+          <div class="cyber-panel rounded-2xl p-4 space-y-2.5">
+            <video src="${escapeHtmlSafe(p.video_url)}" controls preload="metadata" class="w-full h-40 rounded-xl bg-black object-contain"></video>
+            <div class="space-y-0.5">
+              <div class="text-xs font-extrabold text-white truncate" title="${escapeHtmlSafe(p.title || p.job_id)}">${escapeHtmlSafe(p.title || p.job_id)}</div>
+              <div class="text-[10px] text-cyan-300/80 flex items-center justify-between gap-2">
+                <span class="truncate">${escapeHtmlSafe(p.genre || "Video AI")}${p.duration ? ` • ${p.duration}s` : ""}</span>
+                <span class="font-mono text-slate-400 shrink-0">${escapeHtmlSafe(p.created_at || "")}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <a href="${escapeHtmlSafe(p.video_url)}" download class="flex-1 text-center py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-300 font-extrabold">⬇ Tải MP4</a>
+              ${p.audio_url ? `<a href="${escapeHtmlSafe(p.audio_url)}" download class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">MP3</a>` : ""}
+              ${p.srt_url ? `<a href="${escapeHtmlSafe(p.srt_url)}" download class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">SRT</a>` : ""}
+              <button type="button" onclick="deleteSavedProject('${escapeHtmlSafe(p.job_id)}')" title="Xóa khỏi danh sách" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold">🗑</button>
+            </div>
           </div>
-        </div>
-      `).join("") : `<div class="col-span-full text-xs text-slate-400">Chưa có dự án nào.</div>`;
+        `).join("") : `<div class="col-span-full text-xs text-slate-400 py-8 text-center">Chưa có video nào được lưu. Video sẽ tự động lưu tại đây ngay sau khi xử lý xong!</div>`;
+      } catch (e) {}
     }
     $("refreshProjectsBtn").onclick = loadProjects;
   
@@ -4390,7 +4411,8 @@
           $("reupResultVideo").play().catch(() => {});
           $("reupExportActions").classList.remove("hidden");
           $("reupDownloadMp4Btn").href = d.video_url;
-          $("reupStatusBadge").textContent = `✅ Xong (${d.duration}s • ${d.size_mb} MB)`;
+          $("reupStatusBadge").textContent = `✅ Đã tự lưu vào Kết Quả (${d.duration}s • ${d.size_mb} MB)`;
+          loadProjects();
           $("reupAppliedTags").innerHTML = (d.applied_tags || [])
             .map(t => `<span class="px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-bold">✓ ${t}</span>`)
             .join("");

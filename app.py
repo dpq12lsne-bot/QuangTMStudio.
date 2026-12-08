@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.3-FullAuditFixed-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.5-AutoSaveResults-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -408,14 +408,22 @@ def record_realtime_stat(video_dur_sec: float = 0.0, manual_work_multiplier: flo
         pass
 
 
-def save_project_to_history(entry: dict):
+_PROJECTS_DB_LOCK = threading.Lock() if "threading" in globals() else None
+
+
+def save_project_to_history(entry: dict, record_stat: bool = True):
+    """Tự động lưu video đã xử lý xong vào danh sách Kết Quả Đã Tạo (projects_history.json)."""
     items = load_projects_history()
-    items = [x for x in items if x.get("job_id") != entry.get("job_id")]
+    items = [x for x in items if x.get("job_id") != entry.get("job_id") and x.get("video_url") != entry.get("video_url")]
     items.insert(0, entry)
-    items = items[:40]
-    with open(PROJECTS_DB, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
-    record_realtime_stat(video_dur_sec=float(entry.get("duration") or 0.0), manual_work_multiplier=18.0)
+    items = items[:80]
+    try:
+        with open(PROJECTS_DB, "w", encoding="utf-8") as f:
+            json.dump(items, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    if record_stat:
+        record_realtime_stat(video_dur_sec=float(entry.get("duration") or 0.0), manual_work_multiplier=18.0)
 
 
 
@@ -1259,7 +1267,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v19.3-FullAuditFixed-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v19.5-AutoSaveResults-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1433,7 +1441,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v19.3-FullAuditFixed-Pro):
+    Bộ điều phối AI bất tử (v19.5-AutoSaveResults-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -2004,6 +2012,17 @@ def _get_el_http_client() -> httpx.AsyncClient:
     return _EL_HTTP_CLIENT
 
 
+def _clean_speakable_tts_text(text: str) -> str:
+    """Làm sạch văn bản trước khi gửi TTS; trả về chuỗi rỗng nếu chỉ toàn dấu câu/ký tự đặc biệt không đọc được."""
+    s = re.sub(r"[\s\u200b\ufeff]+", " ", str(text or "")).strip()
+    if not s:
+        return ""
+    # Kiểm tra xem có ít nhất 1 chữ cái hoặc chữ số đọc được hay không (hỗ trợ Unicode tiếng Việt, Trung, Anh, Hàn, Nhật...)
+    if not any(ch.isalnum() for ch in s):
+        return ""
+    return s
+
+
 async def synthesize_raw_tts(
     text: str,
     voice_key: str,
@@ -2014,6 +2033,9 @@ async def synthesize_raw_tts(
     prefer_elevenlabs: bool = False,
 ) -> str:
     """Tổng hợp TTS siêu tốc: ElevenLabs Flash v2.5 (HTTP Keep-Alive Pool) + Edge TTS + gTTS + TTS Cache."""
+    text = _clean_speakable_tts_text(text)
+    if not text:
+        return "skip"
     tts_voice, _, _, lang, gender = resolve_voice_preset(voice_key)
     v_meta = VOICE_CATALOG.get(voice_key, {})
     explicit_el_vid = str(v_meta.get("eleven_voice_id") or "").strip()
@@ -2090,9 +2112,14 @@ async def synthesize_raw_tts(
         except Exception:
             await asyncio.sleep(0.10)
 
-    tts = gTTS(text=text, lang=lang)
-    tts.save(raw_path)
-    return "gtts"
+    try:
+        tts = gTTS(text=text, lang=lang)
+        tts.save(raw_path)
+        if os.path.exists(raw_path) and os.path.getsize(raw_path) > 200:
+            return "gtts"
+    except Exception:
+        pass
+    return "skip"
 
 
 
@@ -2143,7 +2170,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v19.3-FullAuditFixed-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v19.5-AutoSaveResults-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2519,9 +2546,10 @@ def render_from_script(
 
             async def worker(idx: int, line: dict):
                 nonlocal completed
-                text = str(line.get("text_trans", "")).strip()
+                text = _clean_speakable_tts_text(str(line.get("text_trans", "")))
                 if not text:
                     completed += 1
+                    jobs[job_id]["progress"] = 64 + int((completed / total_lines) * 23)
                     return
                 speaker = line.get("speaker", "NARRATOR")
                 char_info = characters.get(speaker, {"voice": "vi_hh3d_nam", "pitch_pct": 0})
@@ -2558,33 +2586,41 @@ def render_from_script(
 
                 el_key_setting = str(settings.get("elevenlabs_api_key") or "")
                 prefer_el_setting = bool(settings.get("prefer_elevenlabs_tts", True))
-                async with tts_sem:
-                    eng = await synthesize_raw_tts(
-                        text,
-                        voice_key,
-                        raw_mp3,
-                        rate_pct=edge_rate_pct,
-                        pitch_hz=native_pitch_hz,
-                        elevenlabs_api_key=el_key_setting,
-                        prefer_elevenlabs=prefer_el_setting,
-                    )
+                try:
+                    async with tts_sem:
+                        eng = await synthesize_raw_tts(
+                            text,
+                            voice_key,
+                            raw_mp3,
+                            rate_pct=edge_rate_pct,
+                            pitch_hz=native_pitch_hz,
+                            elevenlabs_api_key=el_key_setting,
+                            prefer_elevenlabs=prefer_el_setting,
+                        )
+                    if eng == "skip" or not os.path.exists(raw_mp3) or os.path.getsize(raw_mp3) < 200:
+                        completed += 1
+                        jobs[job_id]["progress"] = 64 + int((completed / total_lines) * 23)
+                        return
                     engines_used.add(eng)
 
-                async with cpu_sem:
-                    clip_np = await asyncio.to_thread(
-                        master_voice_clip_fast_np,
-                        raw_mp3,
-                        voice_key,
-                        pitch_pct,
-                        base_speed,
-                        avail_dur,
-                        eng,
-                        broadcast_eq,
-                        strict_lip_sync,
-                        1.0 if eng in ("edge", "elevenlabs") else global_speed,
-                        eng == "edge",
-                    )
-                    raw_results[idx] = (clip_np, start_sec, avail_dur)
+                    async with cpu_sem:
+                        clip_np = await asyncio.to_thread(
+                            master_voice_clip_fast_np,
+                            raw_mp3,
+                            voice_key,
+                            pitch_pct,
+                            base_speed,
+                            avail_dur,
+                            eng,
+                            broadcast_eq,
+                            strict_lip_sync,
+                            1.0 if eng in ("edge", "elevenlabs") else global_speed,
+                            eng == "edge",
+                        )
+                        if len(clip_np) > 0:
+                            raw_results[idx] = (clip_np, start_sec, avail_dur)
+                except Exception as line_err:
+                    add_log(job_id, f"⚠️ Bỏ qua câu #{idx + 1} do lỗi TTS ({str(line_err)[:70]}), tiếp tục xuất video...")
 
                 completed += 1
                 jobs[job_id]["progress"] = 64 + int((completed / total_lines) * 23)
@@ -3163,7 +3199,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.3-FullAuditFixed-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.5-AutoSaveResults-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -4963,7 +4999,55 @@ async def get_job_status(job_id: str):
 
 @app.get("/api/projects")
 async def list_projects():
-    return JSONResponse(load_projects_history())
+    items = load_projects_history()
+    valid_items = []
+    seen_urls = set()
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        vurl = str(it.get("video_url") or "").strip()
+        if not vurl:
+            continue
+        local_p = vurl.lstrip("/")
+        if os.path.exists(local_p) and os.path.getsize(local_p) > 500:
+            valid_items.append(it)
+            seen_urls.add(vurl)
+
+    # Tự động quét thêm các tệp MP4 đã xuất trong thư mục outputs/ chưa có trong danh sách
+    if os.path.isdir("outputs"):
+        try:
+            mp4_files = [
+                fn for fn in os.listdir("outputs")
+                if fn.lower().endswith(".mp4") and not fn.startswith("highlight_")
+            ]
+            mp4_files.sort(key=lambda fn: os.path.getmtime(os.path.join("outputs", fn)), reverse=True)
+            for fn in mp4_files[:40]:
+                vurl = f"/outputs/{fn}"
+                if vurl in seen_urls:
+                    continue
+                fp = os.path.join("outputs", fn)
+                if os.path.getsize(fp) <= 500:
+                    continue
+                m_ts = time.strftime("%d/%m/%Y %H:%M", time.localtime(os.path.getmtime(fp)))
+                mode_guess = "reup" if fn.startswith("reup_") else ("merge" if fn.startswith("merged_") else "voiceover")
+                valid_items.append({
+                    "job_id": os.path.splitext(fn)[0],
+                    "title": os.path.splitext(fn)[0],
+                    "created_at": m_ts,
+                    "mode": mode_guess,
+                    "genre": "Lách Bản Quyền Pro" if mode_guess == "reup" else "Thuyết Minh AI",
+                    "duration": round(get_media_duration(fp), 1),
+                    "video_url": vurl,
+                    "original_url": "",
+                    "audio_url": "",
+                    "srt_url": "",
+                    "dialogue_count": 0,
+                })
+                seen_urls.add(vurl)
+        except Exception:
+            pass
+
+    return JSONResponse(valid_items[:60])
 
 
 @app.delete("/api/projects/{job_id}")
@@ -5628,6 +5712,20 @@ async def api_reup_video(
         if has_bgm:
             applied_tags.append("Trộn nhạc nền")
 
+        reup_title = (os.path.splitext(video.filename)[0] if (video is not None and video.filename) else f"Lách Bản Quyền {uid}")
+        save_project_to_history({
+            "job_id": f"reup_{uid}",
+            "title": f"🛡️ {reup_title}",
+            "created_at": time.strftime("%d/%m/%Y %H:%M"),
+            "mode": "reup",
+            "genre": "Lách Bản Quyền Pro",
+            "duration": out_dur,
+            "video_url": f"/outputs/{out_name}",
+            "original_url": "",
+            "audio_url": "",
+            "srt_url": "",
+            "dialogue_count": 0,
+        }, record_stat=False)
         record_realtime_stat(video_dur_sec=out_dur, manual_work_multiplier=8.0)
         return JSONResponse({
             "video_url": f"/outputs/{out_name}",
@@ -6151,6 +6249,19 @@ async def api_merge_videos(
         final_dur = round(get_media_duration(out_path), 1)
         size_mb = round(os.path.getsize(out_path) / (1024 * 1024), 2) if os.path.exists(out_path) else 0.0
 
+        save_project_to_history({
+            "job_id": f"merge_{uid}",
+            "title": f"🎞️ Ghép {len(saved_items)} video ({uid})",
+            "created_at": time.strftime("%d/%m/%Y %H:%M"),
+            "mode": "merge",
+            "genre": "Ghép Video Pro",
+            "duration": final_dur,
+            "video_url": f"/outputs/{out_name}",
+            "original_url": "",
+            "audio_url": "",
+            "srt_url": "",
+            "dialogue_count": 0,
+        }, record_stat=False)
         record_realtime_stat(video_dur_sec=final_dur, manual_work_multiplier=6.0)
         return JSONResponse({
             "video_url": f"/outputs/{out_name}",
@@ -6799,6 +6910,19 @@ async def api_capcut_export(
             shutil.copy(merged_no_bgm, out_path)
 
         cc_dur = round(get_media_duration(out_path), 1)
+        save_project_to_history({
+            "job_id": f"capcut_{uid}",
+            "title": f"✂️ Studio Edit ({len(rendered_parts)} đoạn)",
+            "created_at": time.strftime("%d/%m/%Y %H:%M"),
+            "mode": "edit",
+            "genre": "CapCut Studio",
+            "duration": cc_dur,
+            "video_url": f"/outputs/{out_name}",
+            "original_url": "",
+            "audio_url": "",
+            "srt_url": "",
+            "dialogue_count": 0,
+        }, record_stat=False)
         record_realtime_stat(video_dur_sec=cc_dur, manual_work_multiplier=10.0)
         return JSONResponse({
             "video_url": f"/outputs/{out_name}",

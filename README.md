@@ -1,7 +1,9 @@
-# QuangTMStudio v19.3 — Bản Rà Soát Toàn Diện (ElevenLabs AI + Chống Văng Tài Khoản + Sạch Lỗi Giao Diện)
+# QuangTMStudio v19.5 — Tự Động Lưu Video Vào Kết Quả Đã Tạo & Rà Soát Lỗi Toàn Diện
 
-## Các lỗi vừa phát hiện và sửa triệt để trong v19.3
-1. **Sửa lỗi lặp thẻ HTML ở nhãn `1. ElevenLabs API Key` (`index.html`)** và dọn sạch thông báo kiểm tra key còn sót chữ Gemini.
-2. **Mở khóa ElevenLabs Scribe cho công cụ Speech-to-Text độc lập (`/api/stt-standalone`)** và gỡ bỏ nhánh gọi Gemini cũ trong endpoint này.
-3. **Sửa chức năng viết lại từng câu thoại (`/api/retranslate-line`)** hoạt động trơn tru ngay cả khi chỉ dùng ElevenLabs API Key (tự động dùng Neural Fallback thay vì báo lỗi thiếu API Key).
-4. **Giữ nguyên toàn bộ nâng cấp từ v19.2**: Signed Session Token chống văng tài khoản khi xuất video trên Render, HTTP Keep-Alive Pool cho ElevenLabs TTS và co giãn tốc độ `atempo` mượt lên tới `1.85x–2.05x`.
+## Nâng cấp chính trong bản v19.5
+1. **Tự động lưu mọi video sau khi xử lý xong vào tab `🕘 Kết Quả Đã Tạo`**:
+   - Tự động lưu cả video từ **Tạo Thuyết Minh AI**, **Lách Bản Quyền Pro**, **Ghép Video** và **CapCut Studio**.
+   - Giao diện tự động làm mới danh sách kết quả ngay khi video xuất xong mà không cần bấm tải lại trang.
+2. **Tự động quét & lọc lỗi danh sách kết quả (`/api/projects`)**:
+   - Tự động ẩn các mục có file MP4 đã bị xóa trên ổ đĩa, đồng thời tự động quét bổ sung các file MP4 đã xuất trong `outputs/` nếu chưa có trong lịch sử.
+   - Sửa lỗi hiển thị nút tải MP3/SRT rỗng cho các video từ Lách Bản Quyền Pro và bổ sung nút **🗑 Xóa** từng mục.
