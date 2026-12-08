@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.5-AutoSaveResults-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.6-ZhViUltraSync-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -789,7 +789,7 @@ def _group_elevenlabs_words_to_segments(words: List[dict], offset: float, fallba
         cur_end = we
         last_word_end = we
 
-        if re.search(r"[。！？.!?…]$", wtxt.strip()) or (cur_end - cur_start) >= 3.8:
+        if re.search(r"[。！？.!?…]$", wtxt.strip()) or (cur_end - cur_start) >= 3.2:
             flush_cur()
 
     flush_cur()
@@ -1267,7 +1267,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v19.5-AutoSaveResults-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v19.6-ZhViUltraSync-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1441,7 +1441,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v19.5-AutoSaveResults-Pro):
+    Bộ điều phối AI bất tử (v19.6-ZhViUltraSync-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -1584,7 +1584,7 @@ def translate_segments_grounded(
     merged_segments = merge_adjacent_raw_segments(
         raw_segments,
         max_gap_sec=0.45 if mode == "voiceover" else 0.35,
-        max_merged_sec=4.6 if mode == "voiceover" else 4.2,
+        max_merged_sec=3.8 if mode == "voiceover" else 3.5,
     )
     add_log(job_id, f"Đã tối ưu nhịp thoại: {len(raw_segments)} mẩu → {len(merged_segments)} câu thuyết minh trọn ý.")
 
@@ -1650,7 +1650,7 @@ def translate_segments_grounded(
                 "id": g_idx,
                 "dur_sec": slot_s,
                 "rhythm": pace_tag,
-                "max_words": max(2, min(24, int(round(slot_s * 3.85)))),
+                "max_words": max(2, min(22, int(round(slot_s * 4.35)))),
                 "orig": seg["text_orig"]
             })
 
@@ -1965,7 +1965,24 @@ Trả về JSON duy nhất:
                         if 0 <= tid < len(final_script["dialogues"]):
                             final_script["dialogues"][tid]["text_trans"] = str(item["text_trans"]).strip()
             except Exception:
-                pass
+                for fb_it in _neural_fallback_translate_batch(sub_miss, target_lang=target_lang, glossary=glossary, style=style):
+                    tid = int(fb_it["id"])
+                    if 0 <= tid < len(final_script["dialogues"]) and str(fb_it.get("text_trans") or "").strip():
+                        final_script["dialogues"][tid]["text_trans"] = str(fb_it["text_trans"]).strip()
+
+    # Đảm bảo tuyệt đối KHÔNG sót câu tiếng Trung nào chưa dịch sang tiếng Việt
+    if target_lang == "vi":
+        still_cjk = []
+        for idx_c, dlg in enumerate(final_script["dialogues"]):
+            tv = str(dlg.get("text_trans") or "").strip()
+            to = str(dlg.get("text_orig") or "").strip()
+            if (not tv) or cjk_re.search(tv) or (len(to) > 2 and tv == to):
+                still_cjk.append({"id": idx_c, "orig": to, "dur_sec": max(0.5, float(dlg["end"]) - float(dlg["start"]))})
+        if still_cjk:
+            for fb_it in _neural_fallback_translate_batch(still_cjk, target_lang="vi", glossary=glossary, style=style):
+                tid = int(fb_it["id"])
+                if 0 <= tid < len(final_script["dialogues"]) and str(fb_it.get("text_trans") or "").strip():
+                    final_script["dialogues"][tid]["text_trans"] = str(fb_it["text_trans"]).strip()
 
     return final_script
 
@@ -2170,7 +2187,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v19.5-AutoSaveResults-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v19.6-ZhViUltraSync-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2214,7 +2231,7 @@ def master_voice_clip_fast_np(
 
     # Edge & ElevenLabs đã áp dụng một phần tốc độ bản địa; nếu câu đọc vẫn dài hơn khung thoại gốc thì ép nhịp `atempo` mượt để bắt kịp 100%!
     effective_base = 1.0 if engine_used in ("edge", "elevenlabs") else desired_speed
-    max_allowed_speed = 2.05 if strict_lip_sync else 1.50
+    max_allowed_speed = 2.25 if strict_lip_sync else 1.55
     if max_duration_sec > 0.22 and (current_sec / max(0.7, effective_base)) > (max_duration_sec * 0.94):
         target_fit_dur = max(0.22, max_duration_sec * 0.92)
         needed_ratio = current_sec / target_fit_dur
@@ -3199,7 +3216,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.5-AutoSaveResults-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.6-ZhViUltraSync-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -4802,7 +4819,7 @@ async def start_auto_dub(
     use_fetched_sub: bool = Form(True),
     mode: str = Form("dubbing"),
     style: str = Form("auto"),
-    source_lang: str = Form("auto"),
+    source_lang: str = Form("zh"),
     target_lang: str = Form("vi"),
     voiceover_gender: str = Form("auto"),
     asr_engine: str = Form("auto"),

@@ -1,9 +1,8 @@
-# QuangTMStudio v19.5 — Tự Động Lưu Video Vào Kết Quả Đã Tạo & Rà Soát Lỗi Toàn Diện
+# QuangTMStudio v19.6 — Thuyết Minh Tiếng Trung → Tiếng Việt Siêu Tốc & Bắt Kịp 100% Lời Thoại
 
-## Nâng cấp chính trong bản v19.5
-1. **Tự động lưu mọi video sau khi xử lý xong vào tab `🕘 Kết Quả Đã Tạo`**:
-   - Tự động lưu cả video từ **Tạo Thuyết Minh AI**, **Lách Bản Quyền Pro**, **Ghép Video** và **CapCut Studio**.
-   - Giao diện tự động làm mới danh sách kết quả ngay khi video xuất xong mà không cần bấm tải lại trang.
-2. **Tự động quét & lọc lỗi danh sách kết quả (`/api/projects`)**:
-   - Tự động ẩn các mục có file MP4 đã bị xóa trên ổ đĩa, đồng thời tự động quét bổ sung các file MP4 đã xuất trong `outputs/` nếu chưa có trong lịch sử.
-   - Sửa lỗi hiển thị nút tải MP3/SRT rỗng cho các video từ Lách Bản Quyền Pro và bổ sung nút **🗑 Xóa** từng mục.
+## Nâng cấp chính trong bản v19.6
+1. **Nhận diện giọng nói tiếng Trung (`zh`) & Dịch 100% sang tiếng Việt không sót chữ nào**:
+   - Tự động nhận diện lời thoại tiếng Trung qua **ElevenLabs Scribe** hoặc **Groq Whisper Large v3**.
+   - Bổ sung lớp rà soát cuối cùng: nếu bất kỳ câu nào còn sót chữ Hán (CJK) hoặc chưa dịch, hệ thống tự động dịch bù ngay lập tức bằng Neural Translate + Từ điển tên nhân vật.
+2. **Tăng tốc độ xử lý & Bắt kịp nhịp thoại nhanh của phim Trung**:
+   - Chia đoạn nhận diện gọn (`<= 3.2s`–`3.8s`) và mở khóa bộ co giãn nhịp `atempo` mượt lên tới `2.25x` để giọng thuyết minh tiếng Việt bám sát từng nhịp cắt cảnh mà không nuốt chữ.
