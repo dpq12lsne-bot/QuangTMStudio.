@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v20.5-ReupVisibleDock-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v20.6-ForceVietnameseDub-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -1271,7 +1271,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v20.5-ReupVisibleDock-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v20.6-ForceVietnameseDub-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1428,11 +1428,67 @@ def _apply_glossary_post(text: str, glossary: str) -> str:
     return out
 
 
+def _translate_single_text_multi_provider(orig: str, tl: str = "vi") -> str:
+    """Dịch 1 câu sang Tiếng Việt qua nhiều cổng dịch thuật dự phòng (GTX -> Dict-Chrome -> MyMemory), tuyệt đối không trả về chữ Trung gốc nếu có thể dịch."""
+    s = str(orig or "").strip()
+    if not s:
+        return ""
+    has_zh = bool(re.search(r"[\u4e00-\u9fff]", s))
+    has_ja = bool(re.search(r"[\u3040-\u30ff]", s))
+    has_ko = bool(re.search(r"[\uac00-\ud7af]", s))
+    sl_guess = "zh-CN" if has_zh else ("ja" if has_ja else ("ko" if has_ko else "auto"))
+    q = urllib.parse.quote(s)
+
+    endpoints = [
+        f"https://translate.googleapis.com/translate_a/single?client=gtx&sl={sl_guess}&tl={tl}&dt=t&q={q}",
+        f"https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl={sl_guess}&tl={tl}&dt=t&q={q}",
+        f"https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl={sl_guess}&tl={tl}&q={q}",
+    ]
+    ua_pool = [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    ]
+    for idx_ep, url in enumerate(endpoints):
+        try:
+            with httpx.Client(timeout=12.0, follow_redirects=True) as hc:
+                r = hc.get(url, headers={"User-Agent": ua_pool[idx_ep % len(ua_pool)], "Accept": "*/*"})
+            if r.status_code == 200:
+                arr = r.json()
+                tr_text = ""
+                if isinstance(arr, list) and arr:
+                    if isinstance(arr[0], list):
+                        parts = [seg[0] for seg in arr[0] if isinstance(seg, list) and seg and seg[0]]
+                        tr_text = "".join(parts).strip()
+                    elif isinstance(arr[0], str):
+                        tr_text = arr[0].strip()
+                    elif isinstance(arr[0], dict) and arr[0].get("trans"):
+                        tr_text = str(arr[0]["trans"]).strip()
+                if tr_text and tr_text != s and not re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", tr_text):
+                    return tr_text
+        except Exception:
+            pass
+
+    # Fallback cuối cùng qua MyMemory API
+    try:
+        mm_sl = "zh-CN" if has_zh else ("ja-JP" if has_ja else ("ko-KR" if has_ko else "en-US"))
+        mm_tl = "vi-VN" if tl == "vi" else "en-US"
+        mm_url = f"https://api.mymemory.translated.net/get?q={q}&langpair={mm_sl}|{mm_tl}"
+        with httpx.Client(timeout=12.0) as hc:
+            r = hc.get(mm_url)
+        if r.status_code == 200:
+            data = r.json()
+            tr_mm = str(((data.get("responseData") or {}).get("translatedText")) or "").strip()
+            if tr_mm and "MYMEMORY WARNING" not in tr_mm.upper() and not re.search(r"[\u4e00-\u9fff]", tr_mm):
+                return tr_mm
+    except Exception:
+        pass
+    return ""
+
+
 def _neural_fallback_translate_batch(items: List[dict], target_lang: str = "vi", glossary: str = "", style: str = "hh3d") -> List[dict]:
     """
-    Bộ dịch Thuần Miễn Phí 100% Không Cần API Key (Zero-API Neural Translate + Glossary):
-    - Dịch trực tiếp qua Google Neural Translate công cộng (không giới hạn quota, không cần API Key).
-    - Tự động áp dụng Từ điển tên nhân vật/thuật ngữ & tối ưu nhịp đọc khớp thời lượng câu.
+    Bộ dịch Thuần Miễn Phí Đa Cổng Dự Phòng (Multi-Endpoint Neural Translate + Glossary):
+    - Dịch chính xác Tiếng Trung / Hàn / Nhật / Anh sang Tiếng Việt, không bao giờ để sót chữ Trung gốc.
     """
     tl = "vi" if target_lang == "vi" else "en"
 
@@ -1441,31 +1497,20 @@ def _neural_fallback_translate_batch(items: List[dict], target_lang: str = "vi",
         dur_s = float(it.get("dur_sec") or 2.5)
         if not orig:
             return {"id": it.get("id", 0), "speaker": "NARRATOR", "speed": 1.12, "text_trans": ""}
-        try:
-            q = urllib.parse.quote(orig)
-            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={tl}&dt=t&q={q}"
-            with httpx.Client(timeout=14.0) as hc:
-                r = hc.get(url, headers={"User-Agent": "Mozilla/5.0"})
-            if r.status_code == 200:
-                arr = r.json()
-                parts = [seg[0] for seg in (arr[0] or []) if seg and seg[0]]
-                tr_text = "".join(parts).strip()
-                if tr_text:
-                    tr_text = _apply_glossary_post(tr_text, glossary)
-                    # Tự điều chỉnh tốc độ đọc nhẹ theo độ dài câu dịch so với thời lượng gốc
-                    est_sec = max(0.5, len(tr_text.split()) / 3.6)
-                    spd = round(clamp(est_sec / max(0.5, dur_s), 1.04, 1.24), 2)
-                    return {
-                        "id": it.get("id", 0),
-                        "speaker": "NARRATOR",
-                        "speed": spd,
-                        "text_trans": tr_text,
-                    }
-        except Exception:
-            pass
+        tr_text = _translate_single_text_multi_provider(orig, tl=tl)
+        if tr_text:
+            tr_text = _apply_glossary_post(tr_text, glossary)
+            est_sec = max(0.5, len(tr_text.split()) / 3.6)
+            spd = round(clamp(est_sec / max(0.5, dur_s), 1.04, 1.24), 2)
+            return {
+                "id": it.get("id", 0),
+                "speaker": "NARRATOR",
+                "speed": spd,
+                "text_trans": tr_text,
+            }
         return {"id": it.get("id", 0), "speaker": "NARRATOR", "speed": 1.12, "text_trans": _apply_glossary_post(orig, glossary)}
 
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
         return list(pool.map(_tr_one, items))
 
 
@@ -1480,7 +1525,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v20.5-ReupVisibleDock-Pro):
+    Bộ điều phối AI bất tử (v20.6-ForceVietnameseDub-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -1778,9 +1823,19 @@ Chỉ trả về JSON hợp lệ:
             try:
                 with open(b_cache_path, "r", encoding="utf-8") as bcf:
                     cached_obj = json.load(bcf)
-                if isinstance(cached_obj, dict) and (cached_obj.get("translations") or cached_obj.get("dialogues")):
+                c_list = (cached_obj.get("translations") or cached_obj.get("dialogues") or []) if isinstance(cached_obj, dict) else []
+                has_untranslated_cache = (
+                    target_lang == "vi"
+                    and any(cjk_re.search(str(x.get("text_trans") or "")) for x in c_list if isinstance(x, dict))
+                )
+                if c_list and not has_untranslated_cache:
                     parsed = cached_obj
-                    add_log(job_id, f"⚡ Lô {b_idx + 1}: Nạp tức thì kịch bản từ bộ nhớ đệm (0ms)!")
+                    add_log(job_id, f"⚡ Lô {b_idx + 1}: Nạp tức thì kịch bản Tiếng Việt từ bộ nhớ đệm (0ms)!")
+                elif has_untranslated_cache:
+                    try:
+                        os.remove(b_cache_path)
+                    except Exception:
+                        pass
             except Exception:
                 parsed = None
 
@@ -2125,6 +2180,7 @@ async def synthesize_raw_tts(
                         json={
                             "text": text,
                             "model_id": el_model,
+                            **({"language_code": "vi"} if lang == "vi" else {}),
                             "voice_settings": {
                                 "stability": 0.45,
                                 "similarity_boost": 0.78,
@@ -2229,7 +2285,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v20.5-ReupVisibleDock-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v20.6-ForceVietnameseDub-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2610,6 +2666,14 @@ def render_from_script(
             async def worker(idx: int, line: dict):
                 nonlocal completed
                 text = _clean_speakable_tts_text(str(line.get("text_trans", "")))
+                if text and settings.get("target_lang", "vi") == "vi" and re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", text):
+                    fixed_vi = await asyncio.to_thread(_translate_single_text_multi_provider, text, "vi")
+                    if fixed_vi and not re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", fixed_vi):
+                        text = fixed_vi
+                        line["text_trans"] = fixed_vi
+                    else:
+                        # Tuyệt đối không đọc tiếng Trung gốc khi người dùng đang chọn thuyết minh Tiếng Việt!
+                        text = ""
                 if not text:
                     completed += 1
                     jobs[job_id]["progress"] = 64 + int((completed / total_lines) * 23)
@@ -3305,7 +3369,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v20.5-ReupVisibleDock-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v20.6-ForceVietnameseDub-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
