@@ -31,7 +31,7 @@ except Exception:
     WhisperModel = None
     HAS_LOCAL_WHISPER = False
 
-app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v19.6-ZhViUltraSync-Pro")
+app = FastAPI(title="QuangTMStudio — AI Video & Dubbing Studio v20.5-ReupVisibleDock-Pro")
 
 for folder in ["uploads", "outputs", "cache", "cache/tts_cache", "cache/trans_cache", "temp", "previews"]:
     os.makedirs(folder, exist_ok=True)
@@ -679,8 +679,8 @@ def transcribe_with_groq_whisper(
         last_err = ""
         res_json = None
         for attempt in range(3):
-            for k_off in range(len(groq_keys)):
-                gkey = groq_keys[(idx + k_off + attempt) % len(groq_keys)]
+            healthy_groq = _get_healthy_groq_keys(groq_keys, idx + attempt)
+            for gkey in healthy_groq:
                 try:
                     with open(chunk_mp3, "rb") as fp:
                         with httpx.Client(timeout=180.0) as client:
@@ -693,8 +693,10 @@ def transcribe_with_groq_whisper(
                     if resp.status_code == 200:
                         res_json = resp.json()
                         break
+                    if resp.status_code in (401, 403, 429, 503):
+                        _mark_groq_key_issue(gkey, resp.status_code)
                     last_err = f"Groq Whisper ({resp.status_code}): {resp.text[:220]}"
-                    if resp.status_code in (429, 502, 503):
+                    if resp.status_code in (401, 403, 429, 502, 503):
                         continue
                 except Exception as gx:
                     last_err = str(gx)[:180]
@@ -837,8 +839,8 @@ def transcribe_with_elevenlabs_scribe(
         last_err = ""
         res_json = None
         for model_id in ("scribe_v2", "scribe_v1"):
-            for k_off in range(len(el_keys)):
-                ekey = el_keys[(idx + k_off) % len(el_keys)]
+            healthy_el = _get_healthy_elevenlabs_keys(el_keys, idx)
+            for ekey in healthy_el:
                 data = {
                     "model_id": model_id,
                     "timestamps_granularity": "word",
@@ -858,6 +860,8 @@ def transcribe_with_elevenlabs_scribe(
                     if resp.status_code == 200:
                         res_json = resp.json()
                         break
+                    if resp.status_code in (401, 402, 403, 429):
+                        _mark_el_key_issue(ekey, resp.status_code)
                     last_err = f"ElevenLabs STT ({resp.status_code}): {resp.text[:220]}"
                 except Exception as ex:
                     last_err = str(ex)[:180]
@@ -1267,7 +1271,7 @@ def merge_adjacent_raw_segments(raw_segments: List[dict], max_gap_sec: float = 0
 
 
 # ==============================================================================
-# ZERO-OVERLOAD AI ORCHESTRATOR (v19.6-ZhViUltraSync-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
+# ZERO-OVERLOAD AI ORCHESTRATOR (v20.5-ReupVisibleDock-Pro): MULTI-KEY + SMART BACKOFF + ZERO-FAIL FALLBACK
 # ==============================================================================
 import threading
 import random
@@ -1280,6 +1284,41 @@ _LAST_CALL_TS: Dict[str, float] = {}
 _MIN_GAP_SEC: Dict[str, float] = {}
 _MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
 _DEAD_MODELS: set = set()
+
+
+_EL_KEY_COOLDOWN: Dict[str, float] = {}
+_GROQ_KEY_COOLDOWN: Dict[str, float] = {}
+
+
+def _get_healthy_pool_keys(keys: List[str], cooldown_map: Dict[str, float], offset: int = 0) -> List[str]:
+    if not keys:
+        return []
+    now = time.time()
+    n = len(keys)
+    ordered = [keys[(offset + i) % n] for i in range(n)]
+    healthy = [k for k in ordered if now >= cooldown_map.get(_key_tag(k), 0.0)]
+    return healthy if healthy else ordered
+
+
+def _get_healthy_elevenlabs_keys(el_keys: List[str], offset: int = 0) -> List[str]:
+    return _get_healthy_pool_keys(el_keys, _EL_KEY_COOLDOWN, offset)
+
+
+def _mark_el_key_issue(ekey: str, status_code: int):
+    kid = _key_tag(ekey)
+    # 401/402/403 (hết credit hoặc key sai) -> tạm nghỉ 15 phút; 429 -> tạm nghỉ 45 giây
+    cd = 900.0 if status_code in (401, 402, 403) else 45.0
+    _EL_KEY_COOLDOWN[kid] = time.time() + cd
+
+
+def _get_healthy_groq_keys(groq_keys: List[str], offset: int = 0) -> List[str]:
+    return _get_healthy_pool_keys(groq_keys, _GROQ_KEY_COOLDOWN, offset)
+
+
+def _mark_groq_key_issue(gkey: str, status_code: int):
+    kid = _key_tag(gkey)
+    cd = 900.0 if status_code in (401, 403) else 45.0
+    _GROQ_KEY_COOLDOWN[kid] = time.time() + cd
 
 
 def _split_api_keys(raw_keys: str) -> List[str]:
@@ -1441,7 +1480,7 @@ def generate_json_resilient(
     prefer_groq_turbo: bool = False,
 ) -> dict:
     """
-    Bộ điều phối AI bất tử (v19.6-ZhViUltraSync-Pro):
+    Bộ điều phối AI bất tử (v20.5-ReupVisibleDock-Pro):
     - Chống sốc 503 High Demand bằng Sem(3) + giãn nhịp thích ứng + tự động giảm cooldown nhanh.
     - Xoay vòng đa model Gemini (`gemini-3.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.0-flash-exp`) & Groq (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`).
     - Thử tối đa 4 đợt giãn nhịp thông minh trước khi chuyển sang bộ dịch dự phòng.
@@ -2073,8 +2112,9 @@ async def synthesize_raw_tts(
             return "elevenlabs"
 
         hcli = _get_el_http_client()
+        healthy_el_keys = _get_healthy_elevenlabs_keys(el_keys, abs(hash(text)) % max(1, len(el_keys)))
         for el_model in ("eleven_flash_v2_5", "eleven_multilingual_v2"):
-            for ekey in el_keys:
+            for ekey in healthy_el_keys:
                 try:
                     resp = await hcli.post(
                         f"https://api.elevenlabs.io/v1/text-to-speech/{el_vid}?output_format=mp3_44100_128",
@@ -2102,6 +2142,8 @@ async def synthesize_raw_tts(
                         except Exception:
                             pass
                         return "elevenlabs"
+                    if resp.status_code in (401, 402, 403, 429):
+                        _mark_el_key_issue(ekey, resp.status_code)
                 except Exception:
                     pass
 
@@ -2187,7 +2229,7 @@ def master_voice_clip_fast_np(
     pitch_handled_natively: bool = False,
 ) -> np.ndarray:
     """
-    Turbo 1-Pass In-Memory Voice Mastering (v19.6-ZhViUltraSync-Pro):
+    Turbo 1-Pass In-Memory Voice Mastering (v20.5-ReupVisibleDock-Pro):
     - Gộp luôn Broadcast EQ vào bước giải mã đầu tiên (giảm 60–70% số lần gọi FFmpeg!).
     - Chỉ chạy thêm bộ co giãn nhịp `atempo` mượt khi câu đọc dài hơn khung thoại gốc,
       giữ trọn 100% từng từ và bắt kịp sát từng tình tiết phim!
@@ -2509,6 +2551,10 @@ def render_from_script(
         strict_lip_sync = bool(settings.get("strict_lip_sync", True))
         burn_subtitles = bool(settings.get("burn_subtitles", False))
         blur_orig_sub = bool(settings.get("blur_orig_sub", False))
+        blur_sub_style = str(settings.get("blur_sub_style") or "blur").strip().lower()
+        blur_sub_y_pct = clamp(float(settings.get("blur_sub_y_pct") if settings.get("blur_sub_y_pct") is not None else 83.0), 50.0, 94.0)
+        blur_sub_h_pct = clamp(float(settings.get("blur_sub_h_pct") if settings.get("blur_sub_h_pct") is not None else 15.0), 6.0, 35.0)
+        blur_sub_strength = int(clamp(float(settings.get("blur_sub_strength") if settings.get("blur_sub_strength") is not None else 18), 6, 36))
         vertical_shorts = bool(settings.get("vertical_shorts", False))
         watermark_text = str(settings.get("watermark_text") or "").strip()
         bgm_preset = str(settings.get("bgm_preset") or "none").strip()
@@ -2693,7 +2739,7 @@ def render_from_script(
         jobs[job_id].update({
             "progress": 88,
             "step": 4,
-            "message": "⚡ Đang hòa âm & xuất bản video tốc độ cao..."
+            "message": "⚡ Đang hòa âm Auto-Ducking & chuẩn bị xuất video..."
         })
 
         bgm_arr = None
@@ -2716,7 +2762,13 @@ def render_from_script(
 
         mixed_wav = os.path.join(work_dir, "final_mix.wav")
         write_wav_stereo_float32(mixed_wav, final_mix_np, sr=sr)
-        add_log(job_id, f"⚡ Hòa âm xong trong {(time.time() - t_mix0):.2f}s!")
+        del final_mix_np, base_arr
+        jobs[job_id].update({
+            "progress": 91,
+            "step": 4,
+            "message": "⚡ Hòa âm xong — Đang đóng gói video MP4..."
+        })
+        add_log(job_id, f"⚡ Hòa âm xong trong {(time.time() - t_mix0):.2f}s! Bắt đầu xuất MP4...")
 
         srt_path = os.path.join("outputs", f"sub_{job_id}.srt")
         with open(srt_path, "w", encoding="utf-8") as f:
@@ -2781,11 +2833,30 @@ def render_from_script(
                     cur_label = "[vacpre]"
 
                 if blur_orig_sub:
-                    filter_parts.append(
-                        f"{cur_label}split=2[bg0][subarea];"
-                        f"[subarea]crop=iw:ih*0.14:0:ih*0.84,boxblur=14:2[blurred];"
-                        f"[bg0][blurred]overlay=0:H*0.84[vblur]"
-                    )
+                    y_rel = clamp(blur_sub_y_pct / 100.0, 0.50, 0.94)
+                    h_rel = clamp(blur_sub_h_pct / 100.0, 0.06, min(0.35, 0.995 - y_rel))
+                    if blur_sub_style == "black":
+                        filter_parts.append(
+                            f"{cur_label}drawbox=x=0:y=ih*{y_rel:.4f}:w=iw:h=ih*{h_rel:.4f}:color=black@0.94:t=fill[vblur]"
+                        )
+                    elif blur_sub_style == "dark_glass":
+                        filter_parts.append(
+                            f"{cur_label}split=2[bg0][subarea];"
+                            f"[subarea]crop=iw:ih*{h_rel:.4f}:0:ih*{y_rel:.4f},boxblur={blur_sub_strength}:2,eq=brightness=-0.28[blurred];"
+                            f"[bg0][blurred]overlay=0:H*{y_rel:.4f}[vblur]"
+                        )
+                    elif blur_sub_style == "pixel":
+                        filter_parts.append(
+                            f"{cur_label}split=2[bg0][subarea];"
+                            f"[subarea]crop=iw:ih*{h_rel:.4f}:0:ih*{y_rel:.4f},scale=max(2\,iw/18):max(2\,ih/18):flags=neighbor,scale=iw:ih:flags=neighbor[blurred];"
+                            f"[bg0][blurred]overlay=0:H*{y_rel:.4f}[vblur]"
+                        )
+                    else:
+                        filter_parts.append(
+                            f"{cur_label}split=2[bg0][subarea];"
+                            f"[subarea]crop=iw:ih*{h_rel:.4f}:0:ih*{y_rel:.4f},boxblur={blur_sub_strength}:2[blurred];"
+                            f"[bg0][blurred]overlay=0:H*{y_rel:.4f}[vblur]"
+                        )
                     cur_label = "[vblur]"
 
                 if vertical_shorts:
@@ -2826,17 +2897,23 @@ def render_from_script(
                     filter_parts.append(f"{cur_label}subtitles='{srt_rel}':force_style='{style_str}'[vout]")
                     cur_label = "[vout]"
 
-                # Đảm bảo kích thước chẵn <= 1920p & yuv420p 8-bit để 100% tương thích đăng thẳng Facebook
-                filter_parts.append(f"{cur_label}scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p[vfbfinal]")
+                is_render_cloud = bool(os.environ.get("RENDER"))
+                max_dim = "1280" if is_render_cloud else "1920"
+                # Đảm bảo kích thước chẵn & yuv420p 8-bit để 100% tương thích đăng thẳng Facebook và tiết kiệm RAM trên Render
+                filter_parts.append(f"{cur_label}scale='min({max_dim},iw)':'min({max_dim},ih)':force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p[vfbfinal]")
                 cur_label = "[vfbfinal]"
                 filter_complex = ";".join(filter_parts)
+                safe_v_args = (
+                    ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2"]
+                    if is_render_cloud else BEST_H264_ARGS
+                )
                 try:
                     subprocess.run(
                         [
                             "ffmpeg", "-y", "-i", video_path, "-i", mixed_wav,
                             "-filter_complex", filter_complex,
                             "-map_metadata", "-1", "-map", cur_label, "-map", "1:a:0",
-                            *BEST_H264_ARGS,
+                            *safe_v_args,
                             "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest", output_video_path
                         ],
                         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -2922,6 +2999,17 @@ def render_from_script(
                 pass
 
         chapters_text = build_youtube_chapters(script)
+        _, sys_q_for_kit, sys_m_for_kit, _, _, _ = resolve_system_api_keys()
+        social_kit_auto = generate_multi_platform_social_kit(
+            job_id=job_id,
+            script=script,
+            title_hint=str(jobs[job_id].get("title") or ""),
+            api_key="",
+            groq_api_key=sys_q_for_kit,
+            model_name=sys_m_for_kit,
+        )
+        script["viral_hook"] = social_kit_auto.get("viral_hook", script.get("viral_hook", ""))
+        script["hashtags"] = social_kit_auto.get("hashtags", script.get("hashtags", ""))
 
         jobs[job_id].update({
             "status": "done",
@@ -2933,6 +3021,7 @@ def render_from_script(
             "srt_url": f"/api/srt/{job_id}",
             "highlight_url": highlight_url,
             "chapters": chapters_text,
+            "social_kit": social_kit_auto,
             "script": script,
             "settings": settings,
             "duration": round(duration_sec, 2),
@@ -3216,7 +3305,7 @@ def full_ai_pipeline(
 # ==============================================================================
 
 # ==============================================================================
-# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v19.6-ZhViUltraSync-Pro)
+# USER AUTHENTICATION & ADMIN MANAGEMENT SYSTEM (v20.5-ReupVisibleDock-Pro)
 # ==============================================================================
 import secrets
 from fastapi import Request
@@ -3491,6 +3580,7 @@ PUBLIC_API_EXACT = {
     "/api/auth/forgot-password",
     "/api/auth/reset-by-recovery",
     "/api/auth/registration-policy",
+    "/api/ping",
     "/api/live-stats",
     "/api/system-info",
     "/api/lan-info",
@@ -3936,9 +4026,9 @@ async def api_save_system_api_config(request: Request, payload: Dict[str, Any] =
     cfg = load_system_api_config()
     cfg["gemini_api_key"] = ""
     if "groq_api_key" in payload:
-        cfg["groq_api_key"] = str(payload["groq_api_key"]).strip()
+        cfg["groq_api_key"] = ", ".join(_split_api_keys(str(payload["groq_api_key"])))
     if "elevenlabs_api_key" in payload:
-        cfg["elevenlabs_api_key"] = str(payload["elevenlabs_api_key"]).strip()
+        cfg["elevenlabs_api_key"] = ", ".join(_split_api_keys(str(payload["elevenlabs_api_key"])))
     if payload.get("gemini_model"):
         cfg["gemini_model"] = str(payload["gemini_model"]).strip()[:60]
     if payload.get("asr_engine"):
@@ -3950,7 +4040,13 @@ async def api_save_system_api_config(request: Request, payload: Dict[str, Any] =
     save_system_api_config(cfg)
     _MODEL_COOLDOWN_UNTIL.clear()
     _DEAD_MODELS.clear()
-    return JSONResponse({"ok": True})
+    _EL_KEY_COOLDOWN.clear()
+    _GROQ_KEY_COOLDOWN.clear()
+    return JSONResponse({
+        "ok": True,
+        "elevenlabs_count": len(_split_api_keys(cfg.get("elevenlabs_api_key", ""))),
+        "groq_count": len(_split_api_keys(cfg.get("groq_api_key", ""))),
+    })
 
 @app.get("/api/admin/users")
 async def api_admin_list_users(request: Request):
@@ -4356,6 +4452,11 @@ async def api_image_proxy(url: str = ""):
     except Exception:
         pass
     return PlainTextResponse("Not found", status_code=404)
+
+
+@app.get("/api/ping")
+async def api_ping_keepalive():
+    return JSONResponse({"ok": True, "ts": time.time()})
 
 
 @app.get("/api/live-stats")
@@ -4832,6 +4933,10 @@ async def start_auto_dub(
     use_demucs: bool = Form(False),
     burn_subtitles: bool = Form(False),
     blur_orig_sub: bool = Form(False),
+    blur_sub_style: str = Form("blur"),
+    blur_sub_y_pct: float = Form(83.0),
+    blur_sub_h_pct: float = Form(15.0),
+    blur_sub_strength: int = Form(18),
     vertical_shorts: bool = Form(False),
     strict_lip_sync: bool = Form(True),
     global_speed: float = Form(1.12),
@@ -4904,6 +5009,10 @@ async def start_auto_dub(
         "use_demucs": use_demucs,
         "burn_subtitles": burn_subtitles,
         "blur_orig_sub": blur_orig_sub,
+        "blur_sub_style": blur_sub_style,
+        "blur_sub_y_pct": blur_sub_y_pct,
+        "blur_sub_h_pct": blur_sub_h_pct,
+        "blur_sub_strength": blur_sub_strength,
         "vertical_shorts": vertical_shorts,
         "strict_lip_sync": strict_lip_sync,
         "global_speed": global_speed,
@@ -4993,6 +5102,7 @@ async def list_active_and_recent_jobs():
             continue
         out_list.append({
             "job_id": jid,
+            "job_type": jdata.get("job_type") or ("reup" if str(jid).startswith("reup_") else "dub"),
             "title": jdata.get("title") or f"Dự án {jid}",
             "status": jdata.get("status") or "processing",
             "progress": jdata.get("progress") or 0,
@@ -5111,6 +5221,110 @@ async def retranslate_single_line(payload: Dict[str, Any] = Body(...)):
         return JSONResponse({"text_trans": (fb[0].get("text_trans") if fb else cur_trans) or cur_trans})
 
 
+def generate_multi_platform_social_kit(
+    job_id: str,
+    script: dict,
+    title_hint: str = "",
+    api_key: str = "",
+    groq_api_key: str = "",
+    model_name: str = "llama-3.3-70b-versatile",
+) -> dict:
+    """Tự động tạo bộ Caption cuốn hút + Hashtag xu hướng cho Facebook, TikTok/Reels, YouTube & Shorts."""
+    dialogues = script.get("dialogues") or []
+    genre = str(script.get("genre") or "Phim / Hoạt Hình 3D").strip()
+    clean_title = re.sub(r"[_-]+", " ", os.path.splitext(str(title_hint or ""))[0]).strip()
+    sample_lines = "\n".join(str(d.get("text_trans") or "").strip() for d in dialogues[:28] if str(d.get("text_trans") or "").strip())
+    hook_seed = str(script.get("viral_hook") or "").strip()
+
+    # Fallback thông minh ngay cả khi không dùng AI Key
+    first_good_line = next((str(d.get("text_trans") or "").strip() for d in dialogues if len(str(d.get("text_trans") or "").strip()) >= 18), "")
+    peak_line = max((str(d.get("text_trans") or "").strip() for d in dialogues[:30]), key=len, default=first_good_line)
+    base_hook = hook_seed or (first_good_line[:95] if first_good_line else (clean_title or "Màn lật kèo khiến tất cả phải sững sờ!"))
+
+    genre_low = genre.lower()
+    if any(k in genre_low for k in ("tiên", "3d", "donghua", "hoạt hình", "huyền", "tu chân")):
+        base_tags = "#hh3d #hoathinh3d #tutien #donghua #thuyetminh #reviewphim #phimhay #trungquoc #xuhuong #viral"
+        fb_tags = "#HH3D #HoatHinh3D #ThuyetMinhPhim #ReviewPhimHay #PhimTrungQuoc #XuHuong"
+        tt_tags = "#hh3d #hoathinh3d #tutien #thuyetminh #reviewphim #fyp #xuhuong"
+    elif any(k in genre_low for k in ("cổ trang", "kiếm hiệp", "cung")):
+        base_tags = "#phimcotrang #kiemhiep #cungdau #thuyetminh #reviewphim #phimtrungquoc #phimhay #xuhuong #viral"
+        fb_tags = "#PhimCoTrang #KiemHiep #ThuyetMinhPhim #ReviewPhim #PhimHayMoiNgay"
+        tt_tags = "#phimcotrang #kiemhiep #thuyetminh #reviewphim #xuhuong #fyp"
+    elif any(k in genre_low for k in ("hiện đại", "ngôn tình", "đô thị", "hàn")):
+        base_tags = "#ngontinh #phimhanhdong #phimhay #thuyetminh #reviewphim #dothi #tongtai #xuhuong #viral"
+        fb_tags = "#NgonTinh #PhimHay #ThuyetMinhPhim #ReviewPhimHay #PhimNgan"
+        tt_tags = "#ngontinh #tongtai #thuyetminh #reviewphim #xuhuong #fyp"
+    else:
+        base_tags = "#thuyetminh #reviewphim #phimhay #tomtatphim #dienanh #xuhuong #viral #reels #shorts"
+        fb_tags = "#ThuyetMinhPhim #ReviewPhim #PhimHay #TomTatPhim #XuHuong"
+        tt_tags = "#reviewphim #thuyetminh #phimhay #tomtatphim #xuhuong #fyp"
+
+    fallback_kit = {
+        "viral_hook": base_hook,
+        "hashtags": base_tags,
+        "facebook_post": (
+            f"🔥 {base_hook}\n\n"
+            f"🎬 {peak_line or 'Tình tiết gay cấn đến nghẹt thở, xem một lần là cuốn từ đầu tới cuối!'}\n"
+            f"👉 Bạn nghĩ sao về pha xử lý này? Để lại bình luận bên dưới nhé!\n\n"
+            f"{fb_tags}"
+        ),
+        "tiktok_caption": f"😱 {base_hook} Xem đến cuối để thấy cái kết cực gắt! {tt_tags}",
+        "youtube_title": f"{base_hook[:72]} | Thuyết Minh Full HD",
+        "youtube_desc": (
+            f"{base_hook}\n\n"
+            f"Nội dung nổi bật: {peak_line}\n"
+            f"Đăng ký kênh để đón xem những tập phim thuyết minh mới nhất mỗi ngày!\n\n"
+            f"{base_tags}"
+        ),
+        "chapters": build_youtube_chapters(script),
+    }
+
+    if not sample_lines:
+        return fallback_kit
+
+    has_llm = bool(_split_api_keys(api_key) or _split_api_keys(groq_api_key))
+    if not has_llm:
+        return fallback_kit
+
+    prompt = f"""
+Bạn là Chuyên gia Sáng tạo Nội dung Triệu View trên Facebook Reels/Fanpage, TikTok và YouTube Shorts.
+Dựa trên kịch bản phim đã thuyết minh dưới đây, hãy viết bộ Caption & Hashtag cực cuốn hút, khơi gợi tò mò và bình luận:
+- Tên video: {clean_title or 'Video thuyết minh'}
+- Thể loại: {genre}
+- Lời thoại trích đoạn:
+{sample_lines}
+
+YÊU CẦU:
+1. `viral_hook`: Câu tiêu đề giật tít ngắn gọn (8–14 từ), đánh trúng cao trào kịch tính nhất.
+2. `facebook_post`: Bài đăng Facebook Fanpage / Reels hoàn chỉnh gồm: dòng mở đầu gây tò mò có emoji + 2-3 câu tóm tắt cao trào + câu hỏi kêu gọi bình luận + bộ 6-8 hashtag chuẩn Facebook (viết hoa chữ cái đầu như #ThuyetMinhPhim #ReviewPhim...).
+3. `tiktok_caption`: Caption ngắn gọn dưới 160 ký tự cho TikTok / Douyin kèm emoji và 6-8 hashtag xu hướng (#hh3d #thuyetminh #reviewphim #xuhuong #fyp...).
+4. `youtube_title`: Tiêu đề YouTube chuẩn SEO kích thích click (dưới 75 ký tự).
+5. `youtube_desc`: Mô tả YouTube hấp dẫn 3-4 dòng kèm bộ 10 hashtag chuẩn SEO.
+6. `hashtags`: Danh sách 10 hashtag tổng hợp hay nhất, cách nhau bởi dấu cách.
+
+Chỉ trả về JSON hợp lệ:
+{{
+  "viral_hook": "...",
+  "facebook_post": "...",
+  "tiktok_caption": "...",
+  "youtube_title": "...",
+  "youtube_desc": "...",
+  "hashtags": "#thuyetminh #reviewphim ..."
+}}
+"""
+    try:
+        ai_kit = generate_json_resilient(job_id, api_key, groq_api_key, model_name, prompt, temperature=0.55, prefer_groq_turbo=True)
+        if isinstance(ai_kit, dict):
+            for k in ("viral_hook", "facebook_post", "tiktok_caption", "youtube_title", "youtube_desc", "hashtags"):
+                val = str(ai_kit.get(k) or "").strip()
+                if val:
+                    fallback_kit[k] = val
+    except Exception:
+        pass
+
+    return fallback_kit
+
+
 @app.post("/api/social-kit/{job_id}")
 async def generate_social_kit(job_id: str, payload: Dict[str, Any] = Body(...)):
     if job_id not in jobs or "script" not in jobs[job_id]:
@@ -5119,28 +5333,12 @@ async def generate_social_kit(job_id: str, payload: Dict[str, Any] = Body(...)):
     api_key, groq_key, sys_m, _, _, _ = resolve_system_api_keys(str(payload.get("api_key", "")), str(payload.get("groq_api_key", "")))
     model_name = str(payload.get("model_name") or sys_m).strip()
     script = jobs[job_id]["script"]
-    sample_lines = "\n".join(d.get("text_trans", "") for d in script.get("dialogues", [])[:25])
-
-    prompt = f"""
-Dựa trên nội dung kịch bản phim đã thuyết minh dưới đây, hãy viết trọn bộ nội dung đăng mạng xã hội chuyên nghiệp để kéo view:
-Thể loại: {script.get("genre", "Phim / Hoạt hình 3D")}
-Nội dung trích đoạn:
-{sample_lines}
-
-Trả về JSON hợp lệ theo đúng cấu trúc:
-{{
-  "tiktok_caption": "Caption ngắn giật tít dưới 150 ký tự kèm emoji và 5 hashtag hot",
-  "facebook_post": "Bài đăng Fanpage lôi cuốn 3-4 câu khơi gợi tò mò bình luận + hashtag",
-  "youtube_title": "Tiêu đề YouTube chuẩn SEO kích thích click (dưới 75 ký tự)",
-  "youtube_desc": "Đoạn mô tả tóm tắt nội dung hấp dẫn chuẩn SEO YouTube"
-}}
-"""
-    try:
-        kit = generate_json_resilient(job_id, api_key, groq_key, model_name, prompt, temperature=0.5)
-        kit["chapters"] = build_youtube_chapters(script)
-        return JSONResponse(kit)
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+    title_hint = str(jobs[job_id].get("title") or "")
+    kit = await asyncio.to_thread(generate_multi_platform_social_kit, job_id, script, title_hint, api_key, groq_key, model_name)
+    jobs[job_id]["social_kit"] = kit
+    script["viral_hook"] = kit.get("viral_hook", script.get("viral_hook", ""))
+    script["hashtags"] = kit.get("hashtags", script.get("hashtags", ""))
+    return JSONResponse(kit)
 
 
 # ==============================================================================
@@ -5471,54 +5669,157 @@ Chỉ trả về JSON:
         return JSONResponse({"error": f"Lỗi dịch SRT: {str(e)}"}, status_code=500)
 
 
-@app.post("/api/reup-video")
-async def api_reup_video(
-    video: Optional[UploadFile] = File(None),
-    video_url_input: str = Form(""),
-    reup_preset: str = Form("custom"),
-    aspect_mode: str = Form("original"),
-    trim_head_sec: float = Form(0.0),
-    trim_tail_sec: float = Form(0.0),
-    mirror_flip: bool = Form(True),
-    zoom_crop: bool = Form(True),
-    zoom_ratio: float = Form(1.06),
-    color_boost: bool = Form(True),
-    color_style: str = Form("vivid"),
-    micro_rotate: bool = Form(False),
-    film_grain: bool = Form(False),
-    blur_orig_sub: bool = Form(False),
-    blur_sub_height_pct: float = Form(14.0),
-    border_frame: bool = Form(False),
-    top_banner_text: str = Form(""),
-    watermark_text: str = Form(""),
-    watermark_pos: str = Form("tr"),
-    speed_shift: float = Form(1.03),
-    pitch_shift: float = Form(1.02),
-    audio_echo_anti_id: bool = Form(False),
-    bgm_audio: Optional[UploadFile] = File(None),
-    bgm_mix_vol: float = Form(22.0),
-    mute_orig_audio: bool = Form(False),
+_REUP_PROCESSES: Dict[str, Any] = {}
+
+
+def _format_eta_vn(sec: float) -> str:
+    s = max(0, int(round(sec)))
+    if s < 60:
+        return f"~{s}s"
+    m, rem = divmod(s, 60)
+    if m < 60:
+        return f"~{m}p {rem:02d}s"
+    h, m2 = divmod(m, 60)
+    return f"~{h}g {m2:02d}p"
+
+
+def _run_ffmpeg_reup_with_progress(
+    cmd: List[str],
+    expected_dur: float,
+    job_id: str,
+    enc_label: str,
 ):
-    """
-    Reup Pro Engine v14.1 (Hoàn toàn độc lập, không ảnh hưởng các module khác):
-    - Preset thông minh: Safe 1-Click, TikTok/Shorts 9:16 Dọc Nền Mờ, Douyin/CN Clean (Che sub gốc + Đổi hash), Audio Deep Anti-ID.
-    - Tùy biến chuyên sâu: Cắt đầu/đuôi bỏ intro-outro, Zoom tùy chỉnh (1.03x-1.18x), Lật gương, Xoay vi mô 1.2°,
-      Khử mã hash bằng nhiễu hạt mịn, 4 bộ lọc màu, Làm mờ sub gốc, Banner tiêu đề trên, Watermark 4 góc,
-      Chống quét bản quyền âm thanh (Pitch + Tempo + Micro-echo + Trộn nhạc nền MP3) & Tăng tốc GPU phần cứng.
-    """
-    uid = str(uuid.uuid4())[:8]
-    work_dir = os.path.join("temp", f"reup_{uid}")
-    os.makedirs(work_dir, exist_ok=True)
-    out_name = f"reup_{uid}.mp4"
-    out_path = os.path.join("outputs", out_name)
+    """Chạy FFmpeg kèm -progress pipe:1 để đọc phần trăm thực tế, tốc độ (x) và thời gian còn lại (ETA)."""
+    if not cmd or cmd[0] != "ffmpeg":
+        raise RuntimeError("Lệnh FFmpeg không hợp lệ")
+    prog_cmd = [cmd[0], "-progress", "pipe:1", "-nostats"] + cmd[1:]
+    proc = subprocess.Popen(
+        prog_cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+        bufsize=1,
+    )
+    _REUP_PROCESSES[job_id] = proc
+    cur_sec = 0.0
+    speed_txt = ""
+    last_push = 0.0
 
     try:
-        if video is not None and video.filename:
-            ext = os.path.splitext(video.filename)[1] or ".mp4"
-            in_path = os.path.join(work_dir, f"in{ext}")
-            with open(in_path, "wb") as f:
-                shutil.copyfileobj(video.file, f)
-        elif video_url_input.strip().startswith("http"):
+        assert proc.stdout is not None
+        for raw_line in proc.stdout:
+            if jobs.get(job_id, {}).get("cancel_requested"):
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+                break
+
+            line = raw_line.strip()
+            if not line or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            v = v.strip()
+            if k in ("out_time_us", "out_time_ms"):
+                try:
+                    us = int(v)
+                    if us >= 0:
+                        cur_sec = us / 1_000_000.0
+                except Exception:
+                    pass
+            elif k == "speed":
+                if v and v != "N/A":
+                    speed_txt = v
+            elif k == "progress":
+                now_t = time.time()
+                if v == "end" or (now_t - last_push) >= 0.45:
+                    last_push = now_t
+                    if expected_dur > 0.5:
+                        ratio = clamp(cur_sec / expected_dur, 0.0, 1.0)
+                        pct = int(round(10 + ratio * 87))
+                        spd_num = 0.0
+                        if speed_txt.endswith("x"):
+                            try:
+                                spd_num = float(speed_txt[:-1])
+                            except Exception:
+                                spd_num = 0.0
+                        eta_s = max(0.0, (expected_dur - cur_sec) / spd_num) if spd_num > 0.05 else 0.0
+                        eta_str = _format_eta_vn(eta_s) if eta_s > 0 else ""
+                        spd_part = f" • ⚡ {speed_txt}" if speed_txt else ""
+                        eta_part = f" • Còn {eta_str}" if eta_str else ""
+                        if job_id in jobs and not jobs[job_id].get("cancel_requested"):
+                            jobs[job_id].update({
+                                "progress": min(97, max(10, pct)),
+                                "cur_sec": round(cur_sec, 1),
+                                "total_sec": round(expected_dur, 1),
+                                "speed_label": speed_txt,
+                                "eta_label": eta_str,
+                                "message": f"🛡️ Đang dựng video ({enc_label}): {int(round(ratio * 100))}% ({_merge_fmt_chapter_ts(cur_sec)}/{_merge_fmt_chapter_ts(expected_dur)}){spd_part}{eta_part}",
+                            })
+                    else:
+                        if job_id in jobs and not jobs[job_id].get("cancel_requested"):
+                            old_p = int(jobs[job_id].get("progress", 12))
+                            jobs[job_id].update({
+                                "progress": min(92, old_p + 2),
+                                "message": f"🛡️ Đang dựng video ({enc_label}) • Đã xử lý {_merge_fmt_chapter_ts(cur_sec)}...",
+                            })
+        ret = proc.wait()
+        if jobs.get(job_id, {}).get("cancel_requested"):
+            raise _DownloadCancelledByUser("Người dùng đã hủy xử lý Lách Bản Quyền.")
+        if ret != 0:
+            raise RuntimeError(f"FFmpeg trả về mã lỗi {ret}")
+    finally:
+        _REUP_PROCESSES.pop(job_id, None)
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+
+def _run_reup_background_worker(
+    job_id: str,
+    work_dir: str,
+    in_path: str,
+    bgm_path: str,
+    out_name: str,
+    out_path: str,
+    params: Dict[str, Any],
+):
+    t0 = time.time()
+    try:
+        video_url_input = str(params.get("video_url_input") or "").strip()
+        aspect_mode = str(params.get("aspect_mode") or "original")
+        trim_head_sec = float(params.get("trim_head_sec") or 0.0)
+        trim_tail_sec = float(params.get("trim_tail_sec") or 0.0)
+        mirror_flip = bool(params.get("mirror_flip", True))
+        zoom_crop = bool(params.get("zoom_crop", True))
+        zoom_ratio = float(params.get("zoom_ratio") or 1.06)
+        color_boost = bool(params.get("color_boost", True))
+        color_style = str(params.get("color_style") or "vivid")
+        micro_rotate = bool(params.get("micro_rotate", False))
+        film_grain = bool(params.get("film_grain", False))
+        blur_orig_sub = bool(params.get("blur_orig_sub", False))
+        blur_sub_height_pct = float(params.get("blur_sub_height_pct") or 14.0)
+        border_frame = bool(params.get("border_frame", False))
+        top_banner_text = str(params.get("top_banner_text") or "")
+        watermark_text = str(params.get("watermark_text") or "")
+        watermark_pos = str(params.get("watermark_pos") or "tr")
+        speed_shift = float(params.get("speed_shift") or 1.03)
+        pitch_shift = float(params.get("pitch_shift") or 1.02)
+        audio_echo_anti_id = bool(params.get("audio_echo_anti_id", False))
+        bgm_mix_vol = float(params.get("bgm_mix_vol") or 22.0)
+        mute_orig_audio = bool(params.get("mute_orig_audio", False))
+        reup_title = str(params.get("reup_title") or f"Lách Bản Quyền {job_id}")
+
+        if not in_path and video_url_input.startswith("http"):
+            add_log(job_id, f"Đang tải video nguồn từ liên kết: {video_url_input[:80]}...")
+            jobs[job_id].update({
+                "progress": 6,
+                "message": "⬇️ Đang tải video nguồn từ liên kết...",
+            })
             import yt_dlp
             out_tmpl = os.path.join(work_dir, "dl.%(ext)s")
             with yt_dlp.YoutubeDL({
@@ -5528,33 +5829,42 @@ async def api_reup_video(
                 "noplaylist": True,
                 "quiet": True,
             }) as ydl:
-                ydl.extract_info(video_url_input.strip(), download=True)
-            in_path = None
+                info = ydl.extract_info(video_url_input, download=True)
+                if isinstance(info, dict) and info.get("title"):
+                    reup_title = str(info["title"])[:70]
+                    jobs[job_id]["title"] = f"🛡️ {reup_title}"
             for fn in os.listdir(work_dir):
                 if fn.startswith("dl."):
                     in_path = os.path.join(work_dir, fn)
                     break
-            if not in_path:
+            if not in_path or not os.path.exists(in_path):
                 raise RuntimeError("Không tải được video từ link Reup.")
-        else:
-            return JSONResponse({"error": "Vui lòng chọn file video hoặc dán link cần Reup!"}, status_code=400)
+
+        if jobs.get(job_id, {}).get("cancel_requested"):
+            raise _DownloadCancelledByUser("Người dùng đã hủy xử lý.")
 
         orig_dur = get_media_duration(in_path)
-        t_head = clamp(float(trim_head_sec or 0.0), 0.0, max(0.0, orig_dur - 1.5)) if orig_dur > 2.0 else 0.0
-        t_tail = clamp(float(trim_tail_sec or 0.0), 0.0, max(0.0, orig_dur - t_head - 1.0)) if orig_dur > 2.0 else 0.0
+        t_head = clamp(trim_head_sec, 0.0, max(0.0, orig_dur - 1.5)) if orig_dur > 2.0 else 0.0
+        t_tail = clamp(trim_tail_sec, 0.0, max(0.0, orig_dur - t_head - 1.0)) if orig_dur > 2.0 else 0.0
         trimmed_dur = max(0.5, orig_dur - t_head - t_tail) if orig_dur > 0 else 0.0
+
+        add_log(job_id, f"Video nguồn dài {_merge_fmt_chapter_ts(orig_dur)} — chuẩn bị bộ lọc Lách Bản Quyền Pro...")
+        jobs[job_id].update({
+            "progress": 9,
+            "total_sec": round(trimmed_dur, 1),
+            "message": f"⚙️ Đang khởi tạo bộ lọc hình ảnh & âm thanh ({BEST_H264_LABEL})...",
+        })
 
         # Bước 1: Chuỗi xử lý hình ảnh cơ bản trên [0:v]
         base_vf: List[str] = []
         if mirror_flip:
             base_vf.append("hflip")
 
-        z_val = clamp(float(zoom_ratio or 1.06), 1.01, 1.25)
+        z_val = clamp(zoom_ratio, 1.01, 1.25)
         if zoom_crop and z_val > 1.005:
             base_vf.append(f"scale=iw*{z_val:.3f}:ih*{z_val:.3f},crop=iw/{z_val:.3f}:ih/{z_val:.3f}")
 
         if micro_rotate:
-            # Xoay nhẹ 1.2 độ + zoom bù 1.03x để không hở viền đen, phá vỡ nhận diện khung hình
             base_vf.append("rotate=1.2*PI/180:fillcolor=black,scale=iw*1.03:ih*1.03,crop=iw/1.03:ih/1.03")
 
         if color_boost:
@@ -5567,14 +5877,13 @@ async def api_reup_video(
             base_vf.append(color_presets.get(color_style, color_presets["vivid"]))
 
         if film_grain:
-            # Thêm nhiễu hạt mịn 3% giúp đổi hoàn toàn mã hash từng frame mà mắt thường vẫn thấy sắc nét
             base_vf.append("noise=alls=3:allf=t+u")
 
-        spd = clamp(float(speed_shift or 1.0), 0.88, 1.20)
+        spd = clamp(speed_shift, 0.88, 1.20)
         if abs(spd - 1.0) > 0.005:
             base_vf.append(f"setpts={1.0/spd:.4f}*PTS")
 
-        # Bước 2: Dựng filter_complex (Che sub gốc, Tỷ lệ khung hình 9:16/16:9/1:1, Banner tiêu đề, Watermark)
+        # Bước 2: Dựng filter_complex
         fc_parts: List[str] = []
         if base_vf:
             fc_parts.append(f"[0:v]{','.join(base_vf)}[vbase]")
@@ -5583,7 +5892,7 @@ async def api_reup_video(
             cur_v = "[0:v]"
 
         if blur_orig_sub:
-            sub_h = clamp(float(blur_sub_height_pct or 14.0), 8.0, 30.0) / 100.0
+            sub_h = clamp(blur_sub_height_pct, 8.0, 30.0) / 100.0
             sub_y = clamp(0.98 - sub_h, 0.65, 0.88)
             fc_parts.append(
                 f"{cur_v}split=2[vbg0][vsub];"
@@ -5593,7 +5902,6 @@ async def api_reup_video(
             cur_v = "[vsubdone]"
 
         if aspect_mode == "9:16":
-            # Khung dọc 1080x1920 nền mờ sang trọng chuẩn TikTok / Reels / Shorts
             fc_parts.append(
                 f"{cur_v}split=2[va1][va2];"
                 f"[va1]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:4,eq=brightness=-0.08[vabg];"
@@ -5646,12 +5954,12 @@ async def api_reup_video(
                 )
                 cur_v = "[vwm]"
 
-        # Bước 3: Xử lý âm thanh chống nhận diện bản quyền (Pitch + Tempo + Anti-ID Micro-EQ/Echo + Trộn nhạc nền)
+        # Bước 3: Xử lý âm thanh chống quét bản quyền
         afilters: List[str] = ["aresample=44100"]
         if mute_orig_audio:
             afilters.append("volume=0")
         else:
-            pch = clamp(float(pitch_shift or 1.0), 0.90, 1.10)
+            pch = clamp(pitch_shift, 0.90, 1.10)
             if abs(pch - 1.0) > 0.005:
                 afilters.append(f"asetrate=44100*{pch:.4f},aresample=44100")
             atempo_val = clamp(spd / pch, 0.85, 1.25)
@@ -5659,58 +5967,70 @@ async def api_reup_video(
             if audio_echo_anti_id:
                 afilters.append("equalizer=f=1000:width_type=q:width=1.2:g=1.8,aecho=0.8:0.88:18:0.12")
 
-        has_bgm = bgm_audio is not None and bool(bgm_audio.filename)
-        bgm_path = ""
-        if has_bgm:
-            bgm_ext = os.path.splitext(bgm_audio.filename or ".mp3")[1] or ".mp3"
-            bgm_path = os.path.join(work_dir, f"reup_bgm{bgm_ext}")
-            with open(bgm_path, "wb") as bf:
-                shutil.copyfileobj(bgm_audio.file, bf)
+        has_bgm = bool(bgm_path and os.path.exists(bgm_path))
+        fc_parts.append(f"{cur_v}pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p[vfinal]")
+        cur_v = "[vfinal]"
+        has_orig_a = _merge_has_audio_stream(in_path)
 
-        # Xây dựng lệnh FFmpeg tổng hợp
-        input_args: List[str] = ["-y"]
+        input_args: List[str] = ["ffmpeg", "-y"]
         if t_head > 0.05:
             input_args += ["-ss", f"{t_head:.2f}"]
         input_args += ["-i", in_path]
         if trimmed_dur > 0.5 and (t_head > 0.05 or t_tail > 0.05):
             input_args += ["-t", f"{trimmed_dur:.2f}"]
 
+        cur_a = ""
         if has_bgm:
             input_args += ["-stream_loop", "-1", "-i", bgm_path]
-            bgm_vol_f = clamp(float(bgm_mix_vol or 22.0) / 100.0, 0.05, 1.0)
-            fc_parts.append(f"[0:a]{','.join(afilters)}[aorig]")
-            fc_parts.append(f"[1:a]volume={bgm_vol_f:.2f}[abgm]")
-            fc_parts.append("[aorig][abgm]amix=inputs=2:duration=first:dropout_transition=2[aout]")
-            cur_a = "[aout]"
-        else:
-            if fc_parts:
-                fc_parts.append(f"[0:a]{','.join(afilters)}[aout]")
+            bgm_vol_f = clamp(bgm_mix_vol / 100.0, 0.05, 1.0)
+            if has_orig_a:
+                fc_parts.append(f"[0:a]{','.join(afilters)}[aorig]")
+                fc_parts.append(f"[1:a]volume={bgm_vol_f:.2f}[abgm]")
+                fc_parts.append("[aorig][abgm]amix=inputs=2:duration=first:dropout_transition=2[aout]")
                 cur_a = "[aout]"
             else:
-                cur_a = ""
+                fc_parts.append(f"[1:a]volume={bgm_vol_f:.2f}[aout]")
+                cur_a = "[aout]"
+        elif has_orig_a:
+            fc_parts.append(f"[0:a]{','.join(afilters)}[aout]")
+            cur_a = "[aout]"
 
         def build_reup_cmd(v_enc_args: List[str]) -> List[str]:
             c = list(input_args) + ["-map_metadata", "-1"]
-            if fc_parts:
-                c += ["-filter_complex", ";".join(fc_parts)]
-                if cur_v != "[0:v]":
-                    c += ["-map", cur_v]
-                else:
-                    c += ["-map", "0:v:0"]
+            c += ["-filter_complex", ";".join(fc_parts), "-map", cur_v]
+            if cur_a:
                 c += ["-map", cur_a]
+            c += [*v_enc_args]
+            if "-pix_fmt" not in v_enc_args:
+                c += ["-pix_fmt", "yuv420p"]
+            if cur_a:
+                c += ["-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-shortest"]
             else:
-                c += ["-af", ",".join(afilters)]
-            c += [*v_enc_args, "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", "-shortest", out_path]
+                c += ["-an"]
+            c += ["-movflags", "+faststart", out_path]
             return c
 
-        try:
-            subprocess.run(build_reup_cmd(BEST_H264_ARGS), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            fallback_enc = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22"]
-            subprocess.run(build_reup_cmd(fallback_enc), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        expected_out_dur = (trimmed_dur / spd) if (trimmed_dur > 0.5 and spd > 0.1) else trimmed_dur
+        used_encoder_label = BEST_H264_LABEL
 
+        add_log(job_id, f"⚡ Bắt đầu dựng hình ảnh chạy ngầm bằng {BEST_H264_LABEL}...")
+        try:
+            _run_ffmpeg_reup_with_progress(build_reup_cmd(BEST_H264_ARGS), expected_out_dur, job_id, BEST_H264_LABEL)
+        except _DownloadCancelledByUser:
+            raise
+        except Exception as gpu_err:
+            if jobs.get(job_id, {}).get("cancel_requested"):
+                raise _DownloadCancelledByUser("Người dùng đã hủy xử lý.")
+            add_log(job_id, f"⚠️ Chuyển sang bộ mã hóa CPU siêu nhanh ({str(gpu_err)[:80]})...")
+            used_encoder_label = "CPU x264 Ultrafast"
+            fallback_enc = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "0", "-crf", "22"]
+            _run_ffmpeg_reup_with_progress(build_reup_cmd(fallback_enc), expected_out_dur, job_id, used_encoder_label)
+
+        jobs[job_id].update({"progress": 98, "message": "💾 Đang hoàn tất tệp MP4 & lưu vào Kết Quả..."})
         out_dur = round(get_media_duration(out_path), 1)
         out_size_mb = round(os.path.getsize(out_path) / (1024 * 1024), 2) if os.path.exists(out_path) else 0
+        elapsed_s = round(time.time() - t0, 1)
+
         applied_tags = ["Xóa Metadata", "Đổi Hash"]
         if mirror_flip:
             applied_tags.append("Lật ngang")
@@ -5729,9 +6049,8 @@ async def api_reup_video(
         if has_bgm:
             applied_tags.append("Trộn nhạc nền")
 
-        reup_title = (os.path.splitext(video.filename)[0] if (video is not None and video.filename) else f"Lách Bản Quyền {uid}")
         save_project_to_history({
-            "job_id": f"reup_{uid}",
+            "job_id": job_id,
             "title": f"🛡️ {reup_title}",
             "created_at": time.strftime("%d/%m/%Y %H:%M"),
             "mode": "reup",
@@ -5743,18 +6062,191 @@ async def api_reup_video(
             "srt_url": "",
             "dialogue_count": 0,
         }, record_stat=False)
-        record_realtime_stat(video_dur_sec=out_dur, manual_work_multiplier=8.0)
-        return JSONResponse({
+        record_realtime_stat(video_dur_sec=out_dur, manual_work_multiplier=8.0, proc_sec=elapsed_s)
+
+        add_log(job_id, f"✅ Hoàn tất Lách Bản Quyền Pro trong {elapsed_s}s ({out_dur}s • {out_size_mb} MB)!")
+        jobs[job_id].update({
+            "status": "done",
+            "progress": 100,
+            "job_type": "reup",
             "video_url": f"/outputs/{out_name}",
             "duration": out_dur,
             "size_mb": out_size_mb,
             "applied_tags": applied_tags,
-            "encoder": BEST_H264_LABEL,
+            "encoder": used_encoder_label,
+            "elapsed_sec": elapsed_s,
+            "message": f"✅ Hoàn tất trong {elapsed_s}s ({out_dur}s • {out_size_mb} MB)",
         })
+    except _DownloadCancelledByUser:
+        if os.path.exists(out_path):
+            try:
+                os.remove(out_path)
+            except Exception:
+                pass
+        add_log(job_id, "🛑 Đã hủy xử lý Lách Bản Quyền theo yêu cầu.")
+        if job_id in jobs:
+            jobs[job_id].update({
+                "status": "cancelled",
+                "message": "🛑 Đã hủy xử lý Lách Bản Quyền.",
+            })
     except Exception as e:
-        return JSONResponse({"error": f"Lỗi xử lý Reup: {str(e)}"}, status_code=500)
+        add_log(job_id, f"❌ Lỗi xử lý Reup: {str(e)}")
+        if job_id in jobs:
+            jobs[job_id].update({
+                "status": "error",
+                "message": f"Lỗi xử lý Reup: {str(e)}",
+            })
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+@app.post("/api/reup-video")
+async def api_reup_video(
+    background_tasks: BackgroundTasks,
+    video: Optional[UploadFile] = File(None),
+    video_url_input: str = Form(""),
+    reup_preset: str = Form("custom"),
+    aspect_mode: str = Form("original"),
+    trim_head_sec: float = Form(0.0),
+    trim_tail_sec: float = Form(0.0),
+    mirror_flip: bool = Form(True),
+    zoom_crop: bool = Form(True),
+    zoom_ratio: float = Form(1.06),
+    color_boost: bool = Form(True),
+    color_style: str = Form("vivid"),
+    micro_rotate: bool = Form(False),
+    film_grain: bool = Form(False),
+    blur_orig_sub: bool = Form(False),
+    blur_sub_height_pct: float = Form(14.0),
+    border_frame: bool = Form(False),
+    top_banner_text: str = Form(""),
+    watermark_text: str = Form(""),
+    watermark_pos: str = Form("tr"),
+    speed_shift: float = Form(1.03),
+    pitch_shift: float = Form(1.02),
+    audio_echo_anti_id: bool = Form(False),
+    bgm_audio: Optional[UploadFile] = File(None),
+    bgm_mix_vol: float = Form(22.0),
+    mute_orig_audio: bool = Form(False),
+):
+    """
+    Reup Pro Engine v20.4 — Chạy Ngầm Bất Tử + Thanh Phần Trăm Trực Tiếp (Không bao giờ lỗi Failed to fetch):
+    - Trả về ngay `job_id` sau khi nhận tệp, chạy FFmpeg ở luồng nền kèm đọc phần trăm/tốc độ/ETA thời gian thực.
+    - Hỗ trợ video dài hàng giờ, chuyển tab thoải mái, tích hợp Dock chạy ngầm & nút Hủy tức thì.
+    """
+    uid = str(uuid.uuid4())[:8]
+    job_id = f"reup_{uid}"
+    work_dir = os.path.join("temp", job_id)
+    os.makedirs(work_dir, exist_ok=True)
+    out_name = f"reup_{uid}.mp4"
+    out_path = os.path.join("outputs", out_name)
+
+    in_path = ""
+    bgm_path = ""
+    reup_title = f"Lách Bản Quyền {uid}"
+
+    try:
+        if video is not None and video.filename:
+            ext = os.path.splitext(video.filename)[1] or ".mp4"
+            in_path = os.path.join(work_dir, f"in{ext}")
+            reup_title = os.path.splitext(video.filename)[0][:70] or reup_title
+            with open(in_path, "wb") as f:
+                while True:
+                    chunk = await video.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+        elif video_url_input.strip().startswith("http"):
+            in_path = ""
+            reup_title = f"Link Reup {uid}"
+        else:
+            shutil.rmtree(work_dir, ignore_errors=True)
+            return JSONResponse({"error": "Vui lòng chọn file video hoặc dán link cần Reup!"}, status_code=400)
+
+        if bgm_audio is not None and bgm_audio.filename:
+            bgm_ext = os.path.splitext(bgm_audio.filename)[1] or ".mp3"
+            bgm_path = os.path.join(work_dir, f"reup_bgm{bgm_ext}")
+            with open(bgm_path, "wb") as bf:
+                while True:
+                    bchunk = await bgm_audio.read(512 * 1024)
+                    if not bchunk:
+                        break
+                    bf.write(bchunk)
+    except Exception as e:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        return JSONResponse({"error": f"Không thể nhận tệp video đầu vào: {str(e)}"}, status_code=400)
+
+    params = {
+        "video_url_input": video_url_input,
+        "reup_preset": reup_preset,
+        "aspect_mode": aspect_mode,
+        "trim_head_sec": trim_head_sec,
+        "trim_tail_sec": trim_tail_sec,
+        "mirror_flip": mirror_flip,
+        "zoom_crop": zoom_crop,
+        "zoom_ratio": zoom_ratio,
+        "color_boost": color_boost,
+        "color_style": color_style,
+        "micro_rotate": micro_rotate,
+        "film_grain": film_grain,
+        "blur_orig_sub": blur_orig_sub,
+        "blur_sub_height_pct": blur_sub_height_pct,
+        "border_frame": border_frame,
+        "top_banner_text": top_banner_text,
+        "watermark_text": watermark_text,
+        "watermark_pos": watermark_pos,
+        "speed_shift": speed_shift,
+        "pitch_shift": pitch_shift,
+        "audio_echo_anti_id": audio_echo_anti_id,
+        "bgm_mix_vol": bgm_mix_vol,
+        "mute_orig_audio": mute_orig_audio,
+        "reup_title": reup_title,
+    }
+
+    jobs[job_id] = {
+        "job_id": job_id,
+        "job_type": "reup",
+        "status": "processing",
+        "progress": 5,
+        "step": 1,
+        "title": f"🛡️ {reup_title}",
+        "message": "🛡️ Đã nhận video — Đang khởi chạy Lách Bản Quyền Pro chạy ngầm...",
+        "logs": [],
+        "cancel_requested": False,
+    }
+    add_log(job_id, f"Khởi tạo tác vụ Lách Bản Quyền Pro chạy ngầm cho '{reup_title}'.")
+
+    background_tasks.add_task(
+        _run_reup_background_worker,
+        job_id,
+        work_dir,
+        in_path,
+        bgm_path,
+        out_name,
+        out_path,
+        params,
+    )
+    return JSONResponse({
+        "job_id": job_id,
+        "job_type": "reup",
+        "status": "processing",
+        "title": f"🛡️ {reup_title}",
+    })
+
+
+@app.post("/api/reup-video/{job_id}/cancel")
+async def api_cancel_reup_video(job_id: str):
+    if job_id not in jobs:
+        return JSONResponse({"error": "Không tìm thấy tiến trình Lách Bản Quyền"}, status_code=404)
+    jobs[job_id]["cancel_requested"] = True
+    proc = _REUP_PROCESSES.get(job_id)
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+    jobs[job_id]["message"] = "🛑 Đang hủy tiến trình Lách Bản Quyền..."
+    return JSONResponse({"ok": True, "status": "cancelling"})
 
 
 @app.post("/api/split-cut-video")

@@ -1,8 +1,6 @@
-# QuangTMStudio v19.6 — Thuyết Minh Tiếng Trung → Tiếng Việt Siêu Tốc & Bắt Kịp 100% Lời Thoại
+# QuangTMStudio v20.5 — Trình Khởi Chạy PowerShell Vượt Chặn Windows 10 + Đầy Đủ Tính Năng Pro
 
-## Nâng cấp chính trong bản v19.6
-1. **Nhận diện giọng nói tiếng Trung (`zh`) & Dịch 100% sang tiếng Việt không sót chữ nào**:
-   - Tự động nhận diện lời thoại tiếng Trung qua **ElevenLabs Scribe** hoặc **Groq Whisper Large v3**.
-   - Bổ sung lớp rà soát cuối cùng: nếu bất kỳ câu nào còn sót chữ Hán (CJK) hoặc chưa dịch, hệ thống tự động dịch bù ngay lập tức bằng Neural Translate + Từ điển tên nhân vật.
-2. **Tăng tốc độ xử lý & Bắt kịp nhịp thoại nhanh của phim Trung**:
-   - Chia đoạn nhận diện gọn (`<= 3.2s`–`3.8s`) và mở khóa bộ co giãn nhịp `atempo` mượt lên tới `2.25x` để giọng thuyết minh tiếng Việt bám sát từng nhịp cắt cảnh mà không nuốt chữ.
+## Cách mở nhanh trên Laptop Windows 10 (Không bao giờ bị chặn hoặc tắt ngang)
+1. **Giải nén (Extract All)** tệp `QuangTMStudio-v20.5-OneClickPSLauncher-Pro.zip` ra một thư mục riêng (ví dụ `D:\QuangTMStudio`).
+2. **Cách 1 (Khuyên dùng — Vượt chặn SmartScreen 100%):** Nhấp chuột phải vào tệp **`chay_quangtmstudio.ps1`** → chọn **Run with PowerShell** (hoặc nhấp đúp **`start_windows.bat`**).
+3. Trình khởi chạy tự động gỡ cờ chặn `Unblock-File`, bỏ qua đường dẫn `WindowsApps` giả của Microsoft Store, giải phóng cổng `8090` nếu bị kẹt, cài gói nhị phân siêu tốc và mở trình duyệt tại **`http://127.0.0.1:8090`**.

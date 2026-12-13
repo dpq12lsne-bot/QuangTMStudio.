@@ -104,7 +104,7 @@
         <div class="min-w-0">
           <div class="font-tech font-extrabold text-[15px] text-white tracking-tight leading-tight flex items-center gap-1">
             <span><span class="bg-gradient-to-r from-cyan-300 to-fuchsia-300 bg-clip-text text-transparent">Quang</span>TMStudio</span>
-            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v19.6</span>
+            <span class="px-1.5 py-0.5 text-[9px] rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-mono whitespace-nowrap shrink-0">v20.5</span>
           </div>
           <div class="text-[8.5px] font-bold tracking-[0.14em] text-cyan-300/80 uppercase">STUDIO AI • BY QUANG</div>
         </div>
@@ -167,7 +167,7 @@
       </div>
       <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
         <span class="flex items-center gap-1.5 font-bold text-cyan-300"><span class="w-4 h-4 rounded bg-gradient-to-tr from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-[9px] inline-flex items-center justify-center">Q</span> QuangTMStudio</span>
-        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v19.6</span>
+        <span id="sideAsrBadge" class="font-mono text-[9px] text-slate-400 truncate max-w-[115px]">v20.5</span>
       </div>
     </div>
   </aside>
@@ -489,8 +489,8 @@
                 <label class="flex items-center gap-1.5 cursor-pointer text-cyan-300 font-semibold">
                   <input id="strictLipSyncCheck" type="checkbox" checked class="accent-cyan-400" /> 🎯 Đủ 100% lời thoại
                 </label>
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input id="blurOrigSub" type="checkbox" class="accent-cyan-400" /> Làm mờ sub gốc
+                <label class="flex items-center gap-1.5 cursor-pointer text-cyan-200 font-semibold">
+                  <input id="blurOrigSub" type="checkbox" class="accent-cyan-400" /> 🌫️ Che sub gốc
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer">
                   <input id="burnSubtitles" type="checkbox" class="accent-cyan-400" /> Gắn cứng sub MP4
@@ -507,6 +507,54 @@
                 <label class="flex items-center gap-1.5 cursor-pointer text-fuchsia-300 font-semibold col-span-2">
                   <input id="bgRunNotifyCheck" type="checkbox" checked class="accent-fuchsia-400" /> 🌙 Cho phép chạy ngầm &amp; thông báo chuông + popup khi xong
                 </label>
+              </div>
+
+              <!-- Bảng Điều Khiển Che Sub Gốc Chuyên Sâu -->
+              <div id="subCoverConfigPanel" class="hidden rounded-xl bg-[#04091c] border border-cyan-400/40 p-3 space-y-2.5 text-[11px]">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="font-extrabold text-cyan-300">🌫️ Tùy Chỉnh Vùng Che Sub Gốc (Xem trước trực tiếp trên video)</span>
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-sub-preset="bottom_std" class="sub-preset-btn px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-bold text-[10px]">Đáy chuẩn</button>
+                    <button type="button" data-sub-preset="douyin_high" class="sub-preset-btn px-2 py-0.5 rounded bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 font-bold text-[10px]">Sub Douyin cao</button>
+                    <button type="button" data-sub-preset="double_line" class="sub-preset-btn px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-bold text-[10px]">2 dòng dày</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-1">Kiểu che phụ đề gốc</label>
+                    <select id="blurSubStyle" class="w-full bg-[#07112e] border border-slate-700 rounded-lg px-2 py-1.5 text-white font-semibold">
+                      <option value="blur" selected>🌫️ Làm mờ kính (Gaussian Blur)</option>
+                      <option value="dark_glass">🌑 Làm mờ tối (Che sub trắng cực gắt)</option>
+                      <option value="black">⬛ Dải đen che kín 100%</option>
+                      <option value="pixel">👾 Khảm ô vuông (Mosaic)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                      <span>Độ mạnh làm mờ:</span>
+                      <span id="blurStrengthVal" class="font-mono text-cyan-300 font-bold">18</span>
+                    </div>
+                    <input id="blurSubStrength" type="range" min="8" max="34" step="2" value="18" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer mt-1.5" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                      <span>Vị trí từ trên xuống (Y):</span>
+                      <span id="blurYVal" class="font-mono text-emerald-300 font-bold">83%</span>
+                    </div>
+                    <input id="blurSubYPct" type="range" min="55" max="92" step="1" value="83" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                      <span>Độ dày vùng che (H):</span>
+                      <span id="blurHVal" class="font-mono text-amber-300 font-bold">15%</span>
+                    </div>
+                    <input id="blurSubHPct" type="range" min="7" max="32" step="1" value="15" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+                  </div>
+                </div>
               </div>
 
               <div class="grid grid-cols-2 gap-2 text-[11px]">
@@ -580,7 +628,12 @@
                 🎞️ BẢN GỐC
               </span>
               <video id="mainVideo" controls class="w-full h-full object-contain"></video>
-              <div id="liveSubOverlay" class="hidden pointer-events-none absolute bottom-9 left-3 right-3 text-center">
+              <!-- Lớp xem trước vùng che sub gốc trực tiếp -->
+              <div id="subCoverPreviewBox" style="top: 83%; height: 15%;"
+                class="hidden pointer-events-none absolute inset-x-0 z-[5] backdrop-blur-md bg-slate-900/35 border-y border-dashed border-cyan-400/75 flex items-center justify-center transition-all">
+                <span id="subCoverPreviewLabel" class="px-2 py-0.5 rounded bg-black/70 text-[9.5px] font-mono font-bold text-cyan-200">🌫️ VÙNG CHE SUB GỐC (83% • CAO 15%)</span>
+              </div>
+              <div id="liveSubOverlay" class="hidden pointer-events-none absolute bottom-9 left-3 right-3 text-center z-10">
                 <span id="liveSubText" class="inline-block bg-black/80 text-white text-xs font-semibold px-3 py-1 rounded-lg shadow"></span>
               </div>
             </div>
@@ -786,13 +839,60 @@
           <button id="rerenderBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:brightness-110 text-white font-bold text-xs">🔄 Xuất Lại Video</button>
         </div>
 
-        <div id="viralTrendBox" class="hidden neon-card rounded-2xl p-3.5 border border-pink-500/35 space-y-1.5">
-          <div class="flex justify-between items-center">
-            <span class="text-xs font-bold text-pink-300">🔥 Tiêu đề &amp; Hashtag Xu Hướng</span>
-            <button id="copyViralBtn" class="px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-200 text-[11px] font-bold">📋 Copy</button>
+        <div id="viralTrendBox" class="hidden neon-card rounded-2xl p-4 border border-pink-500/45 space-y-3 shadow-xl">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-pink-500/20 pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs sm:text-sm font-extrabold text-pink-300">🔥 Tự Động Tạo Caption &amp; Hashtag Đăng Đa Nền Tảng</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">Chuẩn Kéo View</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="regenSocialKitBtn" class="px-3 py-1 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-400/50 text-fuchsia-200 text-[11px] font-extrabold transition">✨ Viết Lại Caption Mới</button>
+              <button type="button" id="copyViralBtn" class="px-3 py-1 rounded-lg bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/45 text-pink-100 text-[11px] font-extrabold transition">📋 Copy Tiêu Đề + Hashtag</button>
+            </div>
           </div>
-          <div id="viralHookText" class="text-sm font-bold text-white"></div>
-          <div id="viralHashtagsText" class="text-xs font-mono text-cyan-300"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <!-- Facebook Fanpage / Reels -->
+            <div class="rounded-xl bg-[#050a1e] border border-blue-400/35 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-blue-300">📘 Caption Facebook Fanpage / Reels</span>
+                <button type="button" data-copy-target="socialFbPost" class="copy-social-btn px-2.5 py-0.5 rounded bg-blue-500/25 hover:bg-blue-500/40 text-blue-200 text-[10px] font-extrabold">📋 Copy FB</button>
+              </div>
+              <textarea id="socialFbPost" rows="4" class="w-full bg-black/50 border border-slate-800 rounded-lg p-2 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-blue-400"></textarea>
+            </div>
+
+            <!-- TikTok / Douyin / Shorts -->
+            <div class="rounded-xl bg-[#050a1e] border border-cyan-400/35 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-cyan-300">🎵 Caption TikTok / Reels Ngắn</span>
+                <button type="button" data-copy-target="socialTiktokCap" class="copy-social-btn px-2.5 py-0.5 rounded bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200 text-[10px] font-extrabold">📋 Copy TikTok</button>
+              </div>
+              <textarea id="socialTiktokCap" rows="4" class="w-full bg-black/50 border border-slate-800 rounded-lg p-2 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-cyan-400"></textarea>
+            </div>
+
+            <!-- YouTube Title + Description -->
+            <div class="rounded-xl bg-[#050a1e] border border-rose-400/35 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-rose-300">▶️ Tiêu Đề &amp; Mô Tả YouTube SEO</span>
+                <button type="button" data-copy-target="socialYtFull" class="copy-social-btn px-2.5 py-0.5 rounded bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 text-[10px] font-extrabold">📋 Copy YouTube</button>
+              </div>
+              <textarea id="socialYtFull" rows="3" class="w-full bg-black/50 border border-slate-800 rounded-lg p-2 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-rose-400"></textarea>
+            </div>
+
+            <!-- Trending Hashtags Bank -->
+            <div class="rounded-xl bg-[#050a1e] border border-emerald-400/35 p-3 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-emerald-300">#️⃣ Bộ Hashtag Xu Hướng Đề Xuất</span>
+                <button type="button" data-copy-target="viralHashtagsInput" class="copy-social-btn px-2.5 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 text-[10px] font-extrabold">📋 Copy Hashtag</button>
+              </div>
+              <textarea id="viralHashtagsInput" rows="3" class="w-full bg-black/50 border border-slate-800 rounded-lg p-2 text-xs font-mono text-emerald-300 leading-relaxed focus:outline-none focus:border-emerald-400"></textarea>
+            </div>
+          </div>
+
+          <div class="hidden">
+            <div id="viralHookText"></div>
+            <div id="viralHashtagsText"></div>
+          </div>
         </div>
 
         <div class="neon-card rounded-2xl p-4 space-y-2.5">
@@ -1168,9 +1268,31 @@
           <!-- Right 5 cols: Preview & Output Result -->
           <div class="xl:col-span-5 space-y-3">
             <div class="bg-[#050b20] border border-cyan-400/30 rounded-2xl p-4 space-y-3">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <span class="font-tech text-xs font-extrabold text-white uppercase">📺 Màn Hình Kết Quả Sau Lách Bản Quyền</span>
                 <span id="reupStatusBadge" class="text-[11px] font-bold text-cyan-300">Sẵn sàng</span>
+              </div>
+
+              <!-- Thanh tiến độ phần trăm trực tiếp & chạy ngầm (v20.5 - Hiển thị sẵn) -->
+              <div id="reupProgressBox" class="space-y-2 bg-[#07112e] border border-fuchsia-400/45 rounded-2xl p-3 text-xs shadow-inner">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="reupStatusText" class="text-fuchsia-200 font-bold truncate">🛡️ Sẵn sàng xử lý chạy ngầm (0%)</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="reupPercentText" class="font-mono font-extrabold text-cyan-300">0%</span>
+                    <button type="button" id="reupMinimizeBgBtn" title="Thu gọn xuống góc màn hình để làm việc khác"
+                      class="px-2.5 py-0.5 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-400/50 text-fuchsia-200 font-extrabold text-[10px] transition">
+                      🌙 Chạy ngầm
+                    </button>
+                    <button type="button" id="reupCancelBtn" title="Hủy xử lý video này"
+                      class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/45 text-rose-200 font-extrabold text-[10px] transition">
+                      ✕ Hủy
+                    </button>
+                  </div>
+                </div>
+                <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-800">
+                  <div id="reupProgressBar" class="bg-gradient-to-r from-fuchsia-500 via-purple-400 to-cyan-400 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div id="reupLiveConsole" class="hidden bg-black/70 border border-fuchsia-500/20 rounded-xl p-2 max-h-24 overflow-y-auto font-mono text-[10px] text-slate-300"></div>
               </div>
 
               <div class="rounded-2xl overflow-hidden bg-black border border-slate-800 aspect-video flex items-center justify-center">
@@ -1220,30 +1342,81 @@
       </div>
     </section>
 
-    <section id="view-settings" class="module-view hidden p-6 max-w-4xl w-full mx-auto space-y-5">
+    <section id="view-settings" class="module-view hidden p-6 max-w-5xl w-full mx-auto space-y-5">
       <div class="cyber-panel rounded-2xl p-6 space-y-5">
-        <h2 class="font-tech text-lg font-bold text-white">🔑 Cài Đặt API Key & Chế Độ Không Cần API (Chỉ Admin)</h2>
-        <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-xs text-emerald-200 leading-relaxed">
-          <strong>🎙️ Hệ thống ElevenLabs AI + Groq Whisper siêu tốc:</strong> Đã gỡ bỏ hoàn toàn Gemini API Key. Hãy dán <strong>ElevenLabs API Key (sk_...)</strong> hoặc <strong>Groq API Key (gsk_...)</strong> bên dưới để nhận diện giọng nói trên đám mây siêu tốc và thuyết minh mượt mà không giới hạn!
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-400/20 pb-3">
+          <div>
+            <h2 class="font-tech text-lg font-bold text-white">🔑 Quản Lý Nhiều API Key &amp; Xoay Vòng Tự Động (Chỉ Admin)</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Hỗ trợ thêm không giới hạn nhiều mã <strong>ElevenLabs</strong> &amp; <strong>Groq</strong> — tự động đổi sang key kế tiếp khi 1 key chạm hạn mức.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span id="elTotalKeysBadge" class="px-2.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/45 text-fuchsia-200 font-mono font-extrabold">0 Key ElevenLabs</span>
+            <span id="groqTotalKeysBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-mono font-extrabold">0 Key Groq</span>
+          </div>
         </div>
+
+        <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-xs text-emerald-100 leading-relaxed">
+          <strong>🔄 Cơ chế xoay vòng Đa Key Thông Minh:</strong> Bạn có thể dán 1 mã hoặc dán hàng loạt nhiều mã (mỗi dòng 1 key hoặc cách nhau dấu phẩy) rồi bấm <strong>➕ Thêm Key</strong>. Khi một key hết credit/ký tự hoặc chạm giới hạn 429, hệ thống tự động cho key đó tạm nghỉ và chuyển ngay sang key khỏe mạnh tiếp theo!
+        </div>
+
         <input id="apiKey" type="hidden" value="" />
         <input id="geminiModel" type="hidden" value="gemini-2.5-flash" />
-        <div class="space-y-2">
+        <textarea id="elevenlabsApiKey" class="hidden"></textarea>
+        <textarea id="groqApiKey" class="hidden"></textarea>
+
+        <!-- BLOCK 1: MULTI-KEY ELEVENLABS MANAGER -->
+        <div class="rounded-2xl bg-[#050b20]/90 border border-fuchsia-500/35 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-bold text-fuchsia-300">1. ElevenLabs API Key — Scribe STT &amp; Giọng Đọc Điện Ảnh VIP (Chạy cực mượt trên Render):</label>
-            <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key ElevenLabs ↗</a>
+            <label class="text-xs font-extrabold text-fuchsia-300">1. Danh sách ElevenLabs API Key (sk_...) — Scribe STT &amp; Giọng Đọc Điện Ảnh VIP</label>
+            <div class="flex items-center gap-3">
+              <a href="https://elevenlabs.io/app/developers/api-keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key ElevenLabs ↗</a>
+              <button type="button" id="elClearAllKeysBtn" class="text-[11px] text-rose-300 hover:underline font-bold">🗑️ Xóa tất cả</button>
+            </div>
           </div>
-          <input id="elevenlabsApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã sk_... từ ElevenLabs (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-fuchsia-500/40 rounded-xl px-4 py-2.5 text-sm text-white" />
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <textarea id="elAddKeysInput" rows="2" placeholder="Dán 1 hoặc nhiều mã sk_... tại đây (mỗi dòng 1 key hoặc cách nhau dấu phẩy)..."
+              class="flex-1 bg-slate-950 border border-fuchsia-500/45 focus:border-cyan-300 rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none"></textarea>
+            <button type="button" id="elAddKeysBtn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-indigo-500 hover:brightness-110 text-white font-extrabold text-xs shrink-0">
+              ➕ Thêm Key ElevenLabs
+            </button>
+          </div>
+
+          <div id="elKeysListContainer" class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            <div class="text-xs text-slate-400 italic bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+              Chưa có ElevenLabs API Key nào. Hãy dán mã sk_... ở ô trên và bấm "➕ Thêm Key ElevenLabs".
+            </div>
+          </div>
         </div>
-        <div class="space-y-2">
+
+        <!-- BLOCK 2: MULTI-KEY GROQ MANAGER -->
+        <div class="rounded-2xl bg-[#050b20]/90 border border-emerald-500/35 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-bold text-emerald-300">2. Groq API Key — Whisper Large v3 Turbo (Miễn phí • Chép lời nhanh gấp 10 lần):</label>
-            <a href="https://console.groq.com/keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key Groq miễn phí ↗</a>
+            <label class="text-xs font-extrabold text-emerald-300">2. Danh sách Groq API Key (gsk_...) — Whisper Large v3 Turbo &amp; Biên Tập Siêu Tốc</label>
+            <div class="flex items-center gap-3">
+              <a href="https://console.groq.com/keys" target="_blank" class="text-[11px] text-cyan-300 hover:underline font-bold">Lấy key Groq miễn phí ↗</a>
+              <button type="button" id="groqClearAllKeysBtn" class="text-[11px] text-rose-300 hover:underline font-bold">🗑️ Xóa tất cả</button>
+            </div>
           </div>
-          <input id="groqApiKey" type="password" placeholder="Dán 1 hoặc nhiều mã gsk_... (cách nhau dấu phẩy)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <textarea id="groqAddKeysInput" rows="2" placeholder="Dán 1 hoặc nhiều mã gsk_... tại đây (mỗi dòng 1 key hoặc cách nhau dấu phẩy)..."
+              class="flex-1 bg-slate-950 border border-emerald-500/45 focus:border-cyan-300 rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none"></textarea>
+            <button type="button" id="groqAddKeysBtn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 text-slate-950 font-extrabold text-xs shrink-0">
+              ➕ Thêm Key Groq
+            </button>
+          </div>
+
+          <div id="groqKeysListContainer" class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            <div class="text-xs text-slate-400 italic bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">
+              Chưa có Groq API Key nào. Hãy dán mã gsk_... ở ô trên và bấm "➕ Thêm Key Groq".
+            </div>
+          </div>
         </div>
+
         <div id="apiKeyTestResultBox" class="hidden rounded-xl bg-[#050a1e] border border-cyan-400/35 p-3 text-xs space-y-1.5"></div>
-        <div class="grid grid-cols-2 gap-3 text-xs">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <select id="asrEngine" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
             <option value="auto">ASR: Tự động thông minh</option>
             <option value="elevenlabs">ASR: ElevenLabs Scribe Cloud</option>
@@ -1256,11 +1429,12 @@
             <option value="medium">Whisper: Medium</option>
           </select>
         </div>
-        <div class="flex flex-wrap justify-between items-center gap-2">
+
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
           <span id="settingsSavedMsg" class="text-xs text-emerald-400 font-bold"></span>
           <div class="flex items-center gap-2">
-            <button type="button" id="testApiKeysBtn" class="px-4 py-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-200 font-extrabold text-xs">🧪 Kiểm Tra API Key</button>
-            <button id="saveSettingsBtn" class="px-6 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs">💾 Lưu Cài Đặt</button>
+            <button type="button" id="testApiKeysBtn" class="px-4 py-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-200 font-extrabold text-xs">🧪 Kiểm Tra Tất Cả Key</button>
+            <button id="saveSettingsBtn" class="px-6 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs">💾 Lưu Danh Sách Key</button>
           </div>
         </div>
       </div>
@@ -1781,8 +1955,166 @@
     document.querySelectorAll(".nav-btn").forEach(btn => btn.onclick = () => switchNav(btn.dataset.nav));
     $("quickSettingsBtn").onclick = () => switchNav("settings");
 
-    // Storage & Settings (Chỉ Admin chỉnh sửa API Key hệ thống — Tự động đồng bộ toàn web)
+    // Storage & Multi-Key API Manager (ElevenLabs + Groq • Tự động đồng bộ & xoay vòng)
     let systemApiReady = false;
+    let elKeysList = [];
+    let elKeysDirty = false;
+    let elKeyStatusMap = {};
+    let groqKeysList = [];
+    let groqKeysDirty = false;
+    let groqKeyStatusMap = {};
+    const revealedKeySet = new Set();
+
+    function parseMultiKeysRaw(raw) {
+      return Array.from(new Set(
+        String(raw || "").split(/[\s,;]+/).map(s => s.trim()).filter(Boolean)
+      ));
+    }
+
+    function maskApiKeySafe(k) {
+      if (!k || k.length <= 12) return "***";
+      return k.slice(0, 7) + "••••••••" + k.slice(-4);
+    }
+
+    function renderMultiKeyPool(provider) {
+      const isEl = (provider === "el");
+      const listArr = isEl ? elKeysList : groqKeysList;
+      const statusMap = isEl ? elKeyStatusMap : groqKeyStatusMap;
+      const box = $(isEl ? "elKeysListContainer" : "groqKeysListContainer");
+      const badge = $(isEl ? "elTotalKeysBadge" : "groqTotalKeysBadge");
+      const hiddenTa = $(isEl ? "elevenlabsApiKey" : "groqApiKey");
+
+      if (badge) badge.textContent = `${listArr.length} Key ${isEl ? "ElevenLabs" : "Groq"}`;
+      if (hiddenTa) hiddenTa.value = listArr.join(", ");
+      if (!box) return;
+
+      if (!listArr.length) {
+        box.innerHTML = `<div class="text-xs text-slate-400 italic bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-center">Chưa có ${isEl ? "ElevenLabs" : "Groq"} API Key nào. Hãy dán 1 hoặc nhiều mã ${isEl ? "sk_..." : "gsk_..."} ở ô trên rồi bấm "➕ Thêm Key ${isEl ? "ElevenLabs" : "Groq"}".</div>`;
+        return;
+      }
+
+      const borderCls = isEl ? "border-fuchsia-500/30" : "border-emerald-500/30";
+      const tagCls = isEl ? "bg-fuchsia-500/20 text-fuchsia-200" : "bg-emerald-500/20 text-emerald-200";
+
+      box.innerHTML = listArr.map((k, idx) => {
+        const st = statusMap[k];
+        const isRev = revealedKeySet.has(`${provider}:${k}`);
+        const shownVal = isRev ? k : maskApiKeySafe(k);
+        const stHtml = st
+          ? `<span class="${st.ok ? "text-emerald-300" : "text-rose-300"} text-[10px] font-semibold block mt-0.5">${escapeHtmlSafe(st.detail)}</span>`
+          : `<span class="text-slate-400 text-[10px] block mt-0.5">Sẵn sàng xoay vòng tự động${idx === 0 ? " (Ưu tiên #1)" : ""}</span>`;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-[#04091b] border ${borderCls} rounded-xl px-3 py-2 text-xs">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded ${tagCls} font-mono font-extrabold text-[10px] shrink-0">#${idx + 1}</span>
+                <span class="font-mono font-bold text-white truncate select-all">${escapeHtmlSafe(shownVal)}</span>
+              </div>
+              ${stHtml}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${idx > 0 ? `<button type="button" data-mk-up="${provider}:${idx}" title="Đưa lên ưu tiên cao hơn" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[10px]">⬆</button>` : ""}
+              <button type="button" data-mk-eye="${provider}:${idx}" title="Hiện / Ẩn mã key" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px]">${isRev ? "🙈" : "👁️"}</button>
+              <button type="button" data-mk-del="${provider}:${idx}" title="Xóa key này" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 font-bold text-[10px]">✕ Xóa</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-mk-del]").forEach(btn => {
+        btn.onclick = () => {
+          const [p, iStr] = btn.dataset.mkDel.split(":");
+          const i = Number(iStr);
+          if (p === "el") { elKeysList.splice(i, 1); elKeysDirty = true; renderMultiKeyPool("el"); }
+          else { groqKeysList.splice(i, 1); groqKeysDirty = true; renderMultiKeyPool("groq"); }
+        };
+      });
+      box.querySelectorAll("[data-mk-up]").forEach(btn => {
+        btn.onclick = () => {
+          const [p, iStr] = btn.dataset.mkUp.split(":");
+          const i = Number(iStr);
+          const arr = (p === "el") ? elKeysList : groqKeysList;
+          if (i > 0 && i < arr.length) {
+            const tmp = arr[i - 1]; arr[i - 1] = arr[i]; arr[i] = tmp;
+            if (p === "el") elKeysDirty = true; else groqKeysDirty = true;
+            renderMultiKeyPool(p);
+          }
+        };
+      });
+      box.querySelectorAll("[data-mk-eye]").forEach(btn => {
+        btn.onclick = () => {
+          const [p, iStr] = btn.dataset.mkEye.split(":");
+          const arr = (p === "el") ? elKeysList : groqKeysList;
+          const kVal = arr[Number(iStr)];
+          const rk = `${p}:${kVal}`;
+          if (revealedKeySet.has(rk)) revealedKeySet.delete(rk);
+          else revealedKeySet.add(rk);
+          renderMultiKeyPool(p);
+        };
+      });
+    }
+
+    function absorbPendingMultiKeyInputs(showAlertIfEmpty = false, targetProvider = "both") {
+      let totalAdded = 0;
+      if (targetProvider === "el" || targetProvider === "both") {
+        const inp = $("elAddKeysInput");
+        if (inp && inp.value.trim()) {
+          const parsed = parseMultiKeysRaw(inp.value);
+          parsed.forEach(k => { if (!elKeysList.includes(k)) { elKeysList.push(k); totalAdded++; } });
+          inp.value = "";
+          elKeysDirty = true;
+          renderMultiKeyPool("el");
+        } else if (showAlertIfEmpty && targetProvider === "el") {
+          alert("Vui lòng dán ít nhất 1 mã ElevenLabs API Key (sk_...) vào ô!");
+        }
+      }
+      if (targetProvider === "groq" || targetProvider === "both") {
+        const inp = $("groqAddKeysInput");
+        if (inp && inp.value.trim()) {
+          const parsed = parseMultiKeysRaw(inp.value);
+          parsed.forEach(k => { if (!groqKeysList.includes(k)) { groqKeysList.push(k); totalAdded++; } });
+          inp.value = "";
+          groqKeysDirty = true;
+          renderMultiKeyPool("groq");
+        } else if (showAlertIfEmpty && targetProvider === "groq") {
+          alert("Vui lòng dán ít nhất 1 mã Groq API Key (gsk_...) vào ô!");
+        }
+      }
+      return totalAdded;
+    }
+
+    if ($("elAddKeysBtn")) {
+      $("elAddKeysBtn").onclick = () => {
+        const added = absorbPendingMultiKeyInputs(true, "el");
+        if (added > 0 && $("settingsSavedMsg")) {
+          $("settingsSavedMsg").textContent = `➕ Đã thêm ${added} key ElevenLabs (Tổng ${elKeysList.length}) — Bấm "💾 Lưu Danh Sách Key" để áp dụng!`;
+        }
+      };
+    }
+    if ($("groqAddKeysBtn")) {
+      $("groqAddKeysBtn").onclick = () => {
+        const added = absorbPendingMultiKeyInputs(true, "groq");
+        if (added > 0 && $("settingsSavedMsg")) {
+          $("settingsSavedMsg").textContent = `➕ Đã thêm ${added} key Groq (Tổng ${groqKeysList.length}) — Bấm "💾 Lưu Danh Sách Key" để áp dụng!`;
+        }
+      };
+    }
+    if ($("elClearAllKeysBtn")) {
+      $("elClearAllKeysBtn").onclick = () => {
+        if (!elKeysList.length) return;
+        if (!confirm("Xóa toàn bộ danh sách ElevenLabs API Key?")) return;
+        elKeysList = []; elKeyStatusMap = {}; elKeysDirty = true;
+        renderMultiKeyPool("el");
+      };
+    }
+    if ($("groqClearAllKeysBtn")) {
+      $("groqClearAllKeysBtn").onclick = () => {
+        if (!groqKeysList.length) return;
+        if (!confirm("Xóa toàn bộ danh sách Groq API Key?")) return;
+        groqKeysList = []; groqKeyStatusMap = {}; groqKeysDirty = true;
+        renderMultiKeyPool("groq");
+      };
+    }
 
     async function loadSettings() {
       if ($("glossaryInput")) $("glossaryInput").value = localStorage.getItem("cinedub_glossary") || "";
@@ -1798,8 +2130,14 @@
         const cfg = await res.json();
         systemApiReady = !!cfg.ready;
         if (currentAuthUser && currentAuthUser.is_admin) {
-          if ($("groqApiKey") && document.activeElement !== $("groqApiKey")) $("groqApiKey").value = cfg.groq_api_key || "";
-          if ($("elevenlabsApiKey") && document.activeElement !== $("elevenlabsApiKey")) $("elevenlabsApiKey").value = cfg.elevenlabs_api_key || "";
+          if (!elKeysDirty) {
+            elKeysList = parseMultiKeysRaw(cfg.elevenlabs_api_key || "");
+            renderMultiKeyPool("el");
+          }
+          if (!groqKeysDirty) {
+            groqKeysList = parseMultiKeysRaw(cfg.groq_api_key || "");
+            renderMultiKeyPool("groq");
+          }
         } else {
           if ($("groqApiKey")) $("groqApiKey").value = "";
           if ($("elevenlabsApiKey")) $("elevenlabsApiKey").value = "";
@@ -1808,12 +2146,10 @@
         if ($("asrEngine") && document.activeElement !== $("asrEngine") && cfg.asr_engine) $("asrEngine").value = cfg.asr_engine;
         if ($("whisperSize") && document.activeElement !== $("whisperSize") && cfg.whisper_size) $("whisperSize").value = cfg.whisper_size;
 
-        const gCnt = 0;
         const qCnt = Number(cfg.groq_count || 0);
         const eCnt = Number(cfg.elevenlabs_count || 0);
-        if (gCnt > 0 || qCnt > 0 || eCnt > 0) {
+        if (qCnt > 0 || eCnt > 0) {
           const parts = [];
-          if (gCnt > 0) parts.push(`${gCnt}G`);
           if (eCnt > 0) parts.push(`${eCnt}EL`);
           if (qCnt > 0) parts.push(`${qCnt}Q`);
           $("sideGeminiBadge").textContent = `Sẵn sàng (${parts.join("+")})`;
@@ -1834,14 +2170,16 @@
         alert("Chỉ tài khoản Admin mới được phép chỉnh sửa API Key!");
         return;
       }
+      // Tự động gom luôn key đang dán dở trong ô nhập (nếu Admin quên bấm nút ➕ Thêm trước khi bấm Lưu)
+      absorbPendingMultiKeyInputs(false, "both");
       try {
         const res = await fetch("/api/admin/api-config", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             gemini_api_key: "",
-            groq_api_key: $("groqApiKey").value.trim(),
-            elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
+            groq_api_key: groqKeysList.join(", "),
+            elevenlabs_api_key: elKeysList.join(", "),
             gemini_model: $("geminiModel").value.trim() || "gemini-2.5-flash",
             asr_engine: $("asrEngine").value,
             whisper_size: $("whisperSize").value,
@@ -1849,9 +2187,11 @@
         });
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || "Không lưu được cấu hình API");
+        elKeysDirty = false;
+        groqKeysDirty = false;
         await loadSettings();
-        $("settingsSavedMsg").textContent = "✓ Đã lưu & cập nhật API cho toàn bộ trang web!";
-        setTimeout(() => { $("settingsSavedMsg").textContent = ""; }, 3000);
+        $("settingsSavedMsg").textContent = `✓ Đã lưu ${d.elevenlabs_count || 0} Key ElevenLabs & ${d.groq_count || 0} Key Groq cho toàn web!`;
+        setTimeout(() => { $("settingsSavedMsg").textContent = ""; }, 3500);
       } catch (err) {
         alert("⚠️ " + err.message);
       }
@@ -2049,6 +2389,10 @@
         broadcast_eq: true,
         burn_subtitles: $("burnSubtitles").checked,
         blur_orig_sub: $("blurOrigSub").checked,
+        blur_sub_style: $("blurSubStyle") ? $("blurSubStyle").value : "blur",
+        blur_sub_y_pct: $("blurSubYPct") ? Number($("blurSubYPct").value) : 83,
+        blur_sub_h_pct: $("blurSubHPct") ? Number($("blurSubHPct").value) : 15,
+        blur_sub_strength: $("blurSubStrength") ? Number($("blurSubStrength").value) : 18,
         vertical_shorts: $("verticalShorts").checked,
         strict_lip_sync: $("strictLipSyncCheck") ? $("strictLipSyncCheck").checked : true,
         global_speed: $("globalSpeedSlider") ? Number($("globalSpeedSlider").value) : 1.16,
@@ -2122,10 +2466,15 @@
     function triggerDubCompletionNotification(jobData) {
       const title = jobData.title || `Dự án ${jobData.jobId}`;
       const isReview = jobData.status === "review";
-      const headerTxt = isReview ? "⏸️ Kịch bản đã dịch xong — Chờ duyệt!" : "✅ Thuyết Minh AI Hoàn Tất!";
-      const bodyTxt = isReview
-        ? `Video "${title}" đã bóc tách & dịch xong. Bấm để kiểm duyệt và xuất bản.`
-        : `Video "${title}" đã thuyết minh xong và sẵn sàng tải về!`;
+      const isReup = (jobData.jobType === "reup") || String(jobData.jobId || "").startsWith("reup_");
+      const headerTxt = isReup
+        ? "🛡️ Lách Bản Quyền Pro Hoàn Tất!"
+        : (isReview ? "⏸️ Kịch bản đã dịch xong — Chờ duyệt!" : "✅ Thuyết Minh AI Hoàn Tất!");
+      const bodyTxt = isReup
+        ? `Video "${title}" đã lách bản quyền xong và tự lưu vào Kết Quả!`
+        : (isReview
+          ? `Video "${title}" đã bóc tách & dịch xong. Bấm để kiểm duyệt và xuất bản.`
+          : `Video "${title}" đã thuyết minh xong và sẵn sàng tải về!`);
 
       playStudioCompletionChime();
       flashDocumentTitleAlert(`🔔 [XONG] ${title}`);
@@ -2235,6 +2584,26 @@
     }
 
     async function openBackgroundJobInStudio(jobId) {
+      const isReupJob = String(jobId || "").startsWith("reup_") || ((bgJobsMap.get(jobId) || {}).jobType === "reup");
+      if (isReupJob) {
+        switchNav("reup");
+        currentReupJobId = jobId;
+        try {
+          const res = await fetch(`/api/status/${encodeURIComponent(jobId)}`);
+          if (!res.ok) return;
+          const d = await res.json();
+          if (d.status === "done") {
+            renderCompletedReup(d);
+          } else if (d.status === "processing") {
+            if ($("reupProgressBox")) $("reupProgressBox").classList.remove("hidden");
+            if ($("reupProgressBar")) $("reupProgressBar").style.width = (d.progress || 8) + "%";
+            if ($("reupPercentText")) $("reupPercentText").textContent = (d.progress || 8) + "%";
+            if ($("reupStatusText")) $("reupStatusText").textContent = d.message || "Đang xử lý...";
+            if ($("reupStatusBadge")) $("reupStatusBadge").textContent = `⏳ Đang chạy ngầm (${d.progress || 8}%)`;
+          }
+        } catch (e) {}
+        return;
+      }
       switchNav("review");
       currentJobId = jobId;
       try {
@@ -2347,9 +2716,22 @@
           if (res.status === 404) {
             clearInterval(iv);
             activePollTimers.delete(jobId);
-            bgJobsMap.delete(jobId);
+            $("startBtn").disabled = false;
+            const lostMsg = "⚠️ Máy chủ vừa khởi động lại. Hãy kiểm tra tab 'Kết Quả Đã Tạo' hoặc thử lại!";
+            const lostRec = bgJobsMap.get(jobId) || { jobId, title: `Dự án ${jobId}` };
+            lostRec.status = "error";
+            lostRec.message = lostMsg;
+            bgJobsMap.set(jobId, lostRec);
             persistBgJobsToStorage();
             renderBgJobsDock();
+            if (currentJobId === jobId) {
+              $("statusText").textContent = "⚠️ Máy chủ Render vừa khởi động lại ở 88%";
+              if ($("studioInlineErrorBox")) {
+                $("studioInlineErrorMsg").textContent = lostMsg;
+                $("studioInlineErrorBox").classList.remove("hidden");
+              }
+            }
+            loadProjects();
             return;
           }
           if (!res.ok) return;
@@ -2415,6 +2797,29 @@
       activePollTimers.set(jobId, iv);
     }
 
+    // Giữ kết nối máy chủ Render thức & tự đồng bộ ngay khi mở lại tab trên điện thoại
+    setInterval(() => {
+      const hasRunning = Array.from(bgJobsMap.values()).some(x => x.status === "processing");
+      if (hasRunning) {
+        _nativeFetch("/api/ping").catch(() => {});
+      }
+    }, 20000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        bgJobsMap.forEach((item, jid) => {
+          if (item && item.status === "processing") {
+            if (item.jobType === "reup" || String(jid).startsWith("reup_")) {
+              if (typeof pollReupJob === "function") pollReupJob(jid);
+            } else {
+              pollJob(jid);
+            }
+          }
+        });
+        loadProjects();
+      }
+    });
+
     // Tự động khôi phục các tiến trình chạy ngầm khi mở lại trang
     (function restoreBackgroundJobsOnBoot() {
       try {
@@ -2426,7 +2831,11 @@
           if (item && item.jobId) {
             bgJobsMap.set(item.jobId, item);
             if (item.status === "processing") {
-              pollJob(item.jobId);
+              if (item.jobType === "reup" || String(item.jobId).startsWith("reup_")) {
+                setTimeout(() => { if (typeof pollReupJob === "function") pollReupJob(item.jobId); }, 100);
+              } else {
+                pollJob(item.jobId);
+              }
             }
           }
         });
@@ -2642,11 +3051,66 @@
       const speedTag = meta.render_sec ? ` • ⚡ ${meta.render_sec}s (${meta.encoder || "Siêu tốc"})` : "";
       $("metaGenre").textContent = (currentScript.genre || "Phim") + speedTag;
       $("metaAsr").textContent = meta.asr_engine || "ASR";
-      if (currentScript.viral_hook) {
+      const sk = data.social_kit || {};
+      const hookStr = sk.viral_hook || currentScript.viral_hook || "";
+      const tagsStr = sk.hashtags || currentScript.hashtags || "#thuyetminh #reviewphim #phimhay #xuhuong #viral";
+      if (hookStr || tagsStr || sk.facebook_post) {
         $("viralTrendBox").classList.remove("hidden");
-        $("viralHookText").textContent = currentScript.viral_hook;
-        $("viralHashtagsText").textContent = currentScript.hashtags || "";
-        $("copyViralBtn").onclick = () => navigator.clipboard.writeText(`${currentScript.viral_hook}\n${currentScript.hashtags || ""}`);
+        $("viralHookText").textContent = hookStr;
+        $("viralHashtagsText").textContent = tagsStr;
+        if ($("socialFbPost")) $("socialFbPost").value = sk.facebook_post || (hookStr ? `🔥 ${hookStr}\n\n${tagsStr}` : tagsStr);
+        if ($("socialTiktokCap")) $("socialTiktokCap").value = sk.tiktok_caption || (hookStr ? `😱 ${hookStr} ${tagsStr}` : tagsStr);
+        if ($("socialYtFull")) {
+          const ytT = sk.youtube_title || hookStr;
+          const ytD = sk.youtube_desc || "";
+          $("socialYtFull").value = ytT ? `${ytT}\n${ytD}` : ytD;
+        }
+        if ($("viralHashtagsInput")) $("viralHashtagsInput").value = tagsStr;
+
+        $("copyViralBtn").onclick = () => {
+          navigator.clipboard.writeText(`${hookStr}\n\n${tagsStr}`);
+          $("copyViralBtn").textContent = "✅ Đã Copy!";
+          setTimeout(() => { $("copyViralBtn").textContent = "📋 Copy Tiêu Đề + Hashtag"; }, 1800);
+        };
+        document.querySelectorAll(".copy-social-btn").forEach(btn => {
+          btn.onclick = () => {
+            const targetEl = $(btn.dataset.copyTarget);
+            if (!targetEl) return;
+            navigator.clipboard.writeText(targetEl.value || "");
+            const oldT = btn.textContent;
+            btn.textContent = "✅ Đã Copy";
+            setTimeout(() => { btn.textContent = oldT; }, 1600);
+          };
+        });
+        if ($("regenSocialKitBtn")) {
+          $("regenSocialKitBtn").onclick = async () => {
+            if (!currentJobId) return;
+            const btn = $("regenSocialKitBtn");
+            btn.disabled = true;
+            btn.textContent = "⏳ Đang viết caption...";
+            try {
+              const r = await fetch(`/api/social-kit/${encodeURIComponent(currentJobId)}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({})
+              });
+              const newKit = await r.json();
+              if (!r.ok) throw new Error(newKit.error || "Không tạo được caption mới");
+              data.social_kit = newKit;
+              if ($("socialFbPost")) $("socialFbPost").value = newKit.facebook_post || "";
+              if ($("socialTiktokCap")) $("socialTiktokCap").value = newKit.tiktok_caption || "";
+              if ($("socialYtFull")) $("socialYtFull").value = `${newKit.youtube_title || ""}\n${newKit.youtube_desc || ""}`.trim();
+              if ($("viralHashtagsInput")) $("viralHashtagsInput").value = newKit.hashtags || "";
+              $("viralHookText").textContent = newKit.viral_hook || "";
+              $("viralHashtagsText").textContent = newKit.hashtags || "";
+            } catch (e) {
+              alert("⚠️ " + e.message);
+            } finally {
+              btn.disabled = false;
+              btn.textContent = "✨ Viết Lại Caption Mới";
+            }
+          };
+        }
       }
 
       // Casting
@@ -4364,6 +4828,181 @@
     };
 
     let lastReupVideoUrl = "";
+    let currentReupJobId = "";
+    const activeReupPollTimers = new Map();
+
+    function renderCompletedReup(d) {
+      if (!d || !d.video_url) return;
+      lastReupVideoUrl = d.video_url;
+      if ($("reupProgressBox")) $("reupProgressBox").classList.remove("hidden");
+      if ($("reupProgressBar")) $("reupProgressBar").style.width = "100%";
+      if ($("reupPercentText")) $("reupPercentText").textContent = "100%";
+      if ($("reupStatusText")) $("reupStatusText").textContent = `✅ Hoàn tất (${d.duration || 0}s • ${d.size_mb || 0} MB)`;
+      if ($("reupCancelBtn")) $("reupCancelBtn").classList.add("hidden");
+      $("reupEmptyPreview").classList.add("hidden");
+      $("reupResultVideo").classList.remove("hidden");
+      if ($("reupResultVideo").dataset.boundUrl !== d.video_url) {
+        $("reupResultVideo").src = d.video_url;
+        $("reupResultVideo").dataset.boundUrl = d.video_url;
+      }
+      $("reupExportActions").classList.remove("hidden");
+      $("reupDownloadMp4Btn").href = d.video_url;
+      const elTxt = d.elapsed_sec ? ` • ⚡ ${d.elapsed_sec}s` : "";
+      $("reupStatusBadge").textContent = `✅ Hoàn tất (${d.duration || 0}s • ${d.size_mb || 0} MB${elTxt})`;
+      $("reupAppliedTags").innerHTML = (d.applied_tags || [])
+        .map(t => `<span class="px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-bold">✓ ${escapeHtmlSafe(t)}</span>`)
+        .join("");
+    }
+
+    function pollReupJob(jobId) {
+      if (activeReupPollTimers.has(jobId)) clearInterval(activeReupPollTimers.get(jobId));
+      let errStreak = 0;
+      const iv = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/status/${encodeURIComponent(jobId)}`);
+          if (res.status === 404) {
+            clearInterval(iv);
+            activeReupPollTimers.delete(jobId);
+            const rec = bgJobsMap.get(jobId);
+            if (rec) {
+              rec.status = "error";
+              rec.message = "Máy chủ vừa khởi động lại — Hãy kiểm tra tab Kết Quả Đã Tạo.";
+              bgJobsMap.set(jobId, rec);
+              persistBgJobsToStorage();
+              renderBgJobsDock();
+            }
+            if (currentReupJobId === jobId) {
+              $("reupStatusBadge").textContent = "⚠️ Đã ngắt kết nối";
+              if ($("reupStatusText")) $("reupStatusText").textContent = "⚠️ Máy chủ vừa khởi động lại. Hãy kiểm tra tab Kết Quả Đã Tạo.";
+            }
+            return;
+          }
+          if (!res.ok) return;
+          errStreak = 0;
+          const d = await res.json();
+          const prevRec = bgJobsMap.get(jobId) || { jobId, jobType: "reup", title: d.title || `🛡️ ${jobId}`, notified: false };
+          const updatedRec = {
+            ...prevRec,
+            jobType: "reup",
+            title: d.title || prevRec.title,
+            status: d.status || "processing",
+            progress: Number(d.progress || 5),
+            message: d.message || "",
+            video_url: d.video_url || "",
+          };
+          bgJobsMap.set(jobId, updatedRec);
+          persistBgJobsToStorage();
+          renderBgJobsDock();
+
+          if (currentReupJobId === jobId) {
+            if ($("reupProgressBar")) $("reupProgressBar").style.width = updatedRec.progress + "%";
+            if ($("reupPercentText")) $("reupPercentText").textContent = updatedRec.progress + "%";
+            if ($("reupStatusText")) $("reupStatusText").textContent = updatedRec.message || "Đang xử lý...";
+            if ($("reupStatusBadge")) $("reupStatusBadge").textContent = `⏳ Đang chạy (${updatedRec.progress}%)`;
+            if (d.logs && $("reupLiveConsole")) {
+              $("reupLiveConsole").innerHTML = d.logs.map(l => `<div>${escapeHtmlSafe(l)}</div>`).join("");
+              $("reupLiveConsole").scrollTop = $("reupLiveConsole").scrollHeight;
+            }
+          }
+
+          if (d.status === "done") {
+            clearInterval(iv);
+            activeReupPollTimers.delete(jobId);
+            if (!updatedRec.notified) {
+              updatedRec.notified = true;
+              bgJobsMap.set(jobId, updatedRec);
+              persistBgJobsToStorage();
+              triggerDubCompletionNotification(updatedRec);
+            }
+            loadProjects();
+            if (currentReupJobId === jobId) {
+              renderCompletedReup(d);
+            }
+          } else if (d.status === "cancelled") {
+            clearInterval(iv);
+            activeReupPollTimers.delete(jobId);
+            if (currentReupJobId === jobId) {
+              if ($("reupProgressBox")) $("reupProgressBox").classList.add("hidden");
+              $("reupStatusBadge").textContent = "🛑 Đã hủy";
+            }
+          } else if (d.status === "error") {
+            clearInterval(iv);
+            activeReupPollTimers.delete(jobId);
+            if (currentReupJobId === jobId) {
+              $("reupStatusBadge").textContent = "⚠️ Lỗi";
+              if ($("reupStatusText")) $("reupStatusText").textContent = "⚠️ " + (d.message || "Lỗi xử lý Reup");
+            }
+            if (!updatedRec.notified) {
+              updatedRec.notified = true;
+              bgJobsMap.set(jobId, updatedRec);
+              persistBgJobsToStorage();
+              showDubErrorToast(updatedRec.title, d.message || "Lỗi xử lý Lách Bản Quyền.");
+            }
+          }
+        } catch (e) {
+          errStreak++;
+          if (errStreak >= 12 && currentReupJobId === jobId && $("reupStatusText")) {
+            $("reupStatusText").textContent = "⚠️ Mất kết nối tới máy chủ cục bộ — Hãy kiểm tra cửa sổ PowerShell (chay_quangtmstudio.ps1) vẫn đang mở!";
+          }
+        }
+      }, 1000);
+      activeReupPollTimers.set(jobId, iv);
+    }
+
+    if ($("reupMinimizeBgBtn")) {
+      $("reupMinimizeBgBtn").onclick = () => {
+        if (!currentReupJobId) {
+          alert("Hãy chọn tệp video và bấm '🛡️ Bắt Đầu Lách Bản Quyền & Xuất Video HD', sau đó bấm '🌙 Chạy ngầm' để thu gọn xuống góc màn hình!");
+          return;
+        }
+        if ($("reupProgressBox")) $("reupProgressBox").classList.add("hidden");
+        renderBgJobsDock();
+      };
+    }
+
+    if ($("reupCancelBtn")) {
+      $("reupCancelBtn").onclick = async () => {
+        if (!currentReupJobId) return;
+        if (!confirm("Hủy tiến trình Lách Bản Quyền đang chạy?")) return;
+        try {
+          await fetch(`/api/reup-video/${encodeURIComponent(currentReupJobId)}/cancel`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+          });
+        } catch (e) {}
+      };
+    }
+
+    function uploadReupFormWithProgress(fd, onUploadPct) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/reup-video", true);
+        const tok = getAuthToken();
+        if (tok) xhr.setRequestHeader("X-Auth-Token", tok);
+        xhr.upload.onprogress = ev => {
+          if (ev.lengthComputable && typeof onUploadPct === "function") {
+            const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+            const loadedMb = (ev.loaded / (1024 * 1024)).toFixed(1);
+            const totalMb = (ev.total / (1024 * 1024)).toFixed(1);
+            onUploadPct(pct, loadedMb, totalMb);
+          }
+        };
+        xhr.onload = () => {
+          try {
+            const data = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+            else reject(new Error(data.error || `Lỗi máy chủ (HTTP ${xhr.status})`));
+          } catch (e) {
+            reject(new Error(`Phản hồi không hợp lệ từ máy chủ (HTTP ${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Không kết nối được tới máy chủ 127.0.0.1:8090 — Hãy kiểm tra cửa sổ PowerShell (chay_quangtmstudio.ps1) vẫn đang mở!"));
+        xhr.onabort = () => reject(new Error("Đã hủy nạp tệp."));
+        xhr.send(fd);
+      });
+    }
+
     if ($("runReupProBtn")) {
       $("runReupProBtn").onclick = async () => {
         if (!requireLoginOrPrompt("login")) return;
@@ -4371,9 +5010,16 @@
         const u = $("reupVideoUrl").value.trim();
         if (!f && !u) return alert("Vui lòng chọn tệp video từ máy hoặc dán đường link cần lách bản quyền!");
 
+        requestDesktopNotifyPermission();
         $("runReupProBtn").disabled = true;
-        $("runReupProBtn").textContent = "⏳ Đang xử lý Lách Bản Quyền Pro...";
-        $("reupStatusBadge").textContent = "⏳ Đang xử lý GPU/HD...";
+        $("runReupProBtn").textContent = f ? "⬆️ Đang nạp tệp video lên máy chủ..." : "⏳ Đang gửi yêu cầu chạy ngầm...";
+        if ($("reupProgressBox")) $("reupProgressBox").classList.remove("hidden");
+        if ($("reupCancelBtn")) $("reupCancelBtn").classList.remove("hidden");
+        if ($("reupLiveConsole")) { $("reupLiveConsole").classList.remove("hidden"); $("reupLiveConsole").innerHTML = ""; }
+        if ($("reupProgressBar")) $("reupProgressBar").style.width = "2%";
+        if ($("reupPercentText")) $("reupPercentText").textContent = "0%";
+        if ($("reupStatusText")) $("reupStatusText").textContent = f ? `⬆️ Đang nạp tệp ${f.name}...` : "⏳ Đang kết nối máy chủ...";
+        $("reupStatusBadge").textContent = "⬆️ Đang nạp video...";
 
         try {
           const fd = new FormData();
@@ -4400,24 +5046,32 @@
           fd.append("mute_orig_audio", String($("reupMuteOrig").checked));
           if ($("reupBgmFile").files[0]) fd.append("bgm_audio", $("reupBgmFile").files[0]);
 
-          const res = await fetch("/api/reup-video", { method: "POST", body: fd });
-          const d = await res.json();
-          if (!res.ok) throw new Error(d.error || "Lỗi xử lý lách bản quyền");
+          const d = await uploadReupFormWithProgress(fd, (upPct, lMb, tMb) => {
+            const barPct = Math.max(2, Math.round(upPct * 0.08));
+            if ($("reupProgressBar")) $("reupProgressBar").style.width = barPct + "%";
+            if ($("reupPercentText")) $("reupPercentText").textContent = `Nạp ${upPct}%`;
+            if ($("reupStatusText")) $("reupStatusText").textContent = `⬆️ Đang nạp tệp lên máy chủ: ${lMb} / ${tMb} MB (${upPct}%)`;
+            $("reupStatusBadge").textContent = `⬆️ Nạp tệp ${upPct}%`;
+          });
 
-          lastReupVideoUrl = d.video_url;
-          $("reupEmptyPreview").classList.add("hidden");
-          $("reupResultVideo").classList.remove("hidden");
-          $("reupResultVideo").src = d.video_url;
-          $("reupResultVideo").play().catch(() => {});
-          $("reupExportActions").classList.remove("hidden");
-          $("reupDownloadMp4Btn").href = d.video_url;
-          $("reupStatusBadge").textContent = `✅ Đã tự lưu vào Kết Quả (${d.duration}s • ${d.size_mb} MB)`;
-          loadProjects();
-          $("reupAppliedTags").innerHTML = (d.applied_tags || [])
-            .map(t => `<span class="px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-bold">✓ ${t}</span>`)
-            .join("");
+          if (!d.job_id) throw new Error(d.error || "Không khởi tạo được tiến trình chạy ngầm");
+
+          currentReupJobId = d.job_id;
+          bgJobsMap.set(d.job_id, {
+            jobId: d.job_id,
+            jobType: "reup",
+            title: d.title || `🛡️ ${f ? f.name : "Lách Bản Quyền"}`,
+            status: "processing",
+            progress: 5,
+            message: "🛡️ Đang khởi chạy Lách Bản Quyền Pro chạy ngầm...",
+            notified: false,
+          });
+          persistBgJobsToStorage();
+          renderBgJobsDock();
+          pollReupJob(d.job_id);
         } catch (err) {
           $("reupStatusBadge").textContent = "⚠️ Lỗi";
+          if ($("reupStatusText")) $("reupStatusText").textContent = "⚠️ " + err.message;
           alert("⚠️ " + err.message);
         } finally {
           $("runReupProBtn").disabled = false;
@@ -4480,6 +5134,7 @@
 
     if ($("testApiKeysBtn")) {
       $("testApiKeysBtn").onclick = async () => {
+        absorbPendingMultiKeyInputs(false, "both");
         const box = $("apiKeyTestResultBox");
         $("testApiKeysBtn").disabled = true;
         $("testApiKeysBtn").textContent = "⏳ Đang kiểm tra...";
@@ -4491,29 +5146,30 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               gemini_api_key: "",
-              groq_api_key: $("groqApiKey").value.trim(),
-              elevenlabs_api_key: $("elevenlabsApiKey") ? $("elevenlabsApiKey").value.trim() : "",
+              groq_api_key: groqKeysList.join(", "),
+              elevenlabs_api_key: elKeysList.join(", "),
             })
           });
           const d = await res.json();
           if (!res.ok) throw new Error(d.error || "Không kiểm tra được");
           let rows = [];
-          (d.gemini || []).forEach(g => {
-            rows.push(`<div class="${g.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">Gemini #${g.index} (${g.key}): ${escapeHtmlSafe(g.detail)}</div>`);
-          });
-          (d.elevenlabs || []).forEach(el => {
+          (d.elevenlabs || []).forEach((el, idx) => {
+            if (elKeysList[idx]) elKeyStatusMap[elKeysList[idx]] = { ok: !!el.ok, detail: el.detail };
             rows.push(`<div class="${el.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">ElevenLabs #${el.index} (${el.key}): ${escapeHtmlSafe(el.detail)}</div>`);
           });
-          (d.groq || []).forEach(q => {
+          (d.groq || []).forEach((q, idx) => {
+            if (groqKeysList[idx]) groqKeyStatusMap[groqKeysList[idx]] = { ok: !!q.ok, detail: q.detail };
             rows.push(`<div class="${q.ok ? "text-emerald-300" : "text-rose-300"} font-semibold">Groq #${q.index} (${q.key}): ${escapeHtmlSafe(q.detail)}</div>`);
           });
-          if (!rows.length) rows.push('<div class="text-amber-300">⚠️ Bạn chưa nhập mã API Key nào để kiểm tra.</div>');
+          renderMultiKeyPool("el");
+          renderMultiKeyPool("groq");
+          if (!rows.length) rows.push('<div class="text-amber-300">⚠️ Bạn chưa thêm mã API Key nào để kiểm tra.</div>');
           box.innerHTML = rows.join("");
         } catch (err) {
           box.innerHTML = `<div class="text-rose-300 font-bold">⚠️ ${escapeHtmlSafe(err.message)}</div>`;
         } finally {
           $("testApiKeysBtn").disabled = false;
-          $("testApiKeysBtn").textContent = "🧪 Kiểm Tra API Key";
+          $("testApiKeysBtn").textContent = "🧪 Kiểm Tra Tất Cả Key";
         }
       };
     }
@@ -4530,6 +5186,91 @@
         }).catch(() => {});
       };
     }
+
+
+    // =========================================================================
+    // SUBTITLE COVER / BLUR ORIGINAL SUBTITLE LIVE CONTROLLER (v20.5)
+    // =========================================================================
+    function syncSubCoverUIAndPreview() {
+      const enabled = !!($("blurOrigSub") && $("blurOrigSub").checked);
+      const panel = $("subCoverConfigPanel");
+      const previewBox = $("subCoverPreviewBox");
+      if (panel) panel.classList.toggle("hidden", !enabled);
+
+      const styleVal = $("blurSubStyle") ? $("blurSubStyle").value : "blur";
+      const yVal = $("blurSubYPct") ? Number($("blurSubYPct").value) : 83;
+      const hVal = $("blurSubHPct") ? Number($("blurSubHPct").value) : 15;
+      const strVal = $("blurSubStrength") ? Number($("blurSubStrength").value) : 18;
+
+      if ($("blurYVal")) $("blurYVal").textContent = yVal + "%";
+      if ($("blurHVal")) $("blurHVal").textContent = hVal + "%";
+      if ($("blurStrengthVal")) $("blurStrengthVal").textContent = String(strVal);
+
+      // Chỉ hiện khung mô phỏng che sub khi đang bật Che sub gốc & chưa xem bản đã xuất xong
+      const showPreview = enabled && (typeof dubbedUrl !== "string" || !dubbedUrl || currentViewMode === "original");
+      if (previewBox) {
+        previewBox.classList.toggle("hidden", !showPreview);
+        previewBox.style.top = yVal + "%";
+        previewBox.style.height = hVal + "%";
+        if (styleVal === "black") {
+          previewBox.className = "pointer-events-none absolute inset-x-0 z-[5] bg-black/95 border-y border-dashed border-amber-400/80 flex items-center justify-center transition-all";
+        } else if (styleVal === "dark_glass") {
+          previewBox.className = "pointer-events-none absolute inset-x-0 z-[5] backdrop-blur-lg bg-slate-950/75 border-y border-dashed border-cyan-400/80 flex items-center justify-center transition-all";
+        } else if (styleVal === "pixel") {
+          previewBox.className = "pointer-events-none absolute inset-x-0 z-[5] backdrop-blur-sm bg-indigo-950/60 border-y border-dashed border-fuchsia-400/80 flex items-center justify-center transition-all";
+        } else {
+          previewBox.className = "pointer-events-none absolute inset-x-0 z-[5] backdrop-blur-md bg-slate-900/35 border-y border-dashed border-cyan-400/75 flex items-center justify-center transition-all";
+        }
+        const styleNames = { blur: "Làm mờ kính", dark_glass: "Mờ tối", black: "Dải đen 100%", pixel: "Khảm ô" };
+        if ($("subCoverPreviewLabel")) {
+          $("subCoverPreviewLabel").textContent = `🌫️ CHE SUB: ${styleNames[styleVal] || "Làm mờ"} • Y=${yVal}% • Cao=${hVal}%`;
+        }
+      }
+    }
+
+    if ($("blurOrigSub")) $("blurOrigSub").addEventListener("change", syncSubCoverUIAndPreview);
+    if ($("blurSubStyle")) $("blurSubStyle").addEventListener("change", syncSubCoverUIAndPreview);
+    if ($("blurSubYPct")) $("blurSubYPct").addEventListener("input", syncSubCoverUIAndPreview);
+    if ($("blurSubHPct")) $("blurSubHPct").addEventListener("input", syncSubCoverUIAndPreview);
+    if ($("blurSubStrength")) $("blurSubStrength").addEventListener("input", syncSubCoverUIAndPreview);
+
+    document.querySelectorAll(".sub-preset-btn").forEach(btn => {
+      btn.onclick = () => {
+        const p = btn.dataset.subPreset;
+        if (p === "bottom_std") {
+          if ($("blurSubYPct")) $("blurSubYPct").value = "83";
+          if ($("blurSubHPct")) $("blurSubHPct").value = "15";
+          if ($("blurSubStrength")) $("blurSubStrength").value = "18";
+        } else if (p === "douyin_high") {
+          if ($("blurSubYPct")) $("blurSubYPct").value = "74";
+          if ($("blurSubHPct")) $("blurSubHPct").value = "16";
+          if ($("blurSubStrength")) $("blurSubStrength").value = "20";
+        } else if (p === "double_line") {
+          if ($("blurSubYPct")) $("blurSubYPct").value = "77";
+          if ($("blurSubHPct")) $("blurSubHPct").value = "21";
+          if ($("blurSubStrength")) $("blurSubStrength").value = "22";
+        }
+        syncSubCoverUIAndPreview();
+      };
+    });
+
+    // Tự động bật & hiển thị khung che sub khi chọn Lách bản quyền Mức Pro / VIP
+    if ($("studioAntiCopyrightMode")) {
+      $("studioAntiCopyrightMode").addEventListener("change", () => {
+        const acVal = $("studioAntiCopyrightMode").value;
+        if ((acVal === "pro" || acVal === "ultra") && $("blurOrigSub") && !$("blurOrigSub").checked) {
+          $("blurOrigSub").checked = true;
+        }
+        syncSubCoverUIAndPreview();
+      });
+    }
+
+    const _origSetCompareV201 = setVideoCompareMode;
+    setVideoCompareMode = function(mode) {
+      _origSetCompareV201(mode);
+      syncSubCoverUIAndPreview();
+    };
+    syncSubCoverUIAndPreview();
 
 </script>
 </body>

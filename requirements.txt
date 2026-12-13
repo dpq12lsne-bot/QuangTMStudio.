@@ -10,4 +10,3 @@ yt-dlp
 httpx
 numpy
 qrcode
-faster-whisper
